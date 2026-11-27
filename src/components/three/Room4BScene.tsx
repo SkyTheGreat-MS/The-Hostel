@@ -26,6 +26,7 @@ export type InteractiveTargetId =
   | 'desk_clue_note'
   | 'desk_clutter'
   | 'desk_hairpin'
+  | 'room4b_desk_stool'
   | 'wooden_wardrobe'
   | 'wardrobe_door_L'
   | 'wardrobe_door_R'
@@ -72,6 +73,7 @@ const INTERACTIVE_NAMES = new Set<InteractiveTargetId>([
   'desk_clue_note',
   'desk_clutter',
   'desk_hairpin',
+  'room4b_desk_stool',
   'wooden_wardrobe',
   'wardrobe_door_L',
   'wardrobe_door_R',
@@ -93,11 +95,14 @@ const INTERACTIVE_NAMES = new Set<InteractiveTargetId>([
 const MAX_REACH_METERS = 2.3;
 const STAND_EYE_HEIGHT = 1.65;
 const CROUCH_EYE_HEIGHT = 0.5;
+const SIT_EYE_HEIGHT = 1.06;
 const WALK_SPEED = 2.55;
 const CROUCH_SPEED = 1.3;
 const SPRINT_SPEED = 4.25;
 const JUMP_VELOCITY = 4.65;
 const PLAYER_GRAVITY_SCALE = 1.8;
+
+const STOOL_ORIGIN = new THREE.Vector3(1.17, 0, 0);
 
 const RapierWorldSync: React.FC<{
   rapierRef: React.MutableRefObject<ReturnType<typeof useRapier> | null>;
@@ -145,7 +150,8 @@ function resolveInteractiveId(obj: THREE.Object3D | null): InteractiveTargetId |
 
 const CAGE_RAIN_COUNT = 260;
 const BALCONY_RAIN_COUNT = 440;
-const TOTAL_RAIN_COUNT = CAGE_RAIN_COUNT + BALCONY_RAIN_COUNT;
+const WINDOW_RAIN_COUNT = 260;
+const TOTAL_RAIN_COUNT = CAGE_RAIN_COUNT + BALCONY_RAIN_COUNT + WINDOW_RAIN_COUNT;
 
 const RainField: React.FC = () => {
   const pointsRef = useRef<THREE.Points | null>(null);
@@ -161,11 +167,16 @@ const RainField: React.FC = () => {
         positions[idx] = -8.2 + Math.random() * 5.7;
         positions[idx + 1] = -2.0 + Math.random() * 6.5;
         positions[idx + 2] = -15.8 + Math.random() * 5.6;
-      } else {
+      } else if (i < CAGE_RAIN_COUNT + BALCONY_RAIN_COUNT) {
         // Outside / around balcony_area (Three.js X in [8.8, 16.5], Z in [-9.0, 1.5])
         positions[idx] = 8.9 + Math.random() * 7.6;
         positions[idx + 1] = -1.6 + Math.random() * 7.4;
         positions[idx + 2] = -9.0 + Math.random() * 10.5;
+      } else {
+        // Outside Room 4B wide 3-bay window (Three.js Z in [2.75, 6.2], X in [-2.2, 2.2])
+        positions[idx] = -2.2 + Math.random() * 4.4;
+        positions[idx + 1] = 0.0 + Math.random() * 3.8;
+        positions[idx + 2] = 2.75 + Math.random() * 3.45;
       }
       vel[i] = 10.5 + Math.random() * 4.0;
     }
@@ -219,10 +230,16 @@ const RainField: React.FC = () => {
           arr[idx + 1] = 4.5 + Math.random() * 1.2;
           arr[idx + 2] = -15.8 + Math.random() * 5.6;
         }
-      } else if (arr[idx + 1] < -1.6) {
-        arr[idx] = 8.9 + Math.random() * 7.6;
-        arr[idx + 1] = 5.4 + Math.random() * 1.4;
-        arr[idx + 2] = -9.0 + Math.random() * 10.5;
+      } else if (i < CAGE_RAIN_COUNT + BALCONY_RAIN_COUNT) {
+        if (arr[idx + 1] < -1.6) {
+          arr[idx] = 8.9 + Math.random() * 7.6;
+          arr[idx + 1] = 5.4 + Math.random() * 1.4;
+          arr[idx + 2] = -9.0 + Math.random() * 10.5;
+        }
+      } else if (arr[idx + 1] < -0.1) {
+        arr[idx] = -2.2 + Math.random() * 4.4;
+        arr[idx + 1] = 3.6 + Math.random() * 0.8;
+        arr[idx + 2] = 2.75 + Math.random() * 3.45;
       }
     }
     posAttr.needsUpdate = true;
@@ -310,6 +327,23 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
             std.color.setRGB(2.0, 2.0, 2.0);
             std.roughness = 0.74;
           }
+        } else if (name.startsWith('mat_mosquito_net')) {
+          std.transparent = true;
+          std.side = THREE.DoubleSide;
+          std.depthWrite = false;
+          std.roughness = 0.9;
+        } else if (name.startsWith('mat_lamp_glass')) {
+          std.transparent = true;
+          std.opacity = 0.32;
+          std.side = THREE.DoubleSide;
+          std.depthWrite = false;
+          std.roughness = 0.08;
+        } else if (name.startsWith('mat_window_rain_glass')) {
+          std.transparent = true;
+          std.side = THREE.DoubleSide;
+          std.depthWrite = false;
+          std.roughness = 0.08;
+          std.color.setRGB(1.15, 1.25, 1.35);
         } else if (name.startsWith('mat_mirror_glass')) {
           std.color.set('#506e64');
           std.metalness = 0.45;
@@ -326,18 +360,23 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     cloned.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
         const mesh = child as THREE.Mesh;
-        mesh.castShadow =
-          mesh.name !== 'room4b_ceiling' &&
-          mesh.name !== 'corridor_ceiling' &&
-          mesh.name !== 'bathroom_room' &&
-          mesh.name !== 'lockers_room' &&
-          mesh.name !== 'prayer_room';
-        mesh.receiveShadow = true;
         if (Array.isArray(mesh.material)) {
           mesh.material = mesh.material.map(normalizeMaterial);
         } else if (mesh.material) {
           mesh.material = normalizeMaterial(mesh.material);
         }
+        const singleMatName = !Array.isArray(mesh.material) ? mesh.material?.name || '' : '';
+        mesh.castShadow =
+          mesh.name !== 'room4b_ceiling' &&
+          mesh.name !== 'room4b_mosquito_net' &&
+          mesh.name !== 'room4b_alley_backdrop' &&
+          mesh.name !== 'corridor_ceiling' &&
+          mesh.name !== 'bathroom_room' &&
+          mesh.name !== 'lockers_room' &&
+          mesh.name !== 'prayer_room' &&
+          !singleMatName.startsWith('mat_window_rain_glass') &&
+          !singleMatName.startsWith('mat_lamp_glass');
+        mesh.receiveShadow = true;
       }
     });
 
@@ -347,6 +386,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     const wDoorL = getPart('wardrobe_door_L');
     const wDoorR = getPart('wardrobe_door_R');
     const balconyDoor = getPart('balcony_door');
+    const deskStool = getPart('room4b_desk_stool');
     const relicCompass = getPart('relic_compass');
     const relicCompassNeedle = getPart('relic_compass_needle');
 
@@ -354,6 +394,15 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     if (wDoorL) wDoorL.position.set(0, 0, 0);
     if (wDoorR) wDoorR.position.set(0, 0, 0);
     if (balconyDoor) balconyDoor.position.set(0, 0, 0);
+    if (deskStool) {
+      deskStool.traverse((child) => {
+        if ((child as THREE.Mesh).isMesh) {
+          const m = child as THREE.Mesh;
+          m.geometry = m.geometry.clone();
+          m.geometry.translate(-STOOL_ORIGIN.x, -STOOL_ORIGIN.y, -STOOL_ORIGIN.z);
+        }
+      });
+    }
     if (relicCompass) {
       relicCompass.traverse((child) => {
         if ((child as THREE.Mesh).isMesh) {
@@ -387,7 +436,8 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       deskClutter: getPart('desk_clutter'),
       deskHairpin: getPart('desk_hairpin'),
       deskCandle: getPart('desk_candle'),
-      deskStool: getPart('room4b_desk_stool'),
+      deskStool,
+      alleyBackdrop: getPart('room4b_alley_backdrop'),
       wallCalendar: getPart('wall_calendar_1998'),
       wallMirror: getPart('room4b_wall_mirror'),
       mosquitoNet: getPart('room4b_mosquito_net'),
@@ -441,6 +491,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   const wDoorLBodyRef = useRef<RapierRigidBody | null>(null);
   const wDoorRBodyRef = useRef<RapierRigidBody | null>(null);
   const balconyDoorBodyRef = useRef<RapierRigidBody | null>(null);
+  const deskStoolBodyRef = useRef<RapierRigidBody | null>(null);
   const underbedBoxBodyRef = useRef<RapierRigidBody | null>(null);
   const boxLidPivotRef = useRef<THREE.Group | null>(null);
   const relicCompassGroupRef = useRef<THREE.Group | null>(null);
@@ -462,6 +513,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   // Player & prop states
   const [isCrouching, setIsCrouching] = useState(false);
   const [isHiding, setIsHiding] = useState(false);
+  const [isSittingOnStool, setIsSittingOnStool] = useState(false);
   const [isDoorOpen, setIsDoorOpen] = useState(false);
   const [isBalconyDoorOpen, setIsBalconyDoorOpen] = useState(false);
   const [isWardrobeOpen, setIsWardrobeOpen] = useState(false);
@@ -517,6 +569,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   const preHidePosRef = useRef(
     new THREE.Vector3(WARDROBE_EXIT_POS.x, WARDROBE_EXIT_POS.y, WARDROBE_EXIT_POS.z)
   );
+  const preSitPosRef = useRef(new THREE.Vector3(0.84, 0.05, 0.0));
   const currentTargetRef = useRef<InteractiveTargetId | null>(null);
   const lastRayTimeRef = useRef(0);
   const lastBearingTimeRef = useRef(0);
@@ -544,7 +597,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
   // Attach spotlight targets to Three scene & start subtle distant rain ambience
   useEffect(() => {
-    moonTarget.position.set(0, 0.6, 0.2);
+    moonTarget.position.set(0.45, 0.72, 0.15);
     scene.add(flashlightTarget);
     scene.add(moonTarget);
     sound.startDistantRainAmbience();
@@ -629,6 +682,15 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
       case 'desk_clutter':
         return { id: targetId, label: '[E] Inspect Study Desk Clutter', icon: 'eye' };
+
+      case 'room4b_desk_stool':
+        return {
+          id: targetId,
+          label: isSittingOnStool
+            ? '[E / WASD / SPACE] Stand Up'
+            : '[E] Sit on Stool • [F] Slide Stool',
+          icon: 'eye',
+        };
 
       case 'wall_calendar_1998':
         return { id: targetId, label: '[E] Inspect Calendar (Aug 1998)', icon: 'file_text' };
@@ -806,6 +868,23 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     handleSwingRef.current = handleSwingPlank;
   });
 
+  const standUpFromStool = () => {
+    sound.playWoodTap();
+    setIsSittingOnStool(false);
+    if (playerBodyRef.current) {
+      const stoolPos = deskStoolBodyRef.current
+        ? deskStoolBodyRef.current.translation()
+        : STOOL_ORIGIN;
+      const standX = Math.max(-1.6, Math.min(preSitPosRef.current.x, stoolPos.x - 0.38));
+      playerBodyRef.current.setTranslation(
+        { x: standX, y: 0.05, z: Math.max(-2.1, Math.min(2.1, stoolPos.z)) },
+        true
+      );
+      playerBodyRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    }
+    onThoughtSubtitle('— သစ်သားခုံပေါ်မှ ပြန်မတ်တပ်ရပ်လိုက်သည်။ —');
+  };
+
   // Handle [E] interaction against PrologBridge & GameProgressContext
   const handleInteract = async () => {
     if (isInteractionPaused) return;
@@ -830,7 +909,35 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     }
 
     const targetId = currentTargetRef.current;
-    if (!targetId) return;
+    if (!targetId) {
+      if (isSittingOnStool) {
+        standUpFromStool();
+      }
+      return;
+    }
+
+    // Sitting / Standing on Wooden Desk Stool
+    if (targetId === 'room4b_desk_stool') {
+      if (isSittingOnStool) {
+        standUpFromStool();
+        return;
+      }
+      if (playerBodyRef.current) {
+        const p = playerBodyRef.current.translation();
+        preSitPosRef.current.set(
+          Math.max(-1.6, Math.min(0.95, p.x)),
+          0.05,
+          Math.max(-2.1, Math.min(2.1, p.z))
+        );
+      }
+      sound.playWoodTap();
+      setIsCrouching(false);
+      setIsSittingOnStool(true);
+      onThoughtSubtitle(
+        '— စာကြည့်စားပွဲရှေ့ ကျွန်းသားခုံပေါ်တွင် ထိုင်လိုက်သည်။ [WASD / SPACE / C] ဖြင့် ပြန်ထနိုင်သည်။ —'
+      );
+      return;
+    }
 
     // 1. Room 4B Single Exit Door (Quiet Lockpick OR Toggle when unlocked)
     if (targetId === 'room4b_door') {
@@ -1177,6 +1284,13 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         );
         return;
       }
+      if (targetId === 'room4b_desk_stool') {
+        sound.playWoodTap();
+        onThoughtSubtitle(
+          '— ကျွန်းသားခုံပုလေး... [F] ဖြင့် ဘေးသို့ တွန်းဖယ်နိုင်သလို [E] ဖြင့် ထိုင်၍ စာကြည့်စားပွဲပေါ်ရှိ ပစ္စည်းများကို အနီးကပ် စစ်ဆေးနိုင်သည်။ —'
+        );
+        return;
+      }
       if (targetId === 'room4b_wall_mirror' || targetId === 'bathroom_mirrors') {
         sound.playHollowChime();
         onThoughtSubtitle(
@@ -1307,6 +1421,28 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (isInteractionPaused) return;
       const code = e.code;
+
+      if (isSittingOnStool) {
+        if (
+          code === 'Space' ||
+          code === 'KeyC' ||
+          code === 'KeyW' ||
+          code === 'KeyA' ||
+          code === 'KeyS' ||
+          code === 'KeyD' ||
+          code === 'ArrowUp' ||
+          code === 'ArrowDown' ||
+          code === 'ArrowLeft' ||
+          code === 'ArrowRight'
+        ) {
+          e.preventDefault();
+          if (!e.repeat) {
+            standUpFromStool();
+          }
+          return;
+        }
+      }
+
       keysRef.current[code] = true;
 
       if (code === 'KeyC' && !e.repeat && !isHiding) {
@@ -1329,6 +1465,23 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
       if (code === 'KeyF' && !e.repeat && !isHiding) {
         const target = currentTargetRef.current;
+        if (target === 'room4b_desk_stool' && !isSittingOnStool && deskStoolBodyRef.current) {
+          const p = playerBodyRef.current?.translation();
+          const s = deskStoolBodyRef.current.translation();
+          let dx = p ? s.x - p.x : -1;
+          let dz = p ? s.z - p.z : 0.4;
+          // If player is standing further East or directly toward desk, slide stool aside (-X / -Z) away from desk drawer
+          if (dx > 0.25) {
+            dx = -0.65;
+            dz = s.z >= 0 ? 0.75 : -0.75;
+          }
+          const mag = Math.hypot(dx, dz) || 1;
+          deskStoolBodyRef.current.wakeUp?.();
+          deskStoolBodyRef.current.setLinvel({ x: (dx / mag) * 2.6, y: 0, z: (dz / mag) * 2.6 }, true);
+          sound.playWoodScrape();
+          onThoughtSubtitle('— သစ်သားခုံပုလေးကို စားပွဲရှေ့မှ ဘေးသို့ တွန်းဖယ်လိုက်သည်။ —');
+          return;
+        }
         if (
           isBoxOpened &&
           isCompassCollected &&
@@ -1400,6 +1553,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   }, [
     isInteractionPaused,
     isHiding,
+    isSittingOnStool,
     isBoxOpened,
     isCompassCollected,
     activeHeldItem,
@@ -1421,6 +1575,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     isBalconyDoorOpen,
     isDrawerOpen,
     isHiding,
+    isSittingOnStool,
     desk4bLooted,
     hairpinFoundInDesk,
     hasBobbyPin,
@@ -1590,6 +1745,22 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           tempVec.copy(WARDROBE_LOOK_TARGET);
           camera.lookAt(tempVec);
         }
+      } else if (isSittingOnStool) {
+        hideBlendRef.current = 0;
+        const stoolPos = deskStoolBodyRef.current
+          ? deskStoolBodyRef.current.translation()
+          : STOOL_ORIGIN;
+        deskStoolBodyRef.current?.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        const seatX = Math.min(stoolPos.x, 1.17);
+        const seatBaseY = Math.max(0, stoolPos.y);
+        body.setTranslation({ x: seatX, y: seatBaseY + 0.05, z: stoolPos.z }, true);
+        eyeHeightRef.current = THREE.MathUtils.lerp(
+          eyeHeightRef.current,
+          SIT_EYE_HEIGHT,
+          1 - Math.exp(-10 * delta)
+        );
+        camera.position.set(seatX, seatBaseY + eyeHeightRef.current, stoolPos.z);
       } else {
         hideBlendRef.current = 0;
         const keys = keysRef.current;
@@ -2011,19 +2182,22 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         color="#4a7560"
         intensity={0.68}
       />
+      {/* Cool blue-grey moonlit & rain light spill through open center glass pane onto desk & floor */}
       <spotLight
         target={moonTarget}
-        position={[0, 2.05, 4.35]}
-        color="#3b6350"
-        intensity={2.15}
-        distance={11}
-        angle={0.62}
-        penumbra={0.85}
+        position={[-0.15, 2.35, 4.4]}
+        color="#729ab3"
+        intensity={2.45}
+        distance={12}
+        angle={0.55}
+        penumbra={0.88}
         decay={1.1}
         castShadow
         shadow-mapSize={[1024, 1024]}
         shadow-bias={-0.0005}
       />
+      {/* Exterior Dark Rainy Yangon Alley Dim Ambient Spill */}
+      <pointLight position={[0, 1.8, 5.2]} color="#4a6e82" intensity={1.35} distance={9} decay={1.3} />
 
       {/* Atmospheric Corridor & Room Moonlit Fill Lights */}
       <pointLight position={[-5.5, 2.5, -3.8]} color="#4a705d" intensity={1.0} distance={10} decay={1.3} />
@@ -2120,7 +2294,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           mass={1}
           position={[0.35, 0.05, 0.45]}
         >
-          {isCrouching ? (
+          {isCrouching || isSittingOnStool ? (
             <CapsuleCollider key="crouch" args={[0.04, 0.21]} position={[0, 0.25, 0]} friction={0} />
           ) : (
             <CapsuleCollider key="stand" args={[0.55, 0.24]} position={[0, 0.8, 0]} friction={0} />
@@ -2163,13 +2337,32 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
             {parts.bed && <primitive object={parts.bed} />}
           </RigidBody>
 
-          {/* Study Desk, Stool, Sliding Drawer, Note, Clutter, Hairpin, Candle, Calendar & Mirror */}
+          {/* Study Desk, Movable/Sittable Stool, Sliding Drawer, Note, Clutter, Hairpin, Candle, Calendar & Mirror */}
           <RigidBody type="fixed" colliders="trimesh">
             {parts.desk && <primitive object={parts.desk} />}
-            {parts.deskStool && <primitive object={parts.deskStool} />}
             {parts.wardrobeBoxes && <primitive object={parts.wardrobeBoxes} />}
             {parts.doorSwitch && <primitive object={parts.doorSwitch} />}
           </RigidBody>
+          {parts.alleyBackdrop && <primitive object={parts.alleyBackdrop} />}
+          {parts.deskStool && (
+            <RigidBody
+              ref={deskStoolBodyRef}
+              type="dynamic"
+              colliders={false}
+              enabledRotations={[false, false, false]}
+              linearDamping={6.5}
+              friction={0.75}
+              mass={2.5}
+              position={[STOOL_ORIGIN.x, STOOL_ORIGIN.y, STOOL_ORIGIN.z]}
+            >
+              <CuboidCollider
+                args={[0.15, 0.225, 0.18]}
+                position={[0, 0.23, 0]}
+                sensor={isSittingOnStool}
+              />
+              <primitive object={parts.deskStool} />
+            </RigidBody>
+          )}
           <group ref={drawerGroupRef}>
             {parts.drawer && <primitive object={parts.drawer} />}
           </group>
