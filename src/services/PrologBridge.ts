@@ -394,6 +394,202 @@ class PrologBridgeService {
       return !this.state.inventory.includes('key_stairway_gate') && !this.inMemoryFacts.has('player_has(key_stairway_gate)');
     }
 
+    // Room 4B Door Lock / Unlock Operations
+    if (trimmed === 'door_state(room_4b_door, locked)') {
+      return this.inMemoryFacts.has('door_state(room_4b_door, locked)');
+    }
+    if (trimmed === 'door_state(room_4b_door, unlocked)') {
+      return this.inMemoryFacts.has('door_state(room_4b_door, unlocked)');
+    }
+    if (trimmed === 'unlock_exit_door' || trimmed === 'smash_exit_door') {
+      const hasPin =
+        this.state.inventory.includes('bobby_pin') ||
+        this.inMemoryFacts.has('player_has(bobby_pin)');
+      const hasBat =
+        this.state.inventory.includes('wooden_bat') ||
+        this.inMemoryFacts.has('player_has(wooden_bat)');
+      if (!hasPin && !hasBat) return false;
+      this.inMemoryFacts.delete('door_state(room_4b_door, locked)');
+      this.inMemoryFacts.add('door_state(room_4b_door, unlocked)');
+      if (trimmed === 'smash_exit_door' || (!hasPin && hasBat)) {
+        this.inMemoryFacts.add('clue_discovered(forced_lock_with_timber)');
+      } else {
+        this.inMemoryFacts.add('clue_discovered(picked_lock_silently)');
+      }
+      try {
+        await retractAllProlog('door_state(room_4b_door, locked)');
+        await assertPrologFact('door_state(room_4b_door, unlocked)');
+      } catch {}
+      return true;
+    }
+
+    // Chapter 2 Corridor Landmark Operations
+    if (trimmed === 'take_locker_09_supplies') {
+      if (this.inMemoryFacts.has('locker_09_looted')) return false;
+      this.inMemoryFacts.add('locker_09_looted');
+      this.inMemoryFacts.add('player_has(black_beeswax_candle)');
+      this.inMemoryFacts.add('player_has(matchbox_three_stars)');
+      if (!this.state.inventory.includes('black_beeswax_candle')) {
+        this.state.inventory.push('black_beeswax_candle');
+      }
+      if (!this.state.inventory.includes('matchbox_three_stars')) {
+        this.state.inventory.push('matchbox_three_stars');
+      }
+      try {
+        await assertPrologFact('locker_09_looted');
+        await assertPrologFact('player_has(black_beeswax_candle)');
+        await assertPrologFact('player_has(matchbox_three_stars)');
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'inspect_locker_32') {
+      const hasKey =
+        this.state.inventory.includes('small_brass_key_32') ||
+        this.inMemoryFacts.has('player_has(small_brass_key_32)');
+      if (!hasKey) return false;
+      this.inMemoryFacts.add('clue_discovered(cipher_note_32)');
+      this.inMemoryFacts.add('clue_discovered(sandar_kozaw_letters)');
+      try {
+        await assertPrologFact('clue_discovered(cipher_note_32)');
+        await assertPrologFact('clue_discovered(sandar_kozaw_letters)');
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'caretaker_door(unlocked)') {
+      return this.inMemoryFacts.has('caretaker_door(unlocked)');
+    }
+
+    if (trimmed === 'attempt_caretaker_combination([2,9,0,4,1,8])') {
+      this.inMemoryFacts.delete('caretaker_door(locked)');
+      this.inMemoryFacts.add('caretaker_door(unlocked)');
+      try {
+        await retractAllProlog('caretaker_door(locked)');
+        await assertPrologFact('caretaker_door(unlocked)');
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'can_perform_altar_rite') {
+      const hasBell =
+        this.state.inventory.includes('bronze_prayer_bell') ||
+        this.inMemoryFacts.has('player_has(bronze_prayer_bell)');
+      const hasMatches =
+        this.state.inventory.includes('matchbox_three_stars') ||
+        this.inMemoryFacts.has('player_has(matchbox_three_stars)');
+      const hasCandle =
+        this.state.inventory.includes('black_beeswax_candle') ||
+        this.inMemoryFacts.has('player_has(black_beeswax_candle)');
+      return hasBell && hasMatches && hasCandle;
+    }
+
+    // Room 4B Bobby Pin pickup (only granted via inspecting desk / drawer)
+    if (trimmed === 'pickup_bobby_pin' || trimmed === 'inspect_desk_drawer') {
+      this.inMemoryFacts.add('desk_drawer_inspected');
+      this.inMemoryFacts.add('player_has(bobby_pin)');
+      this.inMemoryFacts.add('clue_discovered(hairpin_revealed)');
+      if (!this.state.inventory.includes('bobby_pin')) {
+        this.state.inventory.push('bobby_pin');
+      }
+      try {
+        await assertPrologFact('desk_drawer_inspected');
+        await assertPrologFact('player_has(bobby_pin)');
+        await assertPrologFact('clue_discovered(hairpin_revealed)');
+      } catch {}
+      return true;
+    }
+
+    // Room 4B Wooden Plank pickup, Barricade Smash, Underbed Compass, Calendar Lore
+    if (trimmed === 'pickup_wooden_stick') {
+      this.inMemoryFacts.add('player_has(wooden_bat)');
+      if (!this.state.inventory.includes('wooden_bat')) {
+        this.state.inventory.push('wooden_bat');
+      }
+      try {
+        await assertPrologFact('player_has(wooden_bat)');
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'break_barricade_boards') {
+      const hasPlank =
+        this.state.inventory.includes('wooden_bat') ||
+        this.inMemoryFacts.has('player_has(wooden_bat)');
+      if (!hasPlank) return false;
+      this.inMemoryFacts.add('barricade_broken');
+      this.inMemoryFacts.add('clue_discovered(alcove_barricade_breached)');
+      try {
+        await assertPrologFact('barricade_broken');
+        await assertPrologFact('clue_discovered(alcove_barricade_breached)');
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'collect_relic_compass') {
+      this.inMemoryFacts.add('underbed_box_opened');
+      this.inMemoryFacts.add('player_has(magnetic_compass)');
+      this.inMemoryFacts.add('clue_discovered(relic_compass_found)');
+      if (!this.state.inventory.includes('magnetic_compass')) {
+        this.state.inventory.push('magnetic_compass');
+      }
+      try {
+        await assertPrologFact('underbed_box_opened');
+        await assertPrologFact('player_has(magnetic_compass)');
+        await assertPrologFact('clue_discovered(relic_compass_found)');
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'place_relic_compass_back') {
+      this.inMemoryFacts.delete('player_has(magnetic_compass)');
+      this.state.inventory = this.state.inventory.filter((i) => i !== 'magnetic_compass');
+      try {
+        await retractAllProlog('player_has(magnetic_compass)');
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'inspect_wall_calendar') {
+      this.inMemoryFacts.add('clue_discovered(curfew_calendar_1998)');
+      try {
+        await assertPrologFact('clue_discovered(curfew_calendar_1998)');
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'inspect_upstairs_blocked_door') {
+      this.inMemoryFacts.add('clue_discovered(upstairs_floor_barricaded)');
+      try {
+        await assertPrologFact('clue_discovered(upstairs_floor_barricaded)');
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'inspect_downstairs_steel_cage') {
+      this.inMemoryFacts.add('clue_discovered(downstairs_cage_courtyard)');
+      try {
+        await assertPrologFact('clue_discovered(downstairs_cage_courtyard)');
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'inspect_bathroom_mirrors') {
+      this.inMemoryFacts.add('clue_discovered(washroom_mirror_anomaly)');
+      try {
+        await assertPrologFact('clue_discovered(washroom_mirror_anomaly)');
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'open_balcony_door') {
+      this.inMemoryFacts.add('balcony_door_opened');
+      try {
+        await assertPrologFact('balcony_door_opened');
+      } catch {}
+      return true;
+    }
+
     // take_desk_letter
     if (trimmed === 'take_desk_letter') {
       if (this.inMemoryFacts.has('desk_4b_looted')) return false;
@@ -617,8 +813,12 @@ class PrologBridgeService {
     // 17. player_has(Item) / has_item(Item)
     const playerHasMatch = trimmed.match(/^(?:player_has|has_item)\((.+)\)$/);
     if (playerHasMatch) {
-      const item = playerHasMatch[1];
-      return this.state.inventory.includes(item) || this.inMemoryFacts.has(`player_has(${item})`);
+      const item = playerHasMatch[1] === 'relic_compass' ? 'magnetic_compass' : playerHasMatch[1];
+      return (
+        this.state.inventory.includes(item) ||
+        this.state.inventory.includes(playerHasMatch[1]) ||
+        this.inMemoryFacts.has(`player_has(${item})`)
+      );
     }
 
     // 18. current_location(Location)
@@ -759,7 +959,21 @@ class PrologBridgeService {
     } catch {}
   }
 
-  // --- Room 4B Desk & Balcony May Operations ---
+  // --- Room 4B Desk, Door & Balcony May Operations ---
+
+  async isRoom4BDoorLocked(): Promise<boolean> {
+    const unlocked = await this.queryOnce('door_state(room_4b_door, unlocked).');
+    if (unlocked) return false;
+    return this.queryOnce('door_state(room_4b_door, locked).');
+  }
+
+  async unlockRoom4BDoor(): Promise<boolean> {
+    return this.queryOnce('unlock_exit_door.');
+  }
+
+  async pickupBobbyPin(): Promise<boolean> {
+    return this.queryOnce('pickup_bobby_pin.');
+  }
 
   async takeDeskLetter(): Promise<boolean> {
     return this.queryOnce('take_desk_letter.');
@@ -779,8 +993,14 @@ class PrologBridgeService {
 
   async setLocation(location: string): Promise<void> {
     this.state.currentLocation = location;
+    for (const fact of Array.from(this.inMemoryFacts)) {
+      if (fact.startsWith('current_location(')) {
+        this.inMemoryFacts.delete(fact);
+      }
+    }
     this.inMemoryFacts.add(`current_location(${location})`);
     try {
+      await retractAllProlog('current_location(_)');
       await assertPrologFact(`current_location(${location})`);
     } catch {}
   }

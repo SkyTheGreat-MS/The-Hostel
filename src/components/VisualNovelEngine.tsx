@@ -52,6 +52,7 @@ import {
   Bell,
   Heart,
   Brain,
+  Box,
 } from 'lucide-react';
 
 export type ChapterPhase = 1 | 2 | 3;
@@ -88,11 +89,12 @@ import { Room101SeanceClimaxView } from './Room101SeanceClimaxView';
 import { WashroomMirrorView, CrackedMirrorInspectionView } from './WashroomMirrorView';
 import { SceneNavBar } from './SceneNavBar';
 import { TopInventoryBar } from './TopInventoryBar';
-import { InventoryDrawerModal } from './InventoryDrawerModal';
+import { InventoryDrawerModal, HeldItemId } from './InventoryDrawerModal';
 import { CaretakerLockModal, CaretakerKeypadModal } from './CaretakerKeypadModal';
 import { ThoughtLine } from './common/ThoughtLine';
 import { RouteCard } from './common/RouteCard';
 import { getCharacterProfile } from '../characterData';
+import { Hostel3DViewport } from './three/Hostel3DViewport';
 export { ThoughtLine } from './common/ThoughtLine';
 export { RouteCard } from './common/RouteCard';
 
@@ -816,6 +818,24 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
   const [natAudienceConcluded, setNatAudienceConcluded] = useState<boolean>(false);
   const [radioHasBatteries, setRadioHasBatteries] = useState<boolean>(false);
   const [radioTuned, setRadioTuned] = useState<boolean>(false);
+  const [is3DPrototypeOpen, setIs3DPrototypeOpen] = useState<boolean>(false);
+  const [active3DHeldItem, setActive3DHeldItem] = useState<HeldItemId>(null);
+
+  useEffect(() => {
+    if (currentChapter !== 1 || mode === 'shattering' || mode === 'character_select') {
+      setIs3DPrototypeOpen(false);
+      setActive3DHeldItem(null);
+      if (typeof document !== 'undefined' && document.pointerLockElement) {
+        document.exitPointerLock?.();
+      }
+    }
+  }, [currentChapter, mode]);
+
+  useEffect(() => {
+    if (active3DHeldItem && !inventory.includes(active3DHeldItem)) {
+      setActive3DHeldItem(null);
+    }
+  }, [active3DHeldItem, inventory]);
   const [caretakerLockFailCount, setCaretakerLockFailCount] = useState<number>(() => {
     try {
       const act = loadActiveGameProgress();
@@ -943,9 +963,10 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
       // Passive vitals decay is active during gameplay (Room Escape, Phase 3, Chapters 2 & 3)
       // Only suppressed during prologue intro, shattering, and character select
       const isGameplayActive =
-        mode !== 'phase1_2' &&
-        mode !== 'shattering' &&
-        mode !== 'character_select';
+        is3DPrototypeOpen ||
+        (mode !== 'phase1_2' &&
+          mode !== 'shattering' &&
+          mode !== 'character_select');
 
       if (!isGameplayActive) return;
 
@@ -1009,6 +1030,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
     isChapter3TransitionOpen,
     isChapterFinished,
     mode,
+    is3DPrototypeOpen,
     isNatDialogueActive,
     selectedCharacter.id,
     selectedCharacter.mentalDefense,
@@ -1543,6 +1565,16 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (isInventoryDrawerOpen) {
+          setIsInventoryDrawerOpen(false);
+          sound.playPaperRustle();
+          if (is3DPrototypeOpen && currentChapter === 1) {
+            try {
+              document.querySelector('canvas')?.requestPointerLock?.();
+            } catch {}
+          }
+          return;
+        }
         if (isNotesOpen) {
           setIsNotesOpen(false);
           sound.playPaperRustle();
@@ -1552,6 +1584,37 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
         sound.playPaperRustle();
         return;
       }
+
+      if (
+        e.code === 'Tab' &&
+        is3DPrototypeOpen &&
+        currentChapter === 1 &&
+        !isPauseOpen &&
+        !isNotesOpen &&
+        !isCompassModalOpen &&
+        !isGameOver
+      ) {
+        e.preventDefault();
+        if (e.repeat) return;
+        sound.playPaperRustle();
+        setIsInventoryDrawerOpen((prev) => {
+          if (prev) {
+            try {
+              document.querySelector('canvas')?.requestPointerLock?.();
+            } catch {}
+            return false;
+          }
+          try {
+            if (document.pointerLockElement) {
+              document.exitPointerLock?.();
+            }
+          } catch {}
+          return true;
+        });
+        return;
+      }
+
+      if (isInventoryDrawerOpen) return;
 
       if (e.key === 'n' || e.key === 'N') {
         if (!isPauseOpen && mode !== 'character_select' && mode !== 'shattering') {
@@ -1563,8 +1626,8 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
 
       if (isPauseOpen || isNotesOpen || isChapterFinished) return;
 
-      // Global dismissal of active thought monologue
-      if (activeMonologue) {
+      // Global dismissal of active thought monologue (skip Space in 3D so jump works cleanly)
+      if (activeMonologue && !(is3DPrototypeOpen && currentChapter === 1 && e.key === ' ')) {
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape') {
           e.preventDefault();
           setActiveMonologue(null);
@@ -1641,6 +1704,12 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
     isTyping,
     isPauseOpen,
     isNotesOpen,
+    isInventoryDrawerOpen,
+    isCompassModalOpen,
+    isGameOver,
+    is3DPrototypeOpen,
+    currentChapter,
+    activeMonologue,
     isChapterFinished,
     activeInvestigatingLoc,
     activeTierLocations,
@@ -2600,18 +2669,35 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
     >
       {/* 16:9 Strict Aspect Ratio Letterbox Stage (Containment Wrapper) */}
       <div className="relative w-full h-full max-w-[177.78vh] max-h-[56.25vw] aspect-video overflow-hidden shadow-2xl flex flex-col justify-between">
-        {/* 1. Scene Background Image */}
-        <img
-          src={getActiveBackground()}
-          alt="နေရာလေထု"
-          className={`absolute inset-0 w-full h-full object-cover transition-all duration-1000 ease-out select-none pointer-events-none ${
-            isZoomed
-              ? 'scale-125 filter brightness-[0.75] contrast-125'
-              : 'scale-100 filter brightness-90 contrast-105'
-          }`}
-        />
-        {phase3Location !== 'caretaker_office_main' && phase3Location !== 'caretaker_office' && (
-          <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/30 pointer-events-none" />
+        {/* 1. 3D Room 4B Prototype or 2D Scene Background Image */}
+        {is3DPrototypeOpen && currentChapter === 1 ? (
+          <Hostel3DViewport
+            isInteractionPaused={
+              isPauseOpen ||
+              isNotesOpen ||
+              isInventoryDrawerOpen ||
+              isCompassModalOpen ||
+              isGameOver
+            }
+            activeHeldItem={active3DHeldItem}
+            onActiveHeldItemChange={setActive3DHeldItem}
+            onThoughtSubtitle={(msg) => setActiveMonologue(msg)}
+          />
+        ) : (
+          <>
+            <img
+              src={getActiveBackground()}
+              alt="နေရာလေထု"
+              className={`absolute inset-0 w-full h-full object-cover transition-all duration-1000 ease-out select-none pointer-events-none ${
+                isZoomed
+                  ? 'scale-125 filter brightness-[0.75] contrast-125'
+                  : 'scale-100 filter brightness-90 contrast-105'
+              }`}
+            />
+            {phase3Location !== 'caretaker_office_main' && phase3Location !== 'caretaker_office' && (
+              <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-black/30 pointer-events-none" />
+            )}
+          </>
         )}
 
       {/* 2. Supernatural Glitch Flicker Effect */}
@@ -2670,7 +2756,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
           </div>
 
           {/* 10-Minute Timer Badge */}
-          {mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select' && (
+          {(is3DPrototypeOpen || (mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select')) && (
             <div className="flex items-center gap-2 pointer-events-none">
               <div className="px-2.5 py-1.5 bg-[#020504]/60 backdrop-blur-sm rounded-none text-xs font-mono tabular-nums font-bold text-[#c2d6cc] flex items-center gap-1.5 pointer-events-none">
                 <Clock className="w-3.5 h-3.5 text-[#82a996]" />
@@ -2755,10 +2841,19 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
         {/* Action Controls: Inventory Slots, Compass Dock, Notebook, Audio & Pause */}
         <div className="flex items-center gap-2 z-50 pointer-events-auto">
           {/* HUD Inventory Bar (Top 3 quick-slots with expandable drawer) */}
-          {mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select' && (
+          {(is3DPrototypeOpen || (mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select')) && (
             <TopInventoryBar
               inventory={inventory}
-              setIsInventoryDrawerOpen={setIsInventoryDrawerOpen}
+              setIsInventoryDrawerOpen={(open) => {
+                if (open && is3DPrototypeOpen && currentChapter === 1) {
+                  try {
+                    if (document.pointerLockElement) {
+                      document.exitPointerLock?.();
+                    }
+                  } catch {}
+                }
+                setIsInventoryDrawerOpen(open);
+              }}
               onItemClick={(itemId) => {
                 sound.playPaperRustle();
                 if (itemId === 'matchbox_three_stars' && phase3Location === 'prayer_altar' && altarCandlesPlaced < 3) {
@@ -2799,7 +2894,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
           )}
 
           {/* Case Notes / Notebook Button */}
-          {mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select' && (
+          {(is3DPrototypeOpen || (mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select')) && (
             <button
               onClick={() => {
                 sound.playPaperRustle();
@@ -2813,6 +2908,31 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
               <span className="bg-[#112319] text-[#c2d6cc] px-1.5 py-0.5 rounded-none text-[10px] font-mono tabular-nums">
                 {discoveredClues.length}
               </span>
+            </button>
+          )}
+
+          {/* Chapter 1 2D Visual Novel / 3D Room 4B Prototype Toggle */}
+          {currentChapter === 1 && mode !== 'shattering' && mode !== 'character_select' && (
+            <button
+              onClick={() => {
+                sound.playMenuSelect();
+                setIs3DPrototypeOpen((prev) => {
+                  const next = !prev;
+                  if (!next && typeof document !== 'undefined' && document.pointerLockElement) {
+                    document.exitPointerLock?.();
+                  }
+                  return next;
+                });
+              }}
+              className={`px-3 py-1.5 rounded-none backdrop-blur-sm text-xs font-mono font-bold tracking-wider flex items-center gap-1.5 cursor-pointer transition-colors ${
+                is3DPrototypeOpen
+                  ? 'bg-[#193828] hover:bg-[#29543e] text-[#e0f0e7]'
+                  : 'bg-[#020504]/60 hover:bg-[#060b08]/90 text-[#b1d4c2] hover:text-[#e0f0e7]'
+              }`}
+              title={is3DPrototypeOpen ? 'Switch to 2D Visual Novel' : 'Switch to 3D Room 4B Prototype'}
+            >
+              <Box className="w-3.5 h-3.5 text-[#6ea889]" />
+              <span className="hidden sm:inline">{is3DPrototypeOpen ? '2D VN' : '3D ROOM'}</span>
             </button>
           )}
 
@@ -3027,7 +3147,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
       {/* ======================================================== */}
       {/* 6.5. MODE: ROOM 4B 2D POINT-AND-CLICK INVESTIGATION & AWAKENING HEADER */}
       {/* ======================================================== */}
-      {(mode === 'room_escape' || mode === 'awakening') && (
+      {!is3DPrototypeOpen && (mode === 'room_escape' || mode === 'awakening') && (
         <div className="absolute inset-0 z-20 pointer-events-none flex flex-col justify-between">
           {/* Sub-scene Header Bar */}
           <div className="w-full flex items-center justify-between px-4 sm:px-8 pt-16 sm:pt-20 pb-1 z-30 pointer-events-auto">
@@ -4220,7 +4340,7 @@ onTuned={() => {
       {/* ======================================================== */}
       {/* 7. MODE B: DIALOGUE & INVESTIGATION VIEW */}
       {/* ======================================================== */}
-      {mode === 'awakening' ? (
+      {!is3DPrototypeOpen && (mode === 'awakening' ? (
         <>
           {/* Protagonist Bust Anchor */}
           {activeSpeakerSprite && (
@@ -4331,7 +4451,7 @@ onTuned={() => {
             />
           </>
         )
-      )}
+      ))}
 
       {/* Universal "ThoughtLine" Monologue Component for Object Examinations & Observations */}
       <ThoughtLine
@@ -4424,8 +4544,19 @@ onTuned={() => {
       {/* 8.4. Expandable Inventory Drawer Modal */}
       <InventoryDrawerModal
         isInventoryDrawerOpen={isInventoryDrawerOpen}
-        setIsInventoryDrawerOpen={setIsInventoryDrawerOpen}
+        setIsInventoryDrawerOpen={(open) => {
+          setIsInventoryDrawerOpen(open);
+          if (!open && is3DPrototypeOpen && currentChapter === 1) {
+            try {
+              document.querySelector('canvas')?.requestPointerLock?.();
+            } catch {}
+          }
+        }}
         inventory={inventory}
+        is3DMode={is3DPrototypeOpen && currentChapter === 1}
+        activeHeldItem={active3DHeldItem}
+        onEquipItem={(itemId) => setActive3DHeldItem(itemId)}
+        onStowItem={() => setActive3DHeldItem(null)}
         onSelectItem={(itemId) => {
           sound.playPaperRustle();
           if (itemId === 'matchbox_three_stars' && phase3Location === 'prayer_altar' && altarCandlesPlaced < 3) {
