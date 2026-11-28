@@ -759,6 +759,76 @@ export const INSPECTION_REGISTRY: Record<string, InspectableEntry> = {
     observation:
       'ရေကန်ထဲတွင် စိမ်ထားသည့် အစိမ်းနှင့်အဖြူ အကွက်စိပ် ကျောင်းသားရှပ်အင်္ကျီ။ ရေစိုနေသော ရင်ဘတ်အိတ်ကပ်ထဲတွင် မာကျောသည့် သတ္တုတစ်ခု စမ်းမိသကဲ့သို့ ဖောင်းကြွနေသည်။',
   },
+  courtyard_gate: {
+    id: 'courtyard_gate',
+    kind: 'object',
+    title: 'သံပန်းပင်မခြံဝင်းဂိတ်',
+    subtitle: 'သံကြိုးနှင့် သံချေးတက်သော့ခလောက်',
+    icon: 'lock',
+    image: '/assets/scenes/hostel_outer_grounds_rain.jpg',
+    observation:
+      'အပြင်ဘက်လမ်းမကြီးဆီသို့ ထွက်သည့် သံပန်းဂိတ်တံခါးကြီး။ ထူထဲသော သံကြိုးနှင့် သံချေးတက်နေသော သော့ခလောက်ကြီးဖြင့် အပြင်မှ တင်းကျပ်စွာ ပိတ်ဆို့ထားသည်။',
+  },
+  courtyard_banyan_tree: {
+    id: 'courtyard_banyan_tree',
+    kind: 'object',
+    title: 'ရှေးဟောင်းညောင်ပင်ကြီး',
+    subtitle: 'လေရှူမြစ်များ တွဲလောင်းကျနေသည်',
+    icon: 'eye',
+    image: '/assets/scenes/banyan_wellhead_exterior.jpg',
+    observation:
+      'နှစ်ပေါင်းများစွာ သက်တမ်းရှိသည့် ညောင်ပင်ကြီး။ လိမ်ကောက်နေသော ပင်စည်ကြီးနှင့် လေရှူမြစ်ရှည်ကြီးများက ခြံဝင်းထောင့်ရှိ ကျောက်ရေတွင်းဟောင်းပေါ်သို့ အုပ်မိုးနေသည်။',
+  },
+  courtyard_stone_well: {
+    id: 'courtyard_stone_well',
+    kind: 'object',
+    title: 'ရှေးဟောင်းကျောက်ရေတွင်း',
+    subtitle: 'ညောင်ပင်အောက်ခြေရှိ နက်ရှိုင်းသော ရေတွင်း',
+    icon: 'eye',
+    image: '/assets/scenes/banyan_wellhead_exterior.jpg',
+    observation:
+      'ရေညှိများ စွဲကပ်နေသော ကျောက်တုံးစီ ရေတွင်းဝ။ အောက်ဘက်တွင်းနက်ထဲမှ အေးစက်သော လေစီးကြောင်းနှင့် ရေစက်ကျသံ သဲ့သဲ့ ထွက်ပေါ်နေသည်။',
+  },
+  courtyard_well_vines: {
+    id: 'courtyard_well_vines',
+    kind: 'object',
+    title: 'ရေတွင်းဝပိတ် ညောင်နွယ်မြစ်များ',
+    subtitle: 'ခုတ်ထွင်ရှင်းလင်းရန် လိုအပ်သည်',
+    icon: 'eye',
+    image: '/assets/scenes/banyan_wellhead_exterior.jpg',
+    observation:
+      'မာကျောထူထပ်သော ညောင်ပင်လေရှူမြစ်နွယ်များက ရေတွင်းပေါက်တစ်ခုလုံးကို သံတိုင်သဖွယ် ရစ်ပတ်ပိတ်ဆို့ထားသည်။ သံမဏိဓားမကြီးဖြင့် ခုတ်ဖြတ်မှသာ ပွင့်ထွက်မည်။',
+  },
+  courtyard_well_pillar: {
+    id: 'courtyard_well_pillar',
+    kind: 'object',
+    title: 'ရေတွင်းထုပ်တန်းနှင့် သံမဏိကွင်း',
+    subtitle: 'ကြိုးချည်ဆင်းသက်ရန် အထောက်တိုင်',
+    icon: 'anchor',
+    image: '/assets/scenes/banyan_wellhead_exterior.jpg',
+    observation:
+      'ကျောက်ရေတွင်းဝအထက်တွင် တပ်ဆင်ထားသည့် သစ်သားထုပ်တန်းနှင့် သံမဏိချိတ်ကွင်း။ ခိုင်ခံ့သော နိုင်လွန်ကြိုးခွေကို ဤနေရာ၌ ချည်နှောင်၍ တွင်းနက်ထဲသို့ ဆင်းသက်နိုင်သည်။',
+  },
+  courtyard_garage_bicycles: {
+    id: 'courtyard_garage_bicycles',
+    kind: 'object',
+    title: '၁၉၉၀ ပြည့်လွန်နှစ် စက်ဘီးဟောင်းများ',
+    subtitle: 'မြေအောက်စက်ဘီးဂိုဒေါင်',
+    icon: 'eye',
+    image: '/assets/scenes/garage_subterranean_rain.jpg',
+    observation:
+      'ရွှံ့ညွန်နှင့် သံချေးများ စွန်းထင်းနေသည့် ကျောင်းသူဟောင်းများ၏ စက်ဘီးတန်းများ။ ဘေးရှိ သစ်သားခုံပေါ်တွင် အဆောင်မှူး၏ ကိရိယာတန်ဆာပလာများ တင်ထားသည်။',
+  },
+  courtyard_props: {
+    id: 'courtyard_props',
+    kind: 'object',
+    title: 'မိုးရေစို ပစ္စည်းများ',
+    subtitle: 'ပစ်ချထားခဲ့သည့် အိတ်နှင့် စာအုပ်များ',
+    icon: 'eye',
+    image: '/assets/scenes/hostel_outer_grounds_rain.jpg',
+    observation:
+      'မိုးရေစိုရွှဲနေသည့် ရွက်ဖျင်အိတ်ဟောင်းတစ်လုံးနှင့် မြေအောက်ခန်းနံရံဘေးတွင် ပြန့်ကျဲနေသော ၁၉၉၈ ခုနှစ် မှတ်စုစာအုပ်အချို့။',
+  },
 };
 
 export function resolveInspectableEntry(rawId: string): InspectableEntry {
@@ -790,6 +860,8 @@ export function resolveInspectableEntry(rawId: string): InspectableEntry {
     prayer_candle_2: 'prayer_altar',
     prayer_candle_3: 'prayer_altar',
     prayer_placed_candles: 'prayer_altar',
+    courtyard_rusty_machete: 'rusty_machete',
+    courtyard_iron_pulley: 'iron_pulley',
   };
   const mappedId = aliasMap[rawId] || rawId;
 

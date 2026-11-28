@@ -81,6 +81,8 @@ export type InteractiveTargetId =
   | 'prayer_candle_2'
   | 'prayer_candle_3'
   | 'balcony_door'
+  | 'balcony_radio'
+  | 'balcony_may'
   | 'dorm_door_4ga'
   | 'dorm_door_4nga'
   | 'dorm_door_4hsa'
@@ -89,7 +91,16 @@ export type InteractiveTargetId =
   | 'dorm_plaque_4gha'
   | 'dorm_plaque_4sa'
   | 'dorm_plaque_4za'
-  | 'dorm_plaque_4nya';
+  | 'dorm_plaque_4nya'
+  | 'courtyard_gate'
+  | 'courtyard_banyan_tree'
+  | 'courtyard_stone_well'
+  | 'courtyard_well_vines'
+  | 'courtyard_well_pillar'
+  | 'courtyard_garage_bicycles'
+  | 'courtyard_rusty_machete'
+  | 'courtyard_iron_pulley'
+  | 'courtyard_props';
 
 export type PromptIconType = 'eye' | 'door_open' | 'lock' | 'file_text' | 'hammer' | 'compass';
 
@@ -116,6 +127,12 @@ export interface Room4BSceneProps {
   onOpenCaretakerKeypad?: () => void;
   onChapter1CaretakerClimaxComplete?: () => void;
   currentChapter?: number;
+  radioHasBatteries?: boolean;
+  onInsertRadioBatteries?: () => void;
+  radioTuned?: boolean;
+  onOpenRadioTuner?: () => void;
+  onBalconyMayResolved?: () => void;
+  onStairwellDescentToChapter3?: () => void;
 }
 
 const INTERACTIVE_NAMES = new Set<InteractiveTargetId>([
@@ -180,6 +197,8 @@ const INTERACTIVE_NAMES = new Set<InteractiveTargetId>([
   'prayer_candle_2',
   'prayer_candle_3',
   'balcony_door',
+  'balcony_radio',
+  'balcony_may',
   'dorm_door_4ga',
   'dorm_door_4nga',
   'dorm_door_4hsa',
@@ -189,6 +208,15 @@ const INTERACTIVE_NAMES = new Set<InteractiveTargetId>([
   'dorm_plaque_4sa',
   'dorm_plaque_4za',
   'dorm_plaque_4nya',
+  'courtyard_gate',
+  'courtyard_banyan_tree',
+  'courtyard_stone_well',
+  'courtyard_well_vines',
+  'courtyard_well_pillar',
+  'courtyard_garage_bicycles',
+  'courtyard_rusty_machete',
+  'courtyard_iron_pulley',
+  'courtyard_props',
 ]);
 
 interface DormRoomMetadata {
@@ -353,7 +381,9 @@ function resolveStairwellSafetyY(x: number, z: number, curY: number): number {
 const CAGE_RAIN_COUNT = 260;
 const BALCONY_RAIN_COUNT = 440;
 const WINDOW_RAIN_COUNT = 260;
-const TOTAL_RAIN_COUNT = CAGE_RAIN_COUNT + BALCONY_RAIN_COUNT + WINDOW_RAIN_COUNT;
+const COURTYARD_RAIN_COUNT = 780;
+const TOTAL_RAIN_COUNT =
+  CAGE_RAIN_COUNT + BALCONY_RAIN_COUNT + WINDOW_RAIN_COUNT + COURTYARD_RAIN_COUNT;
 
 const RainField: React.FC = () => {
   const pointsRef = useRef<THREE.Points | null>(null);
@@ -370,15 +400,20 @@ const RainField: React.FC = () => {
         positions[idx + 1] = -2.0 + Math.random() * 6.5;
         positions[idx + 2] = -15.8 + Math.random() * 5.6;
       } else if (i < CAGE_RAIN_COUNT + BALCONY_RAIN_COUNT) {
-        // Outside / around shifted balcony_area (Three.js X in [26.9, 34.5], Z in [-9.0, 1.5])
-        positions[idx] = 26.9 + Math.random() * 7.6;
+        // Outside covered balcony eaves (Three.js X in [30.85, 35.2], Z in [-9.0, 1.5])
+        positions[idx] = 30.85 + Math.random() * 4.35;
         positions[idx + 1] = -1.6 + Math.random() * 7.4;
         positions[idx + 2] = -9.0 + Math.random() * 10.5;
-      } else {
+      } else if (i < CAGE_RAIN_COUNT + BALCONY_RAIN_COUNT + WINDOW_RAIN_COUNT) {
         // Outside Room 4B wide 3-bay window (Three.js Z in [2.75, 6.2], X in [-2.2, 2.2])
         positions[idx] = -2.2 + Math.random() * 4.4;
         positions[idx + 1] = 0.0 + Math.random() * 3.8;
         positions[idx + 2] = 2.75 + Math.random() * 3.45;
+      } else {
+        // Outer Hostel Grounds Courtyard monsoon rain (Three.js X in [-27.5, -10.0], Z in [-36.0, -10.5])
+        positions[idx] = -27.5 + Math.random() * 17.5;
+        positions[idx + 1] = -1.8 + Math.random() * 9.5;
+        positions[idx + 2] = -36.0 + Math.random() * 25.5;
       }
       vel[i] = 10.5 + Math.random() * 4.0;
     }
@@ -434,14 +469,20 @@ const RainField: React.FC = () => {
         }
       } else if (i < CAGE_RAIN_COUNT + BALCONY_RAIN_COUNT) {
         if (arr[idx + 1] < -1.6) {
-          arr[idx] = 26.9 + Math.random() * 7.6;
+          arr[idx] = 30.85 + Math.random() * 4.35;
           arr[idx + 1] = 5.4 + Math.random() * 1.4;
           arr[idx + 2] = -9.0 + Math.random() * 10.5;
         }
-      } else if (arr[idx + 1] < -0.1) {
-        arr[idx] = -2.2 + Math.random() * 4.4;
-        arr[idx + 1] = 3.6 + Math.random() * 0.8;
-        arr[idx + 2] = 2.75 + Math.random() * 3.45;
+      } else if (i < CAGE_RAIN_COUNT + BALCONY_RAIN_COUNT + WINDOW_RAIN_COUNT) {
+        if (arr[idx + 1] < -0.1) {
+          arr[idx] = -2.2 + Math.random() * 4.4;
+          arr[idx + 1] = 3.6 + Math.random() * 0.8;
+          arr[idx + 2] = 2.75 + Math.random() * 3.45;
+        }
+      } else if (arr[idx + 1] < -1.8) {
+        arr[idx] = -27.5 + Math.random() * 17.5;
+        arr[idx + 1] = 7.2 + Math.random() * 1.6;
+        arr[idx + 2] = -36.0 + Math.random() * 25.5;
       }
     }
     posAttr.needsUpdate = true;
@@ -479,9 +520,16 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   onOpenCaretakerKeypad,
   onChapter1CaretakerClimaxComplete,
   currentChapter = 1,
+  radioHasBatteries = false,
+  onInsertRadioBatteries,
+  radioTuned = false,
+  onOpenRadioTuner,
+  onBalconyMayResolved,
+  onStairwellDescentToChapter3,
 }) => {
   const gltf = useGLTF('/models/hostel_floor.glb');
   const mayGltf = useGLTF('/models/may_enraged.glb');
+  const mayNormalGltf = useGLTF('/models/may_normal.glb');
   const { camera, scene, gl } = useThree();
 
   useEffect(() => {
@@ -530,6 +578,15 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     locker14Looted,
     setLocker14Looted,
     setStairwayGateKeyTaken,
+    stairwayGateUnlocked,
+    setStairwayGateUnlocked,
+    wellRootsSevered,
+    setWellRootsSevered,
+    wellPulleyRigged,
+    setWellPulleyRigged,
+    wellRopeRigged,
+    setWellRopeRigged,
+    pickupGarageItem,
     doorUnlocked,
     setDoorUnlocked,
     setDoorSmashed,
@@ -701,8 +758,10 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           mesh.name !== 'lockers_room' &&
           mesh.name !== 'prayer_room' &&
           mesh.name !== 'stairwell_collider' &&
+          mesh.name !== 'balcony_eave_drips' &&
           !singleMatName.startsWith('mat_window_rain_glass') &&
           !singleMatName.startsWith('mat_lamp_glass') &&
+          !singleMatName.startsWith('mat_balcony_rain_drip') &&
           !singleMatName.startsWith('mat_cobweb');
         mesh.receiveShadow = !singleMatName.startsWith('mat_cobweb');
       }
@@ -794,6 +853,29 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           child.visible = false;
           child.castShadow = false;
           child.receiveShadow = false;
+        }
+      });
+    }
+    const courtyardBoundaryCollider = getPart('courtyard_boundary_collider');
+    if (courtyardBoundaryCollider) {
+      courtyardBoundaryCollider.traverse((child) => {
+        if ((child as THREE.Mesh).isMesh) {
+          child.visible = false;
+          child.castShadow = false;
+          child.receiveShadow = false;
+        }
+      });
+    }
+    const downstairsSteelCage = getPart('downstairs_steel_cage');
+    if (downstairsSteelCage) {
+      downstairsSteelCage.traverse((child) => {
+        if ((child as THREE.Mesh).isMesh) {
+          const m = child as THREE.Mesh;
+          m.geometry = m.geometry.clone();
+          m.geometry.translate(24.17, 1.60, 9.86);
+          m.geometry.computeBoundingBox();
+          m.geometry.computeBoundingSphere();
+          m.frustumCulled = false;
         }
       });
     }
@@ -945,7 +1027,25 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       stairwellClutter: getPart('stairwell_clutter'),
       stairwellCollider,
       upstairsBlockedDoor: getPart('upstairs_blocked_door'),
-      downstairsSteelCage: getPart('downstairs_steel_cage'),
+      downstairsSteelCage,
+      // Chapter 3 Rainy Outer Hostel Grounds & Underground Garage
+      courtyardExitVestibule: getPart('courtyard_exit_vestibule'),
+      courtyardGround: getPart('courtyard_ground'),
+      courtyardHostelFacade: getPart('courtyard_hostel_facade'),
+      courtyardGarageRamp: getPart('courtyard_garage_ramp'),
+      courtyardGarageBicycles: getPart('courtyard_garage_bicycles'),
+      courtyardRustyMachete: getPart('courtyard_rusty_machete'),
+      courtyardIronPulley: getPart('courtyard_iron_pulley'),
+      courtyardFenceWall: getPart('courtyard_fence_wall'),
+      courtyardGate: getPart('courtyard_gate'),
+      courtyardStreetlamps: getPart('courtyard_streetlamps'),
+      courtyardBanyanTree: getPart('courtyard_banyan_tree'),
+      courtyardStoneWell: getPart('courtyard_stone_well'),
+      courtyardWellPillar: getPart('courtyard_well_pillar'),
+      courtyardWellVines: getPart('courtyard_well_vines'),
+      courtyardWellHangingRope: getPart('courtyard_well_hanging_rope'),
+      courtyardProps: getPart('courtyard_props'),
+      courtyardBoundaryCollider,
       // Lockers Room (North-East)
       lockersRoom: getPart('lockers_room'),
       lockersBankStatic: getPart('lockers_bank_static') || getPart('lockers_bank'),
@@ -989,6 +1089,14 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       balconyArea: getPart('balcony_area'),
       balconyRailing: getPart('balcony_railing'),
       balconyDoor,
+      balconyTinRoof: getPart('balcony_tin_roof'),
+      balconyEaveDrips: getPart('balcony_eave_drips'),
+      balconyWiresAndLamp: getPart('balcony_wires_and_lamp'),
+      balcony326DoorsAndPlaque: getPart('balcony_326_doors_and_plaque'),
+      balconyBench: getPart('balcony_bench'),
+      balconyRadio: getPart('balcony_radio'),
+      balconyRadioInsertedBatteries: getPart('balcony_radio_inserted_batteries'),
+      balconyRadioNote: getPart('balcony_radio_note'),
     };
   }, [gltf.scene]);
 
@@ -1015,12 +1123,31 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   const heldCandleGroupRef = useRef<THREE.Group | null>(null);
   const heldMatchboxGroupRef = useRef<THREE.Group | null>(null);
   const heldBellGroupRef = useRef<THREE.Group | null>(null);
+  const heldBatteryGroupRef = useRef<THREE.Group | null>(null);
+  const heldLetterGroupRef = useRef<THREE.Group | null>(null);
+  const heldKey14GroupRef = useRef<THREE.Group | null>(null);
+  const heldGateKeyGroupRef = useRef<THREE.Group | null>(null);
+  const heldMacheteGroupRef = useRef<THREE.Group | null>(null);
+  const heldRopeGroupRef = useRef<THREE.Group | null>(null);
+  const heldPulleyGroupRef = useRef<THREE.Group | null>(null);
   const matchSparkRef = useRef<THREE.Mesh | null>(null);
   const candleRaiseRef = useRef(0);
   const matchboxRaiseRef = useRef(0);
   const bellRaiseRef = useRef(0);
+  const batteryRaiseRef = useRef(0);
+  const letterRaiseRef = useRef(0);
+  const key14RaiseRef = useRef(0);
+  const gateKeyRaiseRef = useRef(0);
+  const macheteRaiseRef = useRef(0);
+  const ropeRaiseRef = useRef(0);
+  const pulleyRaiseRef = useRef(0);
+  const macheteSwingTimerRef = useRef(0);
   const bellSwingTimerRef = useRef(0);
   const matchSparkTimerRef = useRef(0);
+  const isBalconyRainPlayingRef = useRef(false);
+  const stairwellGateBodyRef = useRef<RapierRigidBody | null>(null);
+  const stairwellGateAngleRef = useRef(stairwayGateUnlocked ? Math.PI * 0.56 : 0);
+  const ch3TransitionTriggeredRef = useRef(currentChapter >= 3);
 
   // Enraged May Doorway-Peeking Encounter Rig & State
   const mayRig = useMemo(() => {
@@ -1063,6 +1190,108 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     }
     return { scene: cloned, mixer, peekAction, duckAction, mats, restQuats };
   }, [mayGltf]);
+
+  // Isolated Balcony Enraged May & Normal Relieved May Rigs for Clean Cross-Dissolve
+  const balconyEnragedRig = useMemo(() => {
+    const cloned = mayGltf.scene.clone(true);
+    const mats: Array<{ mat: THREE.MeshStandardMaterial; baseOpacity: number }> = [];
+    cloned.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        mesh.frustumCulled = false;
+        const mList = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        const clonedList = mList.map((m) => {
+          const cm = m.clone() as THREE.MeshStandardMaterial;
+          cm.transparent = true;
+          cm.opacity = 0.9;
+          mats.push({ mat: cm, baseOpacity: 0.9 });
+          return cm;
+        });
+        mesh.material = Array.isArray(mesh.material) ? clonedList : clonedList[0];
+      }
+    });
+    return { scene: cloned, mats };
+  }, [mayGltf]);
+
+  const mayNormalRig = useMemo(() => {
+    const cloned = mayNormalGltf.scene.clone(true);
+    const mats: Array<{ mat: THREE.MeshStandardMaterial; baseOpacity: number }> = [];
+    cloned.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        mesh.frustumCulled = false;
+        const mList = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        const clonedList = mList.map((m) => {
+          const cm = m.clone() as THREE.MeshStandardMaterial;
+          cm.transparent = true;
+          cm.depthWrite = true;
+          cm.opacity = 0;
+          cm.emissive = new THREE.Color('#8ec8db');
+          cm.emissiveIntensity = 0.14;
+          cm.onBeforeCompile = (shader) => {
+            shader.fragmentShader = shader.fragmentShader.replace(
+              '#include <dithering_fragment>',
+              `
+              vec3 moonRimViewDir = normalize(vViewPosition);
+              float moonRim = pow(clamp(1.0 - abs(dot(normal, moonRimViewDir)), 0.0, 1.0), 2.35);
+              gl_FragColor.rgb += vec3(0.56, 0.84, 0.92) * moonRim * 0.42;
+              #include <dithering_fragment>
+              `
+            );
+          };
+          mats.push({ mat: cm, baseOpacity: 0.85 });
+          return cm;
+        });
+        mesh.material = Array.isArray(mesh.material) ? clonedList : clonedList[0];
+      }
+    });
+    return { scene: cloned, mats };
+  }, [mayNormalGltf]);
+
+  const mayBalconyEnragedGroupRef = useRef<THREE.Group | null>(null);
+  const mayBalconyNormalGroupRef = useRef<THREE.Group | null>(null);
+  const mayBalconyLightRef = useRef<THREE.PointLight | null>(null);
+  const mayBalconyPhaseRef = useRef<
+    'none' | 'enraged_waiting' | 'cross_dissolving' | 'relieved_thanking' | 'fading_out' | 'done'
+  >('none');
+  const mayBalconyElapsedRef = useRef(0);
+  const [isBalconyMayRendered, setIsBalconyMayRendered] = useState(false);
+
+  useEffect(() => {
+    if (mayResolved) {
+      if (mayBalconyPhaseRef.current === 'none' || mayBalconyPhaseRef.current === 'enraged_waiting') {
+        mayBalconyPhaseRef.current = 'done';
+        setIsBalconyMayRendered(false);
+      }
+      return;
+    }
+    if (radioTuned && mayBalconyPhaseRef.current === 'none') {
+      mayBalconyPhaseRef.current = 'enraged_waiting';
+      mayBalconyElapsedRef.current = 0;
+      for (const entry of balconyEnragedRig.mats) {
+        entry.mat.opacity = entry.baseOpacity;
+      }
+      for (const entry of mayNormalRig.mats) {
+        entry.mat.opacity = 0;
+      }
+      setIsBalconyMayRendered(true);
+      onThoughtSubtitle(MONOLOGUE_LINES.MAY_BALCONY_MANIFEST_ASK);
+    }
+  }, [radioTuned, mayResolved, balconyEnragedRig, mayNormalRig, onThoughtSubtitle]);
+
+  useEffect(() => {
+    return () => {
+      if (isBalconyRainPlayingRef.current) {
+        try {
+          sound.stopRainAmbient();
+        } catch {}
+        isBalconyRainPlayingRef.current = false;
+      }
+      try {
+        sound.stopRadioBallad();
+      } catch {}
+    };
+  }, []);
 
   const mayGroupRef = useRef<THREE.Group | null>(null);
   const mayPhaseRef = useRef<'hidden' | 'peeking' | 'vanishing' | 'jumpscare' | 'climax'>('hidden');
@@ -1230,6 +1459,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   const cameraShakeRef = useRef(0);
   const walkBobPhaseRef = useRef(0);
   const clueReliefClaimedRef = useRef(Boolean(desk4bLooted));
+  const lastPromptLabelRef = useRef<string | null>(null);
 
   useEffect(() => {
     hpAccumulatorRef.current = hp;
@@ -1285,7 +1515,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   const tempDir = useMemo(() => new THREE.Vector3(), []);
 
   // Build prompt label & icon for a targeted object
-  const buildPromptInfo = (targetId: InteractiveTargetId): CrosshairTargetInfo => {
+  const buildPromptInfo = (targetId: InteractiveTargetId): CrosshairTargetInfo | null => {
     switch (targetId) {
       case 'room4b_door':
         return {
@@ -1364,7 +1594,12 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         return { id: targetId, label: '[E] Open Door', icon: 'door_open' };
 
       case 'downstairs_steel_cage':
-        return { id: targetId, label: '[E] Open Door', icon: 'door_open' };
+        if (stairwayGateUnlocked) {
+          return { id: targetId, label: '[E] Stairwell Gate (Unlocked)', icon: 'door_open' };
+        }
+        return activeHeldItem === 'key_stairway_gate'
+          ? { id: targetId, label: '[F] Unlock Stairwell Gate', icon: 'lock' }
+          : { id: targetId, label: '[E] Locked Stairwell Gate', icon: 'lock' };
 
       case 'bathroom_mirrors':
         return { id: targetId, label: '[E] Inspect Cracked Mirror', icon: 'eye' };
@@ -1431,6 +1666,11 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
       case 'locker_door_14':
       case 'locker_padlock_14':
+        if (!locker14Unlocked) {
+          return activeHeldItem === 'key_14'
+            ? { id: targetId, label: '[F] Unlock Locker 14', icon: 'lock' }
+            : { id: targetId, label: '[E] Locked Locker 14', icon: 'lock' };
+        }
         return {
           id: targetId,
           label: locker14Open ? '[E] Close Locker 14' : '[E] Open Locker 14',
@@ -1552,6 +1792,76 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           label: isBalconyDoorOpen ? '[E] Close Door' : '[E] Open Door',
           icon: 'door_open',
         };
+
+      case 'balcony_radio':
+        if (!radioHasBatteries) {
+          return activeHeldItem === 'battery_pair'
+            ? { id: targetId, label: '[F] Insert Battery', icon: 'eye' }
+            : { id: targetId, label: '[E] Inspect Vintage Radio', icon: 'eye' };
+        }
+        if (!radioTuned) {
+          return { id: targetId, label: '[E] Tune Radio', icon: 'eye' };
+        }
+        return { id: targetId, label: '[E] Vintage Radio (104.2 MHz)', icon: 'eye' };
+
+      case 'balcony_may':
+        if (mayBalconyPhaseRef.current !== 'enraged_waiting') {
+          return null;
+        }
+        if (activeHeldItem === 'letter_ko_zaw' || activeHeldItem === 'clue_letter_4b') {
+          return { id: targetId, label: "[F] Give May's Letter", icon: 'file_text' };
+        }
+        if (inventory.includes('letter_ko_zaw') || inventory.includes('clue_letter_4b')) {
+          return { id: targetId, label: "[E] Give May's Letter", icon: 'file_text' };
+        }
+        return { id: targetId, label: '[E] Speak to May', icon: 'eye' };
+
+      case 'courtyard_gate':
+        return { id: targetId, label: '[E] Inspect Locked Perimeter Gate', icon: 'lock' };
+
+      case 'courtyard_banyan_tree':
+        return { id: targetId, label: '[E] Inspect Banyan Tree', icon: 'eye' };
+
+      case 'courtyard_stone_well':
+        if (!wellRootsSevered) {
+          return { id: targetId, label: '[E] Inspect Overgrown Well', icon: 'eye' };
+        }
+        if (!wellRopeRigged) {
+          return { id: targetId, label: '[E] Inspect Stone Well (Need Rope)', icon: 'eye' };
+        }
+        return { id: targetId, label: '[E] Stone Well (Rope Rigged)', icon: 'eye' };
+
+      case 'courtyard_well_vines':
+        return activeHeldItem === 'rusty_machete'
+          ? { id: targetId, label: '[F] Clear Vines', icon: 'hammer' }
+          : { id: targetId, label: '[E] Inspect Tangled Vines', icon: 'eye' };
+
+      case 'courtyard_well_pillar':
+        if (!wellRootsSevered) {
+          return { id: targetId, label: '[E] Inspect Well Crossbeam', icon: 'eye' };
+        }
+        if (
+          (activeHeldItem === 'coiled_nylon_rope' || activeHeldItem === 'nylon_rope') &&
+          !wellRopeRigged
+        ) {
+          return { id: targetId, label: '[F] Tie Rope to Pillar', icon: 'hammer' };
+        }
+        if (activeHeldItem === 'iron_pulley' && !wellPulleyRigged) {
+          return { id: targetId, label: '[F] Mount Iron Pulley', icon: 'hammer' };
+        }
+        return { id: targetId, label: '[E] Inspect Well Crossbeam', icon: 'eye' };
+
+      case 'courtyard_garage_bicycles':
+        return { id: targetId, label: '[E] Inspect Underground Garage', icon: 'eye' };
+
+      case 'courtyard_rusty_machete':
+        return { id: targetId, label: '[E] Take Rusty Machete', icon: 'hammer' };
+
+      case 'courtyard_iron_pulley':
+        return { id: targetId, label: '[E] Take Iron Pulley', icon: 'hammer' };
+
+      case 'courtyard_props':
+        return { id: targetId, label: '[E] Inspect Soggy Belongings', icon: 'eye' };
 
       case 'dorm_door_4ga':
       case 'dorm_door_4nga':
@@ -1990,14 +2300,21 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     }
 
     if (targetId === 'downstairs_steel_cage') {
+      await PrologBridge.setLocation('stairwell_gate');
+      if (stairwayGateUnlocked) {
+        sound.playDoorCreak();
+        onThoughtSubtitle(MONOLOGUE_LINES.STAIRWAY_GATE_UNLOCKED_SUCCESS);
+        return;
+      }
       sound.playGateRattle();
       setTimeout(() => sound.playLockJiggle(), 120);
       await PrologBridge.queryOnce('inspect_downstairs_steel_cage.');
-      await PrologBridge.setLocation('stairwell_gate');
       addDiscoveredClue('downstairs_cage_courtyard');
-      onThoughtSubtitle(
-        '— အောက်ထပ်သို့ ဆင်းသည့်လှေကားခြေရင်းကို လေးလံသော သံတိုင်လှောင်အိမ်ဖြင့် သော့ခတ်ပိတ်ထားသည်။ သံတိုင်ကြားမှ အပြင်ဘက် မှောင်မည်းနေသော မိုးရေထဲက ခြံဝင်းကို မြင်နေရသည်။ —'
-      );
+      if (inventory.includes('key_stairway_gate')) {
+        onThoughtSubtitle(MONOLOGUE_LINES.STAIRWAY_GATE_EQUIP_KEY_HINT);
+      } else {
+        onThoughtSubtitle(MONOLOGUE_LINES.STAIRWAY_GATE_LOCKED_NO_KEY);
+      }
       return;
     }
 
@@ -2225,16 +2542,10 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     if (targetId === 'locker_door_14' || targetId === 'locker_padlock_14') {
       await PrologBridge.setLocation('locker_14');
       if (!locker14Unlocked) {
+        sound.playLockJiggle();
         if (inventory.includes('key_14')) {
-          await PrologBridge.queryOnce('unlock_locker_14.');
-          setLocker14Unlocked(true);
-          setLocker14Open(true);
-          addDiscoveredClue('clue_locker_14_found');
-          sound.playKeyUnlock();
-          setTimeout(() => sound.playLockerDoorOpen(), 150);
-          onThoughtSubtitle(MONOLOGUE_LINES.LOCKER_14_UNLATCH_SUCCESS);
+          onThoughtSubtitle(MONOLOGUE_LINES.LOCKER_14_EQUIP_KEY_HINT);
         } else {
-          sound.playLockJiggle();
           onThoughtSubtitle(MONOLOGUE_LINES.LOCKER_14_LOCKED_NO_KEY);
         }
         return;
@@ -2439,6 +2750,43 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       return;
     }
 
+    if (targetId === 'balcony_radio') {
+      await PrologBridge.setLocation('balcony_326');
+      if (!radioHasBatteries) {
+        sound.playWoodTap();
+        if (inventory.includes('battery_pair')) {
+          onThoughtSubtitle(MONOLOGUE_LINES.RADIO_NEED_BATTERY_EQUIPPED);
+        } else {
+          onThoughtSubtitle(MONOLOGUE_LINES.RADIO_BATTERY_COMPARTMENT_EMPTY);
+        }
+        return;
+      }
+      if (!radioTuned) {
+        sound.playKeyClick();
+        if (typeof document !== 'undefined' && document.pointerLockElement) {
+          document.exitPointerLock?.();
+        }
+        onOpenRadioTuner?.();
+        return;
+      }
+      sound.playRadioStaticBurst();
+      onThoughtSubtitle(MONOLOGUE_LINES.BALCONY_RADIO_STATIC_DISSOLVE);
+      return;
+    }
+
+    if (targetId === 'balcony_may') {
+      if (mayBalconyPhaseRef.current !== 'enraged_waiting') return;
+      const hasLetterInBag =
+        inventory.includes('letter_ko_zaw') || inventory.includes('clue_letter_4b');
+      if (hasLetterInBag) {
+        triggerBalconyLetterHandover();
+      } else {
+        sound.playGhostWhisper();
+        onThoughtSubtitle(MONOLOGUE_LINES.MAY_PANIC_MISSING_LETTER);
+      }
+      return;
+    }
+
     if (targetId === 'prayer_stone_tablet') {
       await PrologBridge.setLocation('prayer_altar');
       addDiscoveredClue('altar_stone_inscription');
@@ -2470,10 +2818,123 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       } else {
         sound.playHollowChime();
         setTimeout(() => sound.playGhostWhisper(), 220);
+      onThoughtSubtitle(
+        '— ရှေးဟောင်း မြန်မာ့အစောင့်နတ်စင်... အနက်ရောင် ပျားဖယောင်းတိုင် ၃ တိုင်၊ မီးခြစ်ဆံနှင့် ကြေးခေါင်းလောင်းငယ်တို့ လိုအပ်သည်။ —'
+      );
+      }
+      return;
+    }
+
+    if (targetId === 'courtyard_gate') {
+      sound.playGateRattle();
+      setTimeout(() => sound.playLockJiggle(), 110);
+      await PrologBridge.setLocation('hostel_outer_grounds');
+      onThoughtSubtitle(MONOLOGUE_LINES.COURTYARD_GATE_LOCKED);
+      return;
+    }
+
+    if (targetId === 'courtyard_banyan_tree') {
+      sound.playWoodTap();
+      await PrologBridge.setLocation('banyan_wellhead');
+      onThoughtSubtitle(
+        '— ရာစုနှစ်ချီ သက်တမ်းရှိသည့် ညောင်ပင်ကြီး။ လေရှူမြစ်ရှည်ကြီးများက ကျောက်ရေတွင်းဟောင်းပေါ်သို့ တွဲလောင်းအုပ်မိုးကျနေသည်။ —'
+      );
+      return;
+    }
+
+    if (targetId === 'courtyard_well_vines') {
+      sound.playPaperRustle();
+      await PrologBridge.setLocation('banyan_wellhead');
+      if (inventory.includes('rusty_machete')) {
         onThoughtSubtitle(
-          '— ရှေးဟောင်း မြန်မာ့အစောင့်နတ်စင်... အနက်ရောင် ပျားဖယောင်းတိုင် ၃ တိုင်၊ မီးခြစ်ဆံနှင့် ကြေးခေါင်းလောင်းငယ်တို့ လိုအပ်သည်။ —'
+          '— [TAB] အိတ်ထဲမှ သံချေးတက်ဓားမကြီးကို ကိုင်၍ [F] ဖြင့် ညောင်နွယ်မြစ်များကို ခုတ်ပိုင်းရှင်းလင်းပါ။ —'
+        );
+      } else {
+        onThoughtSubtitle(MONOLOGUE_LINES.COURTYARD_WELL_VINES_BLOCKED);
+      }
+      return;
+    }
+
+    if (targetId === 'courtyard_well_pillar') {
+      sound.playWoodTap();
+      await PrologBridge.setLocation('banyan_wellhead');
+      if (!wellRootsSevered) {
+        onThoughtSubtitle(MONOLOGUE_LINES.COURTYARD_WELL_PILLAR_NEED_CLEAR_VINES);
+      } else if (!wellRopeRigged) {
+        onThoughtSubtitle(MONOLOGUE_LINES.COURTYARD_WELL_PILLAR_NO_ROPE);
+      } else {
+        onThoughtSubtitle(
+          '— နိုင်လွန်ကြိုးခွေကို ရေတွင်းထုပ်တန်းတွင် ခိုင်ခံ့စွာ ချည်နှောင်ထားပြီး တွင်းနက်ထဲသို့ တွဲလောင်းကျနေပြီ။ —'
         );
       }
+      return;
+    }
+
+    if (targetId === 'courtyard_stone_well') {
+      sound.playWaterDrop();
+      await PrologBridge.setLocation('banyan_wellhead');
+      if (!wellRootsSevered) {
+        onThoughtSubtitle(MONOLOGUE_LINES.COURTYARD_WELL_VINES_BLOCKED);
+      } else if (!wellRopeRigged) {
+        onThoughtSubtitle(
+          '— ညောင်မြစ်များ ရှင်းလင်းသွားသဖြင့် ရေတွင်းဝ ပေါ်ထွက်လာပြီ။ တွင်းနက်ထဲသို့ ဆင်းသက်ရန် ရေတွင်းထုပ်တန်းတွင် နိုင်လွန်ကြိုးခွေကို ချည်နှောင်ရမည်။ —'
+        );
+      } else {
+        await PrologBridge.queryOnce('descend_into_well.');
+        onThoughtSubtitle(
+          '— ရေညှိတက်နေသော ကျောက်ရေတွင်းထဲသို့ နိုင်လွန်ကြိုးဖြင့် ဆင်းသက်ရန် အဆင်သင့်ဖြစ်နေပြီ... —'
+        );
+      }
+      return;
+    }
+
+    if (targetId === 'courtyard_garage_bicycles') {
+      sound.playMetalCreak();
+      await PrologBridge.setLocation('garage_subterranean');
+      onThoughtSubtitle(
+        '— ရွှံ့ညွန်နှင့် သံချေးတက်နေသော ၁၉၉၀ ပြည့်လွန်နှစ် စက်ဘီးဟောင်းများ။ ဘေးရှိ သစ်သားခုံပေါ်တွင် ကိရိယာများ တင်ထားသည်။ —'
+      );
+      return;
+    }
+
+    if (targetId === 'courtyard_rusty_machete') {
+      await PrologBridge.setLocation('garage_subterranean');
+      await PrologBridge.queryOnce('assertz(garage_drained).');
+      if (pickupGarageItem) {
+        await pickupGarageItem('rusty_machete');
+      } else {
+        await PrologBridge.takeGarageItem('rusty_machete');
+        addInventoryItem('rusty_machete');
+      }
+      sound.playWoodChop();
+      setTimeout(() => sound.playItemCollect(), 90);
+      onThoughtSubtitle(
+        '— [သံချေးတက် ဓားမကြီး] ကို ကောက်ယူလိုက်သည်။ ထူထပ်သော ညောင်နွယ်မြစ်များကို ခုတ်ပိုင်းရှင်းလင်းနိုင်မည်။ —'
+      );
+      return;
+    }
+
+    if (targetId === 'courtyard_iron_pulley') {
+      await PrologBridge.setLocation('garage_subterranean');
+      await PrologBridge.queryOnce('assertz(garage_drained).');
+      if (pickupGarageItem) {
+        await pickupGarageItem('iron_pulley');
+      } else {
+        await PrologBridge.takeGarageItem('iron_pulley');
+        addInventoryItem('iron_pulley');
+      }
+      sound.playItemCollect();
+      onThoughtSubtitle(
+        '— [သံသွန်းစက်သီးကြီး] ကို ကောက်ယူသိမ်းဆည်းလိုက်သည်။ —'
+      );
+      return;
+    }
+
+    if (targetId === 'courtyard_props') {
+      sound.playPaperRustle();
+      onThoughtSubtitle(
+        '— မိုးရေစိုရွှဲနေသော ကျောင်းသားရွက်ဖျင်အိတ်နှင့် ၁၉၉၈ ခုနှစ် မှတ်စုစာအုပ်အဟောင်းများ။ အလျင်စလို ပစ်ချထွက်ပြေးခဲ့ပုံရသည်။ —'
+      );
       return;
     }
 
@@ -2578,6 +3039,22 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     return false;
   };
 
+  const triggerBalconyLetterHandover = () => {
+    if (mayBalconyPhaseRef.current !== 'enraged_waiting') return;
+    sound.playPaperRustle();
+    setHeldItem(null);
+    removeInventoryItem('letter_ko_zaw');
+    removeInventoryItem('clue_letter_4b');
+    onThoughtSubtitle(MONOLOGUE_LINES.MAY_HANDOVER_RELIEF);
+    mayBalconyPhaseRef.current = 'cross_dissolving';
+    mayBalconyElapsedRef.current = 0;
+  };
+
+  const triggerBalconyLetterHandoverRef = useRef(triggerBalconyLetterHandover);
+  useEffect(() => {
+    triggerBalconyLetterHandoverRef.current = triggerBalconyLetterHandover;
+  });
+
   const handleRitualFRef = useRef(handleRitualF);
   useEffect(() => {
     handleRitualFRef.current = handleRitualF;
@@ -2640,6 +3117,8 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           washroom_shirt_pocket_flap: 'washroom_soaking_shirt',
           wardrobe_door_L: 'wooden_wardrobe',
           wardrobe_door_R: 'wooden_wardrobe',
+          courtyard_rusty_machete: 'rusty_machete',
+          courtyard_iron_pulley: 'iron_pulley',
         };
         onInspectTarget(inspectMap[targetId] || targetId);
         return;
@@ -2752,6 +3231,104 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       if (code === 'KeyF' && !e.repeat && !isHiding) {
         const target = currentTargetRef.current;
         if (
+          (target === 'locker_door_14' || target === 'locker_padlock_14') &&
+          activeHeldItem === 'key_14' &&
+          !locker14Unlocked
+        ) {
+          void (async () => {
+            sound.playKeyUnlock();
+            setTimeout(() => sound.playLockerDoorOpen(), 150);
+            await PrologBridge.queryOnce('unlock_locker_14.');
+            setLocker14Unlocked(true);
+            setLocker14Open(true);
+            addDiscoveredClue('clue_locker_14_found');
+            removeInventoryItem('key_14');
+            setHeldItem(null);
+            onThoughtSubtitle(MONOLOGUE_LINES.LOCKER_14_UNLATCH_SUCCESS);
+          })();
+          return;
+        }
+        if (
+          target === 'downstairs_steel_cage' &&
+          activeHeldItem === 'key_stairway_gate' &&
+          !stairwayGateUnlocked
+        ) {
+          void (async () => {
+            sound.playKeyUnlock();
+            setTimeout(() => sound.playMetalGateSlide(), 140);
+            await PrologBridge.queryOnce('unlock_stairway_gate.');
+            setStairwayGateUnlocked(true);
+            removeInventoryItem('key_stairway_gate');
+            setHeldItem(null);
+            onThoughtSubtitle(MONOLOGUE_LINES.STAIRWAY_GATE_UNLOCKED_SUCCESS);
+          })();
+          return;
+        }
+        if (
+          target === 'courtyard_well_vines' &&
+          activeHeldItem === 'rusty_machete' &&
+          !wellRootsSevered
+        ) {
+          void (async () => {
+            macheteSwingTimerRef.current = 0.45;
+            sound.playWoodChop();
+            await PrologBridge.cutBanyanRoots();
+            setWellRootsSevered(true);
+            onThoughtSubtitle(MONOLOGUE_LINES.COURTYARD_WELL_VINES_SEVERED);
+          })();
+          return;
+        }
+        if (
+          target === 'courtyard_well_pillar' &&
+          (activeHeldItem === 'coiled_nylon_rope' || activeHeldItem === 'nylon_rope') &&
+          wellRootsSevered &&
+          !wellRopeRigged
+        ) {
+          void (async () => {
+            sound.playItemCollect();
+            await PrologBridge.rigWellRope();
+            setWellRopeRigged(true);
+            removeInventoryItem(activeHeldItem);
+            setHeldItem(null);
+            onThoughtSubtitle(MONOLOGUE_LINES.COURTYARD_WELL_ROPE_RIGGED);
+          })();
+          return;
+        }
+        if (
+          target === 'courtyard_well_pillar' &&
+          activeHeldItem === 'iron_pulley' &&
+          wellRootsSevered &&
+          !wellPulleyRigged
+        ) {
+          void (async () => {
+            sound.playGateRattle();
+            await PrologBridge.mountWellPulley();
+            setWellPulleyRigged(true);
+            removeInventoryItem('iron_pulley');
+            setHeldItem(null);
+            onThoughtSubtitle(
+              '— သံသွန်းစက်သီးကြီးကို ရေတွင်းထုပ်တန်းသံကွင်းတွင် ခိုင်ခံ့စွာ ချိတ်ဆွဲတပ်ဆင်လိုက်ပြီ။ —'
+            );
+          })();
+          return;
+        }
+        if (target === 'balcony_radio' && activeHeldItem === 'battery_pair' && !radioHasBatteries) {
+          sound.playBatteryInsert();
+          void PrologBridge.queryOnce('insert_radio_batteries.');
+          onInsertRadioBatteries?.();
+          setHeldItem(null);
+          onThoughtSubtitle(MONOLOGUE_LINES.RADIO_BATTERIES_INSERTED);
+          return;
+        }
+        if (
+          target === 'balcony_may' &&
+          mayBalconyPhaseRef.current === 'enraged_waiting' &&
+          (activeHeldItem === 'letter_ko_zaw' || activeHeldItem === 'clue_letter_4b')
+        ) {
+          triggerBalconyLetterHandoverRef.current();
+          return;
+        }
+        if (
           activeHeldItem === 'black_beeswax_candle' ||
           activeHeldItem === 'matchbox_three_stars' ||
           activeHeldItem === 'bronze_prayer_bell'
@@ -2854,6 +3431,11 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     isCompassAnimatingPickup,
     hasMagneticCompass,
     inventory,
+    locker14Unlocked,
+    stairwayGateUnlocked,
+    wellRootsSevered,
+    wellPulleyRigged,
+    wellRopeRigged,
     onThoughtSubtitle,
   ]);
 
@@ -2892,7 +3474,12 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     locker32Open,
     locker14Unlocked,
     locker32Unlocked,
+    stairwayGateUnlocked,
+    wellRootsSevered,
+    wellPulleyRigged,
+    wellRopeRigged,
     inventory,
+    activeHeldItem,
   ]);
 
   useFrame((state, rawDelta) => {
@@ -2939,6 +3526,16 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     if (caretakerDoorBodyRef.current) {
       tempQuat.setFromAxisAngle(upAxis, caretakerDoorAngleRef.current);
       caretakerDoorBodyRef.current.setNextKinematicRotation(tempQuat);
+    }
+
+    stairwellGateAngleRef.current = THREE.MathUtils.lerp(
+      stairwellGateAngleRef.current,
+      stairwayGateUnlocked ? Math.PI * 0.56 : 0,
+      1 - Math.exp(-7.5 * delta)
+    );
+    if (stairwellGateBodyRef.current) {
+      tempQuat.setFromAxisAngle(upAxis, stairwellGateAngleRef.current);
+      stairwellGateBodyRef.current.setNextKinematicRotation(tempQuat);
     }
 
     // 2b. Animate Interactive Washroom Stalls (Stall 2 & Stall 4) + Searchable Plaid Shirt Pocket + Overflow Water Ripples
@@ -3202,19 +3799,28 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         const curVel = body.linvel();
         let pos = body.translation();
 
-        // Safety floor catch beneath stairwell & world bounds: snap cleanly back onto nearest walkable surface
+        // Safety floor catch beneath stairwell, courtyard, underground garage & upper bounds
         const inStairwellFootprint =
           pos.x >= -26.25 && pos.x <= -22.25 && pos.z >= -10.15 && pos.z <= -4.95;
-        if ((inStairwellFootprint && pos.y < -1.82) || pos.y < -2.6) {
+        const inCourtyardFootprint =
+          pos.x >= -33.0 && pos.x <= -9.0 && pos.z <= -9.9 && pos.z >= -39.0;
+        const minAllowedY = inCourtyardFootprint ? -3.85 : -2.6;
+        if ((inStairwellFootprint && pos.y < -1.82) || pos.y < minAllowedY) {
           const safeY = inStairwellFootprint
             ? resolveStairwellSafetyY(pos.x, pos.z, pos.y)
-            : PLAYER_SPAWN_POS[1];
+            : inCourtyardFootprint
+              ? -1.62
+              : PLAYER_SPAWN_POS[1];
           const safeX = inStairwellFootprint
             ? THREE.MathUtils.clamp(pos.x, -25.65, -22.85)
-            : PLAYER_SPAWN_POS[0];
+            : inCourtyardFootprint
+              ? -23.35
+              : PLAYER_SPAWN_POS[0];
           const safeZ = inStairwellFootprint
             ? THREE.MathUtils.clamp(pos.z, -9.6, -5.3)
-            : PLAYER_SPAWN_POS[2];
+            : inCourtyardFootprint
+              ? -12.6
+              : PLAYER_SPAWN_POS[2];
           body.setTranslation({ x: safeX, y: safeY, z: safeZ }, true);
           body.setLinvel({ x: 0, y: 0, z: 0 }, true);
           pos = body.translation();
@@ -3520,6 +4126,180 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         heldBellGroupRef.current.translateZ(-0.37);
         heldBellGroupRef.current.rotateX(THREE.MathUtils.lerp(0.65, 0.12, r) + swing);
         heldBellGroupRef.current.rotateZ(swing * 0.65);
+      }
+    }
+
+    batteryRaiseRef.current = THREE.MathUtils.lerp(
+      batteryRaiseRef.current,
+      activeHeldItem === 'battery_pair' && !isHiding ? 1 : 0,
+      1 - Math.exp(-11 * delta)
+    );
+    if (heldBatteryGroupRef.current) {
+      const r = batteryRaiseRef.current;
+      heldBatteryGroupRef.current.visible = r > 0.02;
+      if (r > 0.02) {
+        heldBatteryGroupRef.current.position.copy(camera.position);
+        heldBatteryGroupRef.current.quaternion.copy(camera.quaternion);
+        heldBatteryGroupRef.current.translateX(0.24 + camBobX);
+        heldBatteryGroupRef.current.translateY(THREE.MathUtils.lerp(-0.48, -0.19, r) + camBreathY - camBobY);
+        heldBatteryGroupRef.current.translateZ(-0.36);
+        heldBatteryGroupRef.current.rotateX(THREE.MathUtils.lerp(0.9, 0.25, r));
+        heldBatteryGroupRef.current.rotateY(-0.28);
+      }
+    }
+
+    letterRaiseRef.current = THREE.MathUtils.lerp(
+      letterRaiseRef.current,
+      (activeHeldItem === 'letter_ko_zaw' || activeHeldItem === 'clue_letter_4b') && !isHiding ? 1 : 0,
+      1 - Math.exp(-11 * delta)
+    );
+    if (heldLetterGroupRef.current) {
+      const r = letterRaiseRef.current;
+      heldLetterGroupRef.current.visible = r > 0.02;
+      if (r > 0.02) {
+        heldLetterGroupRef.current.position.copy(camera.position);
+        heldLetterGroupRef.current.quaternion.copy(camera.quaternion);
+        heldLetterGroupRef.current.translateX(0.22 + camBobX);
+        heldLetterGroupRef.current.translateY(THREE.MathUtils.lerp(-0.48, -0.20, r) + camBreathY - camBobY);
+        heldLetterGroupRef.current.translateZ(-0.34);
+        heldLetterGroupRef.current.rotateX(THREE.MathUtils.lerp(1.05, 0.42, r));
+        heldLetterGroupRef.current.rotateY(-0.18);
+      }
+    }
+
+    key14RaiseRef.current = THREE.MathUtils.lerp(
+      key14RaiseRef.current,
+      activeHeldItem === 'key_14' && !isHiding ? 1 : 0,
+      1 - Math.exp(-11 * delta)
+    );
+    if (heldKey14GroupRef.current) {
+      const r = key14RaiseRef.current;
+      heldKey14GroupRef.current.visible = r > 0.02;
+      if (r > 0.02) {
+        heldKey14GroupRef.current.position.copy(camera.position);
+        heldKey14GroupRef.current.quaternion.copy(camera.quaternion);
+        heldKey14GroupRef.current.translateX(0.21 + camBobX);
+        heldKey14GroupRef.current.translateY(THREE.MathUtils.lerp(-0.46, -0.18, r) + camBreathY - camBobY);
+        heldKey14GroupRef.current.translateZ(-0.33);
+        heldKey14GroupRef.current.rotateX(THREE.MathUtils.lerp(0.8, 0.15, r));
+        heldKey14GroupRef.current.rotateY(-0.32);
+      }
+    }
+
+    gateKeyRaiseRef.current = THREE.MathUtils.lerp(
+      gateKeyRaiseRef.current,
+      activeHeldItem === 'key_stairway_gate' && !isHiding ? 1 : 0,
+      1 - Math.exp(-11 * delta)
+    );
+    if (heldGateKeyGroupRef.current) {
+      const r = gateKeyRaiseRef.current;
+      heldGateKeyGroupRef.current.visible = r > 0.02;
+      if (r > 0.02) {
+        heldGateKeyGroupRef.current.position.copy(camera.position);
+        heldGateKeyGroupRef.current.quaternion.copy(camera.quaternion);
+        heldGateKeyGroupRef.current.translateX(0.22 + camBobX);
+        heldGateKeyGroupRef.current.translateY(THREE.MathUtils.lerp(-0.46, -0.18, r) + camBreathY - camBobY);
+        heldGateKeyGroupRef.current.translateZ(-0.34);
+        heldGateKeyGroupRef.current.rotateX(THREE.MathUtils.lerp(0.75, 0.12, r));
+        heldGateKeyGroupRef.current.rotateY(-0.28);
+      }
+    }
+
+    if (macheteSwingTimerRef.current > 0) {
+      macheteSwingTimerRef.current = Math.max(0, macheteSwingTimerRef.current - delta);
+    }
+    macheteRaiseRef.current = THREE.MathUtils.lerp(
+      macheteRaiseRef.current,
+      activeHeldItem === 'rusty_machete' && !isHiding ? 1 : 0,
+      1 - Math.exp(-11 * delta)
+    );
+    if (heldMacheteGroupRef.current) {
+      const r = macheteRaiseRef.current;
+      heldMacheteGroupRef.current.visible = r > 0.02;
+      if (r > 0.02) {
+        const chop =
+          macheteSwingTimerRef.current > 0
+            ? Math.sin((1 - macheteSwingTimerRef.current / 0.45) * Math.PI) * 1.15
+            : 0;
+        heldMacheteGroupRef.current.position.copy(camera.position);
+        heldMacheteGroupRef.current.quaternion.copy(camera.quaternion);
+        heldMacheteGroupRef.current.translateX(0.25 + camBobX);
+        heldMacheteGroupRef.current.translateY(THREE.MathUtils.lerp(-0.52, -0.20, r) + camBreathY - camBobY);
+        heldMacheteGroupRef.current.translateZ(-0.42);
+        heldMacheteGroupRef.current.rotateX(THREE.MathUtils.lerp(0.95, 0.18, r) - chop);
+        heldMacheteGroupRef.current.rotateZ(0.18 - chop * 0.35);
+      }
+    }
+
+    ropeRaiseRef.current = THREE.MathUtils.lerp(
+      ropeRaiseRef.current,
+      (activeHeldItem === 'coiled_nylon_rope' || activeHeldItem === 'nylon_rope') && !isHiding ? 1 : 0,
+      1 - Math.exp(-11 * delta)
+    );
+    if (heldRopeGroupRef.current) {
+      const r = ropeRaiseRef.current;
+      heldRopeGroupRef.current.visible = r > 0.02;
+      if (r > 0.02) {
+        heldRopeGroupRef.current.position.copy(camera.position);
+        heldRopeGroupRef.current.quaternion.copy(camera.quaternion);
+        heldRopeGroupRef.current.translateX(0.23 + camBobX);
+        heldRopeGroupRef.current.translateY(THREE.MathUtils.lerp(-0.48, -0.20, r) + camBreathY - camBobY);
+        heldRopeGroupRef.current.translateZ(-0.36);
+        heldRopeGroupRef.current.rotateX(THREE.MathUtils.lerp(0.85, 0.25, r));
+        heldRopeGroupRef.current.rotateY(-0.22);
+      }
+    }
+
+    pulleyRaiseRef.current = THREE.MathUtils.lerp(
+      pulleyRaiseRef.current,
+      activeHeldItem === 'iron_pulley' && !isHiding ? 1 : 0,
+      1 - Math.exp(-11 * delta)
+    );
+    if (heldPulleyGroupRef.current) {
+      const r = pulleyRaiseRef.current;
+      heldPulleyGroupRef.current.visible = r > 0.02;
+      if (r > 0.02) {
+        heldPulleyGroupRef.current.position.copy(camera.position);
+        heldPulleyGroupRef.current.quaternion.copy(camera.quaternion);
+        heldPulleyGroupRef.current.translateX(0.24 + camBobX);
+        heldPulleyGroupRef.current.translateY(THREE.MathUtils.lerp(-0.48, -0.20, r) + camBreathY - camBobY);
+        heldPulleyGroupRef.current.translateZ(-0.36);
+        heldPulleyGroupRef.current.rotateX(THREE.MathUtils.lerp(0.75, 0.15, r));
+      }
+    }
+
+    // Start/stop outdoor monsoon rain loop cleanly when on Balcony or in Chapter 3 Outer Grounds,
+    // and trigger seamless Chapter 2 -> Chapter 3 transition when descending through unlocked Stairwell Gate.
+    if (body) {
+      const bp = body.translation();
+      const onBalcony = bp.x >= 26.25 && bp.z <= -0.5 && bp.z >= -7.1;
+      const inOuterGrounds = bp.x >= -33.0 && bp.x <= -9.0 && bp.z <= -10.2 && bp.y <= -1.0;
+
+      if (
+        !ch3TransitionTriggeredRef.current &&
+        stairwayGateUnlocked &&
+        currentChapter < 3 &&
+        bp.x >= -25.4 &&
+        bp.x <= -21.2 &&
+        bp.y <= -1.2 &&
+        bp.z <= -10.45
+      ) {
+        ch3TransitionTriggeredRef.current = true;
+        onStairwellDescentToChapter3?.();
+        onThoughtSubtitle(MONOLOGUE_LINES.OUTER_GROUNDS_ENTRY);
+      }
+
+      const outdoorsRain = onBalcony || inOuterGrounds;
+      if (outdoorsRain && !isBalconyRainPlayingRef.current) {
+        isBalconyRainPlayingRef.current = true;
+        try {
+          sound.startRainAmbient();
+        } catch {}
+      } else if (!outdoorsRain && isBalconyRainPlayingRef.current) {
+        isBalconyRainPlayingRef.current = false;
+        try {
+          sound.stopRainAmbient();
+        } catch {}
       }
     }
 
@@ -4099,6 +4879,88 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       }
     }
 
+    // 7g. Balcony Radio Summoning: Enraged May -> Normal May Cross-Dissolve -> Locker 14 Key -> Rain Fade
+    if (isBalconyMayRendered && mayBalconyPhaseRef.current !== 'none' && mayBalconyPhaseRef.current !== 'done') {
+      mayBalconyElapsedRef.current += delta;
+      const bt = mayBalconyElapsedRef.current;
+      const faceYaw = Math.atan2(camera.position.x - 29.55, camera.position.z + 4.35);
+
+      if (mayBalconyEnragedGroupRef.current) {
+        mayBalconyEnragedGroupRef.current.rotation.set(0, faceYaw, 0);
+      }
+      if (mayBalconyNormalGroupRef.current) {
+        mayBalconyNormalGroupRef.current.rotation.set(0, faceYaw, 0);
+      }
+
+      if (mayBalconyPhaseRef.current === 'enraged_waiting') {
+        if (mayBalconyEnragedGroupRef.current) {
+          mayBalconyEnragedGroupRef.current.visible = true;
+        }
+        if (mayBalconyNormalGroupRef.current) {
+          mayBalconyNormalGroupRef.current.visible = false;
+        }
+        for (const entry of balconyEnragedRig.mats) {
+          entry.mat.opacity = entry.baseOpacity;
+        }
+        if (mayBalconyLightRef.current) {
+          mayBalconyLightRef.current.intensity = 1.45 + Math.sin(elapsed * 5.5) * 0.2;
+        }
+      } else if (mayBalconyPhaseRef.current === 'cross_dissolving') {
+        const dissolveT = Math.min(1, bt / 1.4);
+        if (mayBalconyEnragedGroupRef.current) {
+          mayBalconyEnragedGroupRef.current.visible = dissolveT < 0.98;
+        }
+        if (mayBalconyNormalGroupRef.current) {
+          mayBalconyNormalGroupRef.current.visible = true;
+        }
+        for (const entry of balconyEnragedRig.mats) {
+          entry.mat.opacity = entry.baseOpacity * (1 - dissolveT);
+        }
+        for (const entry of mayNormalRig.mats) {
+          entry.mat.opacity = entry.baseOpacity * dissolveT;
+        }
+        if (mayBalconyLightRef.current) {
+          mayBalconyLightRef.current.color.set('#a8deef');
+          mayBalconyLightRef.current.intensity = 1.75 + Math.sin(dissolveT * Math.PI) * 0.85;
+        }
+        if (bt >= 1.4) {
+          mayBalconyPhaseRef.current = 'relieved_thanking';
+          mayBalconyElapsedRef.current = 0;
+          if (mayBalconyEnragedGroupRef.current) mayBalconyEnragedGroupRef.current.visible = false;
+          sound.playKeyDrop();
+          setTimeout(() => sound.playItemLooted(), 140);
+          onThoughtSubtitle(MONOLOGUE_LINES.MAY_BALCONY_NORMAL_THANKS_KEY14);
+          void PrologBridge.queryOnce('resolve_balcony_may.');
+          onBalconyMayResolved?.();
+        }
+      } else if (mayBalconyPhaseRef.current === 'relieved_thanking') {
+        if (mayBalconyNormalGroupRef.current) {
+          mayBalconyNormalGroupRef.current.visible = true;
+        }
+        for (const entry of mayNormalRig.mats) {
+          entry.mat.opacity = entry.baseOpacity;
+        }
+        if (bt >= 2.8) {
+          mayBalconyPhaseRef.current = 'fading_out';
+          mayBalconyElapsedRef.current = 0;
+          sound.playGhostWhisper();
+          sound.stopRadioBallad();
+        }
+      } else if (mayBalconyPhaseRef.current === 'fading_out') {
+        const fadeOutT = Math.min(1, bt / 2.2);
+        for (const entry of mayNormalRig.mats) {
+          entry.mat.opacity = entry.baseOpacity * (1 - fadeOutT);
+        }
+        if (mayBalconyLightRef.current) {
+          mayBalconyLightRef.current.intensity = 1.65 * (1 - fadeOutT);
+        }
+        if (bt >= 2.2) {
+          mayBalconyPhaseRef.current = 'done';
+          setIsBalconyMayRendered(false);
+        }
+      }
+    }
+
     // 8. Update HUD Compass Bearing
     if (isCompassCollected && onCompassBearingChange && elapsed - lastBearingTimeRef.current > 0.07) {
       lastBearingTimeRef.current = elapsed;
@@ -4112,8 +4974,9 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     if (elapsed - lastRayTimeRef.current >= 0.05) {
       lastRayTimeRef.current = elapsed;
       if (isInteractionPaused || isHiding) {
-        if (currentTargetRef.current !== null) {
+        if (currentTargetRef.current !== null || lastPromptLabelRef.current !== null) {
           currentTargetRef.current = null;
+          lastPromptLabelRef.current = null;
           onTargetChange(null);
         }
       } else if (raycastGroupRef.current) {
@@ -4121,12 +4984,21 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         const hits = raycaster.intersectObjects(raycastGroupRef.current.children, true);
         const firstHit = hits[0];
         const candidateId = firstHit ? resolveInteractiveId(firstHit.object) : null;
-        const maxDist = candidateId === 'washroom_overhead_rope' ? 2.85 : MAX_REACH_METERS;
+        const maxDist =
+          candidateId === 'washroom_overhead_rope' ||
+          candidateId === 'balcony_may' ||
+          candidateId === 'courtyard_well_pillar' ||
+          candidateId === 'courtyard_banyan_tree'
+            ? 2.85
+            : MAX_REACH_METERS;
         const closestId = firstHit && firstHit.distance <= maxDist ? candidateId : null;
+        const nextPrompt = closestId ? buildPromptInfo(closestId) : null;
+        const nextLabel = nextPrompt ? nextPrompt.label : null;
 
-        if (closestId !== currentTargetRef.current) {
+        if (closestId !== currentTargetRef.current || nextLabel !== lastPromptLabelRef.current) {
           currentTargetRef.current = closestId;
-          onTargetChange(closestId ? buildPromptInfo(closestId) : null);
+          lastPromptLabelRef.current = nextLabel;
+          onTargetChange(nextPrompt);
         }
       }
     }
@@ -4218,6 +5090,13 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       <pointLight ref={candleLightRef} position={[1.84, 0.94, 0.04]} color="#ffa742" intensity={0.85} distance={4.2} decay={1.6} />
       {/* Shifted Exterior Balcony Moonlight Spill (+18m East) */}
       <pointLight position={[28.8, 3.3, -3.8]} color="#619986" intensity={1.65} distance={14} decay={1.25} />
+      {/* Chapter 3 Outer Hostel Grounds Lighting: Exit Vestibule, 3 Streetlamps, Moonlit Banyan & Garage Bulb */}
+      <pointLight position={[-23.38, 0.92, -10.35]} color="#f0bc74" intensity={1.35} distance={8.5} decay={1.45} />
+      <pointLight position={[-25.15, 1.62, -29.2]} color="#ffd084" intensity={3.3} distance={19.0} decay={1.35} />
+      <pointLight position={[-13.65, 1.42, -14.6]} color="#ffd084" intensity={3.0} distance={17.0} decay={1.35} />
+      <pointLight position={[-20.55, 2.15, -37.2]} color="#f2c474" intensity={2.2} distance={18.0} decay={1.4} />
+      <pointLight position={[-15.6, 2.2, -21.0]} color="#6ea5ba" intensity={1.55} distance={14.0} decay={1.32} />
+      <pointLight position={[-24.8, -1.55, -24.5]} color="#d69c52" intensity={1.35} distance={10.0} decay={1.4} />
 
       {/* Lightweight Rain Streaks outside Downstairs Steel Cage & Balcony */}
       <RainField />
@@ -4322,6 +5201,122 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         </mesh>
       </group>
 
+      {/* First-Person Right-Hand D-Cell Battery Pair Viewmodel */}
+      <group ref={heldBatteryGroupRef} visible={false}>
+        <mesh position={[-0.018, 0, 0]} castShadow>
+          <cylinderGeometry args={[0.015, 0.015, 0.068, 12]} />
+          <meshStandardMaterial color="#235747" metalness={0.35} roughness={0.42} />
+        </mesh>
+        <mesh position={[-0.018, 0.036, 0]}>
+          <cylinderGeometry args={[0.006, 0.006, 0.006, 10]} />
+          <meshStandardMaterial color="#b88e3d" metalness={0.85} roughness={0.35} />
+        </mesh>
+        <mesh position={[0.018, 0, 0]} castShadow>
+          <cylinderGeometry args={[0.015, 0.015, 0.068, 12]} />
+          <meshStandardMaterial color="#235747" metalness={0.35} roughness={0.42} />
+        </mesh>
+        <mesh position={[0.018, 0.036, 0]}>
+          <cylinderGeometry args={[0.006, 0.006, 0.006, 10]} />
+          <meshStandardMaterial color="#b88e3d" metalness={0.85} roughness={0.35} />
+        </mesh>
+      </group>
+
+      {/* First-Person Right-Hand Folded Letter (Ko Zaw's Note) Viewmodel */}
+      <group ref={heldLetterGroupRef} visible={false}>
+        <mesh castShadow>
+          <boxGeometry args={[0.115, 0.004, 0.145]} />
+          <meshStandardMaterial color="#c8b991" roughness={0.88} />
+        </mesh>
+        <mesh position={[0, 0.003, -0.022]}>
+          <boxGeometry args={[0.088, 0.001, 0.004]} />
+          <meshStandardMaterial color="#3c342b" roughness={0.95} />
+        </mesh>
+        <mesh position={[0, 0.003, 0.0]}>
+          <boxGeometry args={[0.082, 0.001, 0.004]} />
+          <meshStandardMaterial color="#3c342b" roughness={0.95} />
+        </mesh>
+        <mesh position={[-0.01, 0.003, 0.022]}>
+          <boxGeometry args={[0.064, 0.001, 0.004]} />
+          <meshStandardMaterial color="#3c342b" roughness={0.95} />
+        </mesh>
+      </group>
+
+      {/* First-Person Right-Hand Locker 14 Key Viewmodel */}
+      <group ref={heldKey14GroupRef} visible={false}>
+        <mesh position={[0, 0, 0.032]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+          <cylinderGeometry args={[0.018, 0.018, 0.005, 14]} />
+          <meshStandardMaterial color="#b58d3d" metalness={0.85} roughness={0.35} />
+        </mesh>
+        <mesh position={[0, 0, -0.018]} castShadow>
+          <boxGeometry args={[0.006, 0.004, 0.065]} />
+          <meshStandardMaterial color="#b58d3d" metalness={0.85} roughness={0.35} />
+        </mesh>
+        <mesh position={[0.006, 0, -0.042]}>
+          <boxGeometry args={[0.012, 0.004, 0.014]} />
+          <meshStandardMaterial color="#967430" metalness={0.85} roughness={0.4} />
+        </mesh>
+        <mesh position={[0, -0.004, 0.056]}>
+          <boxGeometry args={[0.024, 0.003, 0.036]} />
+          <meshStandardMaterial color="#2e4d3b" roughness={0.78} />
+        </mesh>
+      </group>
+
+      {/* First-Person Right-Hand Stairwell Gate Iron Key Viewmodel */}
+      <group ref={heldGateKeyGroupRef} visible={false}>
+        <mesh position={[0, 0, 0.045]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+          <torusGeometry args={[0.022, 0.005, 8, 16]} />
+          <meshStandardMaterial color="#3c4042" metalness={0.82} roughness={0.55} />
+        </mesh>
+        <mesh position={[0, 0, -0.02]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+          <cylinderGeometry args={[0.005, 0.005, 0.095, 10]} />
+          <meshStandardMaterial color="#3c4042" metalness={0.82} roughness={0.55} />
+        </mesh>
+        <mesh position={[0.012, 0, -0.056]} castShadow>
+          <boxGeometry args={[0.022, 0.005, 0.02]} />
+          <meshStandardMaterial color="#593a27" metalness={0.65} roughness={0.68} />
+        </mesh>
+      </group>
+
+      {/* First-Person Right-Hand Rusty Machete Viewmodel */}
+      <group ref={heldMacheteGroupRef} visible={false}>
+        <mesh position={[0, 0.04, 0]} castShadow>
+          <boxGeometry args={[0.008, 0.14, 0.032]} />
+          <meshStandardMaterial color="#362419" roughness={0.88} />
+        </mesh>
+        <mesh position={[0, 0.25, -0.006]} castShadow>
+          <boxGeometry args={[0.005, 0.34, 0.052]} />
+          <meshStandardMaterial color="#5c534a" metalness={0.78} roughness={0.62} />
+        </mesh>
+        <mesh position={[0, 0.36, 0.014]}>
+          <boxGeometry args={[0.006, 0.10, 0.014]} />
+          <meshStandardMaterial color="#6e3a21" metalness={0.5} roughness={0.78} />
+        </mesh>
+      </group>
+
+      {/* First-Person Right-Hand Coiled Nylon Rope Viewmodel */}
+      <group ref={heldRopeGroupRef} visible={false}>
+        <mesh rotation={[0.25, 0, 0]} castShadow>
+          <torusGeometry args={[0.055, 0.016, 10, 18]} />
+          <meshStandardMaterial color="#8f7a53" roughness={0.9} />
+        </mesh>
+        <mesh position={[0.01, -0.012, 0.008]} rotation={[0.25, 0.3, 0]} castShadow>
+          <torusGeometry args={[0.05, 0.014, 10, 18]} />
+          <meshStandardMaterial color="#7d6946" roughness={0.92} />
+        </mesh>
+      </group>
+
+      {/* First-Person Right-Hand Iron Pulley Viewmodel */}
+      <group ref={heldPulleyGroupRef} visible={false}>
+        <mesh rotation={[0, Math.PI / 2, 0]} castShadow>
+          <cylinderGeometry args={[0.045, 0.045, 0.024, 16]} />
+          <meshStandardMaterial color="#2b3032" metalness={0.85} roughness={0.52} />
+        </mesh>
+        <mesh position={[0, 0.055, 0]} castShadow>
+          <boxGeometry args={[0.018, 0.045, 0.022]} />
+          <meshStandardMaterial color="#4a3829" metalness={0.7} roughness={0.65} />
+        </mesh>
+      </group>
+
       <Physics gravity={[0, -9.81, 0]}>
         <RapierWorldSync rapierRef={rapierRef} />
 
@@ -4335,7 +5330,13 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           gravityScale={PLAYER_GRAVITY_SCALE}
           friction={0}
           mass={1}
-          position={currentChapter >= 2 ? [18.8, 0.02, -3.8] : PLAYER_SPAWN_POS}
+          position={
+            currentChapter >= 3
+              ? [-23.35, -1.64, -12.6]
+              : currentChapter >= 2
+                ? [18.8, 0.02, -3.8]
+                : PLAYER_SPAWN_POS
+          }
         >
           {isCrouching || isSittingOnStool ? (
             <CapsuleCollider key="crouch" args={[0.04, 0.21]} position={[0, 0.25, 0]} friction={0} />
@@ -4372,7 +5373,16 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
             {parts.washroomStallDoor3 && <primitive object={parts.washroomStallDoor3} />}
             {parts.stairwellAlcove && <primitive object={parts.stairwellAlcove} />}
             {parts.upstairsBlockedDoor && <primitive object={parts.upstairsBlockedDoor} />}
-            {parts.downstairsSteelCage && <primitive object={parts.downstairsSteelCage} />}
+            {parts.courtyardExitVestibule && <primitive object={parts.courtyardExitVestibule} />}
+            {parts.courtyardGround && <primitive object={parts.courtyardGround} />}
+            {parts.courtyardHostelFacade && <primitive object={parts.courtyardHostelFacade} />}
+            {parts.courtyardGarageRamp && <primitive object={parts.courtyardGarageRamp} />}
+            {parts.courtyardGarageBicycles && <primitive object={parts.courtyardGarageBicycles} />}
+            {parts.courtyardFenceWall && <primitive object={parts.courtyardFenceWall} />}
+            {parts.courtyardGate && <primitive object={parts.courtyardGate} />}
+            {parts.courtyardBanyanTree && <primitive object={parts.courtyardBanyanTree} />}
+            {parts.courtyardStoneWell && <primitive object={parts.courtyardStoneWell} />}
+            {parts.courtyardWellPillar && <primitive object={parts.courtyardWellPillar} />}
             {parts.lockersRoom && <primitive object={parts.lockersRoom} />}
             {parts.lockersBankStatic && <primitive object={parts.lockersBankStatic} />}
             {parts.lockersBench && <primitive object={parts.lockersBench} />}
@@ -4382,12 +5392,55 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
             {parts.prayerRoom && <primitive object={parts.prayerRoom} />}
             {parts.balconyArea && <primitive object={parts.balconyArea} />}
             {parts.balconyRailing && <primitive object={parts.balconyRailing} />}
+            {parts.balconyBench && <primitive object={parts.balconyBench} />}
             {parts.dormRoomsShell && <primitive object={parts.dormRoomsShell} />}
             {parts.dormPropsCollider && <primitive object={parts.dormPropsCollider} />}
             {parts.dormDoorsLocked.map((doorObj) => (
               <primitive key={doorObj.name} object={doorObj} />
             ))}
           </RigidBody>
+
+          {/* Invisible Courtyard Perimeter Safety Colliders */}
+          <RigidBody type="fixed" colliders="trimesh" includeInvisible>
+            {parts.courtyardBoundaryCollider && (
+              <primitive object={parts.courtyardBoundaryCollider} />
+            )}
+          </RigidBody>
+
+          {/* Hinged Downstairs Stairwell Steel Cage Gate (Left Hinge at [-24.17, -1.60, -9.86]) */}
+          {parts.downstairsSteelCage && (
+            <RigidBody
+              ref={stairwellGateBodyRef}
+              type="kinematicPosition"
+              colliders={false}
+              position={[-24.17, -1.60, -9.86]}
+            >
+              <CuboidCollider
+                args={[0.825, 1.25, 0.06]}
+                position={[0.825, 1.25, 0]}
+                sensor={stairwayGateUnlocked}
+              />
+              <primitive object={parts.downstairsSteelCage} />
+            </RigidBody>
+          )}
+
+          {/* Outer Courtyard Streetlamps, Props, Interactive Garage Tools, Well Vines & Hanging Rope */}
+          {parts.courtyardStreetlamps && <primitive object={parts.courtyardStreetlamps} />}
+          {parts.courtyardProps && <primitive object={parts.courtyardProps} />}
+          {parts.courtyardRustyMachete && !inventory.includes('rusty_machete') && (
+            <primitive object={parts.courtyardRustyMachete} />
+          )}
+          {parts.courtyardIronPulley &&
+            !wellPulleyRigged &&
+            !inventory.includes('iron_pulley') && (
+              <primitive object={parts.courtyardIronPulley} />
+            )}
+          {parts.courtyardWellVines && !wellRootsSevered && (
+            <primitive object={parts.courtyardWellVines} />
+          )}
+          {parts.courtyardWellHangingRope && wellRopeRigged && (
+            <primitive object={parts.courtyardWellHangingRope} />
+          )}
 
           {/* Washroom Interactive Solid Hinged Doors (Stall 2 & Stall 4 with solid CuboidColliders) */}
           {parts.washroomStallDoor2 && (
@@ -4451,6 +5504,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           {parts.locker14GateKey &&
             locker14Unlocked &&
             !locker14Looted &&
+            !stairwayGateUnlocked &&
             !inventory.includes('key_stairway_gate') && (
               <primitive object={parts.locker14GateKey} />
             )}
@@ -4670,6 +5724,47 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
             />
           </group>
 
+          {/* Balcony Covered Structure, Vintage Bench Radio, Bulkhead Lamp & 4-Stage Spectral May */}
+          {parts.balconyTinRoof && <primitive object={parts.balconyTinRoof} />}
+          {parts.balconyEaveDrips && <primitive object={parts.balconyEaveDrips} />}
+          {parts.balconyWiresAndLamp && <primitive object={parts.balconyWiresAndLamp} />}
+          {parts.balcony326DoorsAndPlaque && <primitive object={parts.balcony326DoorsAndPlaque} />}
+          {parts.balconyRadioNote && <primitive object={parts.balconyRadioNote} />}
+          {parts.balconyRadio && <primitive object={parts.balconyRadio} />}
+          {parts.balconyRadioInsertedBatteries && radioHasBatteries && (
+            <primitive object={parts.balconyRadioInsertedBatteries} />
+          )}
+          <pointLight
+            position={[26.82, 2.34, -4.65]}
+            color="#ffd185"
+            intensity={1.45}
+            distance={8.5}
+            decay={1.45}
+          />
+          {isBalconyMayRendered && (
+            <group name="balcony_may" position={[29.55, 0.0, -4.35]}>
+              <group ref={mayBalconyEnragedGroupRef}>
+                <primitive object={balconyEnragedRig.scene} />
+              </group>
+              <group ref={mayBalconyNormalGroupRef} visible={false}>
+                <primitive object={mayNormalRig.scene} />
+              </group>
+              {/* Dedicated generous invisible raycast capsule for reliable crosshair targeting */}
+              <mesh position={[0, 0.95, 0]}>
+                <cylinderGeometry args={[0.32, 0.32, 1.82, 8]} />
+                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+              </mesh>
+              <pointLight
+                ref={mayBalconyLightRef}
+                position={[-0.45, 1.48, 0.25]}
+                color="#98cde0"
+                intensity={1.45}
+                distance={4.2}
+                decay={1.5}
+              />
+            </group>
+          )}
+
           {/* Hinged Room 4B Single Exit Door (North Wall, Left Hinge at [-0.45, 0, -2.5]) */}
           {parts.door && (
             <RigidBody
@@ -4761,6 +5856,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
 useGLTF.preload('/models/hostel_floor.glb');
 useGLTF.preload('/models/may_enraged.glb');
+useGLTF.preload('/models/may_normal.glb');
 
 export const Hostel3DScene = Room4BScene;
 export default Room4BScene;

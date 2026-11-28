@@ -77,7 +77,7 @@ import { Locker14InteriorView } from './Locker14InteriorView';
 import { PrayerAltarView } from './PrayerAltarView';
 import { CaretakerOfficeView } from './CaretakerOfficeView';
 import { BalconySceneView } from './BalconySceneView';
-import { RadioBenchInspectionView } from './RadioBenchInspectionView';
+import { RadioBenchInspectionView, RadioTunerModal } from './RadioBenchInspectionView';
 import { DeskInspectionView } from './DeskInspectionView';
 import { StairwayGateInspectionView, BalconyStairwayGateView } from './StairwayGateInspectionView';
 import { HostelOuterGroundsView, OuterGroundsView } from './HostelOuterGroundsView';
@@ -823,6 +823,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
   const [natAudienceConcluded, setNatAudienceConcluded] = useState<boolean>(false);
   const [radioHasBatteries, setRadioHasBatteries] = useState<boolean>(false);
   const [radioTuned, setRadioTuned] = useState<boolean>(false);
+  const [is3DRadioTunerOpen, setIs3DRadioTunerOpen] = useState<boolean>(false);
   const [active3DHeldItem, setActive3DHeldItem] = useState<HeldItemId>(null);
   const is3DViewActive =
     mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select';
@@ -2688,6 +2689,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
               Boolean(activeInspectId) ||
               isCompassModalOpen ||
               is3DCaretakerKeypadOpen ||
+              is3DRadioTunerOpen ||
               isChapterTransitionOpen ||
               isChapter3TransitionOpen ||
               isGameOver
@@ -2699,6 +2701,40 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
             caretakerDoorUnlocked={caretakerDoorUnlocked}
             onOpenCaretakerKeypad={() => setIs3DCaretakerKeypadOpen(true)}
             currentChapter={currentChapter}
+            radioHasBatteries={radioHasBatteries}
+            onInsertRadioBatteries={() => {
+              setRadioHasBatteries(true);
+              removeInventoryItem('battery_pair');
+              setActive3DHeldItem(null);
+            }}
+            radioTuned={radioTuned}
+            onOpenRadioTuner={() => {
+              if (typeof document !== 'undefined' && document.pointerLockElement) {
+                document.exitPointerLock?.();
+              }
+              setIs3DRadioTunerOpen(true);
+            }}
+            onBalconyMayResolved={() => {
+              setMayResolved(true);
+              setKey14OnFloor(false);
+              setKey14Collected(true);
+              removeInventoryItem('letter_ko_zaw');
+              removeInventoryItem('clue_letter_4b');
+              addInventoryItem('key_14');
+              addDiscoveredClue('clue_key_14');
+              setActive3DHeldItem(null);
+            }}
+            onStairwellDescentToChapter3={() => {
+              advanceToChapter(3);
+              completeChapter(2);
+              setCurrentChapter(3);
+              setPhase(3);
+              setStairwayGateUnlocked(true);
+              setChapter3Unlocked(true);
+              setPhase3Location('hostel_outer_grounds');
+              setCurrentScene('hostel_outer_grounds_main');
+              sound.playRainOutdoor();
+            }}
             onChapter1CaretakerClimaxComplete={() => {
               if (typeof document !== 'undefined' && document.pointerLockElement) {
                 document.exitPointerLock?.();
@@ -4604,6 +4640,47 @@ onTuned={() => {
             }
           }}
         />
+      )}
+
+      {/* 8.5c. 3D Balcony Radio Tuner Modal (Reusing Canonical Radio Tuner UI) */}
+      {is3DViewActive && is3DRadioTunerOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 select-none"
+          onClick={() => {
+            setIs3DRadioTunerOpen(false);
+            if (!isInventoryDrawerOpen && !isPauseOpen && !isNotesOpen && !activeInspectId) {
+              try {
+                document.querySelector('canvas')?.requestPointerLock?.();
+              } catch {}
+            }
+          }}
+        >
+          <div onClick={(e) => e.stopPropagation()}>
+            <RadioTunerModal
+              isOpen={is3DRadioTunerOpen}
+              setActiveMonologue={setActiveMonologue}
+              onClose={() => {
+                setIs3DRadioTunerOpen(false);
+                if (!isInventoryDrawerOpen && !isPauseOpen && !isNotesOpen && !activeInspectId) {
+                  try {
+                    document.querySelector('canvas')?.requestPointerLock?.();
+                  } catch {}
+                }
+              }}
+              onTuned={() => {
+                sound.playGhostWhisper();
+                void PrologBridge.queryOnce('tune_radio_1042.');
+                setRadioTuned(true);
+                setIs3DRadioTunerOpen(false);
+                if (!isInventoryDrawerOpen && !isPauseOpen && !isNotesOpen && !activeInspectId) {
+                  try {
+                    document.querySelector('canvas')?.requestPointerLock?.();
+                  } catch {}
+                }
+              }}
+            />
+          </div>
+        </div>
       )}
 
       {/* 8.6. Paranormal Magnetic Compass Close-Up Modal */}

@@ -31,6 +31,15 @@ export type HeldItemId =
   | 'black_beeswax_candle'
   | 'matchbox_three_stars'
   | 'bronze_prayer_bell'
+  | 'battery_pair'
+  | 'letter_ko_zaw'
+  | 'clue_letter_4b'
+  | 'key_14'
+  | 'key_stairway_gate'
+  | 'rusty_machete'
+  | 'coiled_nylon_rope'
+  | 'nylon_rope'
+  | 'iron_pulley'
   | null;
 
 export interface InventoryDrawerProps {
@@ -55,6 +64,15 @@ const EQUIPPABLE_ITEMS = new Set<string>([
   'black_beeswax_candle',
   'matchbox_three_stars',
   'bronze_prayer_bell',
+  'battery_pair',
+  'letter_ko_zaw',
+  'clue_letter_4b',
+  'key_14',
+  'key_stairway_gate',
+  'rusty_machete',
+  'coiled_nylon_rope',
+  'nylon_rope',
+  'iron_pulley',
 ]);
 
 export const ItemIcon: React.FC<{ name: string; className?: string }> = ({

@@ -20,6 +20,12 @@ export interface Hostel3DViewportProps {
   onOpenCaretakerKeypad?: () => void;
   onChapter1CaretakerClimaxComplete?: () => void;
   currentChapter?: number;
+  radioHasBatteries?: boolean;
+  onInsertRadioBatteries?: () => void;
+  radioTuned?: boolean;
+  onOpenRadioTuner?: () => void;
+  onBalconyMayResolved?: () => void;
+  onStairwellDescentToChapter3?: () => void;
 }
 
 const renderPromptIcon = (icon: PromptIconType) => {
@@ -56,6 +62,12 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
   onOpenCaretakerKeypad,
   onChapter1CaretakerClimaxComplete,
   currentChapter = 1,
+  radioHasBatteries = false,
+  onInsertRadioBatteries,
+  radioTuned = false,
+  onOpenRadioTuner,
+  onBalconyMayResolved,
+  onStairwellDescentToChapter3,
 }) => {
   const { mind, maxMind, hasMagneticCompass, inventory } = useGameProgress();
   const [target, setTarget] = useState<CrosshairTargetInfo | null>(null);
@@ -129,7 +141,12 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
       >
         <Canvas
           shadows
-          camera={{ fov: 68, near: 0.05, far: 95, position: [0.35, 1.7, 0.45] }}
+          camera={{
+            fov: 68,
+            near: 0.05,
+            far: 95,
+            position: currentChapter >= 3 ? [-23.35, 0.0, -12.6] : [0.35, 1.7, 0.45],
+          }}
           gl={{
             powerPreference: 'high-performance',
             antialias: false,
@@ -154,6 +171,12 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
             onOpenCaretakerKeypad={onOpenCaretakerKeypad}
             onChapter1CaretakerClimaxComplete={onChapter1CaretakerClimaxComplete}
             currentChapter={currentChapter}
+            radioHasBatteries={radioHasBatteries}
+            onInsertRadioBatteries={onInsertRadioBatteries}
+            radioTuned={radioTuned}
+            onOpenRadioTuner={onOpenRadioTuner}
+            onBalconyMayResolved={onBalconyMayResolved}
+            onStairwellDescentToChapter3={onStairwellDescentToChapter3}
           />
         </Canvas>
       </Suspense>
@@ -241,6 +264,7 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
           TAB Bag ({inventory.length})
         </span>
         <span>I Inspect</span>
+        {activeHeldItem && <span className="text-[#c7a458]">F Use</span>}
         {activeHeldItem && <span className="text-[#c7a458]">P Put Back</span>}
         {equippedItem === 'wooden_stick' && (
           <span className="text-[#c7a458]">LMB Swing Plank</span>
