@@ -16,6 +16,9 @@ export interface Hostel3DViewportProps {
   onActiveHeldItemChange?: (item: HeldItemId) => void;
   onInspectTarget?: (inspectId: string) => void;
   onThoughtSubtitle: (message: string) => void;
+  caretakerDoorUnlocked?: boolean;
+  onOpenCaretakerKeypad?: () => void;
+  onChapter1CaretakerClimaxComplete?: () => void;
 }
 
 const renderPromptIcon = (icon: PromptIconType) => {
@@ -48,6 +51,9 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
   onActiveHeldItemChange,
   onInspectTarget,
   onThoughtSubtitle,
+  caretakerDoorUnlocked,
+  onOpenCaretakerKeypad,
+  onChapter1CaretakerClimaxComplete,
 }) => {
   const { mind, maxMind, hasMagneticCompass, inventory } = useGameProgress();
   const [target, setTarget] = useState<CrosshairTargetInfo | null>(null);
@@ -135,6 +141,9 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
             onCrouchChange={setIsCrouching}
             onCompassBearingChange={setCompassBearing}
             onNoiseAlert={handleNoiseAlert}
+            caretakerDoorUnlocked={caretakerDoorUnlocked}
+            onOpenCaretakerKeypad={onOpenCaretakerKeypad}
+            onChapter1CaretakerClimaxComplete={onChapter1CaretakerClimaxComplete}
           />
         </Canvas>
       </Suspense>

@@ -492,8 +492,62 @@ export const INSPECTION_REGISTRY: Record<string, InspectableEntry> = {
     title: 'သံမဏိလော့ကာ ၀၉',
     subtitle: "တံဆိပ် — '09'",
     icon: 'package',
+    image: '/assets/scenes/locker_09_zoom.jpg',
     observation:
-      'သံချေးတက်ပြီး ဆေးသားကွာကျနေသည့် သံမဏိလော့ကာ ၀၉။ တံခါးဘောင်မှာ အနည်းငယ် ကွေးညွတ်နေသည်။',
+      'သံချေးတက်ပြီး ဆေးသားကွာကျနေသည့် အစိမ်းရင့်ရောင် သံမဏိလော့ကာ ၀၉။ လေဝင်ပေါက်တန်းများကြားတွင် ဖုန်မှုန့်များ ကပ်ငြိနေသည်။',
+  },
+  locker_10: {
+    id: 'locker_10',
+    kind: 'object',
+    title: 'သံမဏိလော့ကာ ၁၀',
+    subtitle: "တံဆိပ် — '10'",
+    icon: 'package',
+    image: '/assets/scenes/locker_10_interior.jpg',
+    observation:
+      'တံဆိပ် \'10\' ရိုက်နှိပ်ထားသည့် သံမဏိလော့ကာ။ အပေါ်ဘက် လေဝင်ပေါက်အနီးတွင် ပင့်ကူမျှင်များ တွဲလောင်းကျနေသည်။',
+  },
+  locker_10_notebook: {
+    id: 'locker_10_notebook',
+    kind: 'document',
+    title: 'ဓာတုဗေဒ မှတ်စုစာအုပ်',
+    subtitle: 'လော့ကာ ၁၀ • ၁၉၉၈',
+    icon: 'file-text',
+    documentHeader: 'CHEM LAB NOTES — 1998',
+    documentText:
+      'ရေစိုပျက်စီးနေသည့် ဓာတုဗေဒ မှတ်စုစာအုပ်ဟောင်း။ စာမျက်နှာအစွန်းဘေးတွင် ခဲတံဖြင့် ခပ်သဲ့သဲ့ ခြစ်ရေးထားသည် —\n\n"၁၀၄.၂ AM — သန်းခေါင်ကျော် ဂစ်တာသံစဉ် လွင့်ပျံ့ရာနေရာ"',
+    observation:
+      'စာအုပ်အဖုံးဘေးတွင် ခဲတံဖြင့် ခြစ်ရေးထားသည် - ၁၀၄.၂ AM။',
+  },
+  locker_12: {
+    id: 'locker_12',
+    kind: 'object',
+    title: 'သံမဏိလော့ကာ ၁၂',
+    subtitle: "တံဆိပ် — '12'",
+    icon: 'package',
+    observation:
+      'အစိမ်းရင့်ရောင် ဆေးသားကွာကျနေသည့် လော့ကာ ၁၂။ သံချေးကွက်များနှင့် ဖုန်တက်နေသော လေဝင်ပေါက်များ ပါရှိသည်။',
+  },
+  locker_12_note: {
+    id: 'locker_12_note',
+    kind: 'document',
+    title: 'စုတ်ပြဲနေသော အဆောင်သတိပေးစာ',
+    subtitle: 'လော့ကာ ၁၂ • ၁၉၉၈',
+    icon: 'file-text',
+    documentHeader: 'အဆောင်မှူးရုံးခန်း သတိပေးချက် (၁၉၉၈)',
+    documentText:
+      'ည ၁၁:၃၀ နာရီ ညမထွက်ရအမိန့် ခေါင်းလောင်းသံ မတိုင်မီ ကျောင်းသူအားလုံး မိမိတို့အခန်းတွင်းသို့ ပြန်ဝင်ကြရမည်။\n\nစင်္ကြံမီးများ ငြှိမ်းသတ်ပြီးနောက် မည်သူမျှ စင်္ကြံနှင့် ရေချိုးခန်းဘက်သို့ မထွက်ရ။',
+    observation:
+      '၁၉၉၈ ခုနှစ် အဆောင်စည်းကမ်း သတိပေးစာရွက်ဟောင်း အပိုင်းအစ။',
+  },
+  locker_14: {
+    id: 'locker_14',
+    kind: 'object',
+    title: 'သံမဏိလော့ကာ ၁၄',
+    subtitle: "တံဆိပ် — '14'",
+    icon: 'lock',
+    image: '/assets/scenes/locker_14_zoom.jpg',
+    observation:
+      'လေးလံသည့် ကြေးဝါသော့ခလောက်တစ်လုံး ချိတ်ဆွဲထားသော လော့ကာ ၁၄။ သော့ကွင်းပတ်ပတ်လည်တွင် သတ္တုခြစ်ရာဟောင်းများ ထင်ကျန်နေသည်။',
   },
   locker_32: {
     id: 'locker_32',
@@ -501,8 +555,98 @@ export const INSPECTION_REGISTRY: Record<string, InspectableEntry> = {
     title: 'သံမဏိလော့ကာ ၃၂',
     subtitle: "တံဆိပ် — '32'",
     icon: 'lock',
+    image: '/assets/scenes/locker_32_zoom.jpg',
     observation:
-      'သတ္တုတံခါးပေါ်တွင် ၃၂ ဟု ဆေးဖြူဖြင့် ရေးထားသည့် လော့ကာ။ အလယ်တွင် သေးငယ်သော ကြေးဝါသော့ပေါက်တစ်ခု ပါရှိသည်။',
+      'အောက်တန်းရှိ \'32\' ဟု ရေးထားသည့် လော့ကာ။ သတ္တုချိတ်ကွင်းတွင် သံချေးတက်နေသော သော့ခလောက်တစ်လုံး ချိတ်ဆွဲထားသည်။',
+  },
+  locker_32_slip: {
+    id: 'locker_32_slip',
+    kind: 'document',
+    title: 'အဆောင်ပြင်ဆင်ရေး စလစ်စက္ကူ',
+    subtitle: 'လော့ကာ ၃၂ • ပန်းရောင်စလစ်',
+    icon: 'file-text',
+    documentHeader: 'HOSTEL SLIP — MAINTENANCE & ACCESS',
+    documentText:
+      "Warden Office Electronic Push-Latch Overwrite:\n[ 8  1  4  0  9  2 ]\n\nNote: Caretaker mirrors all sequence inputs for emergency security.\n(အရေးပေါ် လုံခြုံရေးအတွက် အဆောင်မှူးသည် ဂဏန်းအစဉ်အားလုံးကို ပြောင်းပြန်လှန် မှတ်သားထားသည်။)",
+    observation:
+      "ပန်းရောင်စလစ်စက္ကူပေါ်တွင် '8 1 4 0 9 2' ဟု ရေးမှတ်ထားသည်။",
+  },
+  locker_32_letters: {
+    id: 'locker_32_letters',
+    kind: 'document',
+    title: 'ခေါက်ထားသော စာလွှာများ (K.Z.)',
+    subtitle: 'စန္ဒာထံ လိပ်မူထားသော စာစည်း',
+    icon: 'mail',
+    documentHeader: 'စန္ဒာ ထံသို့ — (K.Z.)',
+    documentText:
+      "Sandar —\nလက်ဖက်ရည်ဆိုင် သွားတာတွေကို သူမ သံသယဝင်နေပြီ။\nအကယ်၍ May သာ ငါတို့အကြောင်း သိသွားရင် ငါတို့နှစ်ယောက်စလုံး ဒီအဆောင်မှာ ဆက်နေလို့မရတော့ဘူး။\n\n— K.Z.",
+    documentSignature: '— ကိုဇော်',
+    observation:
+      "ကြိုးနီဖြင့် စည်းထားသည့် 'K.Z.' လက်မှတ်ပါ စာလွှာအစည်း။",
+  },
+  locker_32_books: {
+    id: 'locker_32_books',
+    kind: 'object',
+    title: 'မြန်မာစာအုပ်အထပ်',
+    subtitle: 'လော့ကာ ၃၂ • ကျောင်းသားသုံး ဖတ်စာအုပ်များ',
+    icon: 'book-open',
+    image: '/assets/scenes/locker_32_zoom.jpg',
+    observation:
+      'ဖုန်မှုန့်နှင့် ပင့်ကူမျှင်များ ကပ်ငြိနေသော စန္ဒာ၏ ဘူမိဗေဒနှင့် သင်္ချာဖတ်စာအုပ် ၃ အုပ်။ အပေါ်ဆုံးစာအုပ်တွင် "လျှို့ဝှက်နတ်စာ" ဟု ခေါင်းစဉ်တပ်ထားသည်။',
+  },
+  locker_32_notebook: {
+    id: 'locker_32_notebook',
+    kind: 'document',
+    title: 'စပရိန်ချုပ် မှတ်တမ်းစာအုပ်',
+    subtitle: 'လော့ကာ ၃၂ • အောက်တန်းစင်',
+    icon: 'file-text',
+    documentHeader: 'မှတ်တမ်းစာအုပ် (၁၉၉၈)',
+    documentText:
+      'မေ ပျောက်ဆုံးသည့်ည...\nစင်္ကြံအရှေ့ဘက် အဆောင်မှူးရုံးခန်းဘက်မှ အသံများ ကြားခဲ့ရသည်။\nသော့ခလောက်ဂဏန်းများကို အဆောင်မှူးက အမြဲ ပြောင်းပြန်မှတ်တတ်သည်။',
+    observation:
+      'လော့ကာ ၃၂ အောက်တန်းတွင် ထားခဲ့သော စပရိန်ချုပ် မှတ်တမ်းစာအုပ်ဟောင်း။',
+  },
+  caretaker_door: {
+    id: 'caretaker_door',
+    kind: 'object',
+    title: 'အဆောင်မှူးနှင့် မှတ်တမ်းရုံး တံခါး',
+    subtitle: 'Hostel Warden & Records Office - 1998',
+    icon: 'lock',
+    image: '/assets/scenes/caretaker_keypad_zoom.jpg',
+    observation:
+      'ကျွန်းသားတံခါးပေါ်တွင် "Hostel Warden & Records Office - 1998 / အဆောင်မှူးနှင့် မှတ်တမ်းရုံး - ၁၉၉၈" ဟု ရေးထားပြီး ဂဏန်း ၆ လုံးပါ ကြေးဝါသော့ခလောက် တပ်ဆင်ထားသည်။',
+  },
+  caretaker_plaque: {
+    id: 'caretaker_plaque',
+    kind: 'object',
+    title: 'အဆောင်မှူးအခန်း နံပါတ်ပြား',
+    subtitle: 'အခန်း ၁၀၁ • ၁၉၉၈',
+    icon: 'file-text',
+    observation:
+      'အနက်ရောင်နှင့် ရွှေရောင်ဘောင်ခတ်ထားသော သတ္တုဆိုင်းဘုတ်တွင် "အဆောင်မှူး • အခန်း ၁၀၁ • ၁၉၉၈" ဟု ရေးထိုးထားသည်။',
+  },
+  caretaker_desk_ledger: {
+    id: 'caretaker_desk_ledger',
+    kind: 'document',
+    title: 'အဆောင်မှူး ၁၉၉၈ မှတ်တမ်းစာအုပ်',
+    subtitle: 'အဆောင်မှူးရုံးခန်း • စားပွဲပေါ်',
+    icon: 'book-open',
+    image: '/assets/scenes/caretaker_office_overview.jpg',
+    documentHeader: 'အဆောင်မှူး နေ့စဉ်မှတ်တမ်း (၁၉၉၈)',
+    documentText:
+      'ဩဂုတ်လ ၁၉၉၈...\nမေ ပျောက်ဆုံးသွားသည့်ညတွင် မှတ်တမ်းများ ရုတ်တရက် ရပ်တန့်သွားသည်။\n\n"စန္ဒာ့ထံမှ ကျပ် ၅၀၀၀ လက်ခံရရှိပြီးနောက် ရေတွင်းဟောင်းကို အသေပိတ်ရန် စီစဉ်ခဲ့သည်။ — အဆောင်မှူး"',
+    observation:
+      'စားပွဲပေါ်တွင် ဖွင့်လှစ်ထားသော ၁၉၉၈ ခုနှစ် အဆောင်မှူး မှတ်တမ်းစာအုပ်ကြီး။',
+  },
+  caretaker_glass_cabinet: {
+    id: 'caretaker_glass_cabinet',
+    kind: 'object',
+    title: 'မှန်ဘောင် ခင်းကျင်းဗီရို',
+    subtitle: 'အဆောင်မှူးရုံးခန်း • ဘယ်ဘက်နံရံ',
+    icon: 'eye',
+    image: '/assets/scenes/caretaker_office_overview.jpg',
+    observation:
+      'ကတ္တီပါအနက်ခင်းထားသော မှန်ဘောင်ဗီရို။ အတွင်းတွင် ရှေးဟောင်း ရိုးရာကြေးဝါခေါင်းလောင်းတစ်လုံး သိမ်းဆည်းထားသည်။',
   },
   prayer_altar: {
     id: 'prayer_altar',
@@ -510,8 +654,22 @@ export const INSPECTION_REGISTRY: Record<string, InspectableEntry> = {
     title: 'အစောင့်နတ်စင်',
     subtitle: 'ကျွန်းသားနတ်စင် • ဖုန်မှုန့်များ ဖုံးနေသည်',
     icon: 'flame',
+    image: '/assets/scenes/prayer_altar_zoom.jpg',
     observation:
-      'ကျွန်းသားဖြင့် ထုလုပ်ထားသည့် ရှေးဟောင်းနတ်စင်။ စင်ပေါ်တွင် ဖယောင်းစက်ဟောင်းများ၊ ပြာမှုန့်များနှင့် ဖုန်တက်နေသော ပန်းအိုးအလွတ်များ တင်ရှိနေသည်။',
+      'ကျွန်းသားဖြင့် ထုလုပ်ထားသည့် ရှေးဟောင်းနတ်စင်။ ဘေးနှစ်ဖက်တွင် ဒေါင်းရုပ်ထုများ ပါရှိပြီး ပင့်ကူမျှင်များ တွဲလောင်းကျနေသည်။',
+  },
+  prayer_stone_tablet: {
+    id: 'prayer_stone_tablet',
+    kind: 'document',
+    title: 'ကျောက်စာတိုင် (နတ်စင်ကျောက်စာ)',
+    subtitle: 'နတ်စင်စားပွဲ • ဘယ်ဘက်',
+    icon: 'file-text',
+    image: '/assets/scenes/prayer_altar_zoom.jpg',
+    documentHeader: 'နယ်ခြားတံခါးစောင့် ကျောက်စာ',
+    documentText:
+      'မီးတိုင်သုံးတိုင်\nထောင်မတ်တောက်လောင်၍\nကြေးဝါသံ\nမြည်ဟည်းလာသောအခါ၊\nနယ်ခြားတံခါးစောင့်\nအရှင်သည်\nမိန့်တော်မူလိမ့်မည်။',
+    observation:
+      'မီးလျှံတံဆိပ် ထွင်းထုထားသော ကျောက်စာတိုင်ပေါ်တွင် ဖယောင်းတိုင် ၃ တိုင်ထွန်းညှိ၍ ကြေးဝါသံမြည်ဟည်းရန် ရေးထိုးထားသည်။',
   },
   balcony_door: {
     id: 'balcony_door',
@@ -604,16 +762,36 @@ export const INSPECTION_REGISTRY: Record<string, InspectableEntry> = {
 };
 
 export function resolveInspectableEntry(rawId: string): InspectableEntry {
-  const mappedId =
-    rawId === 'wardrobe_door_L' || rawId === 'wardrobe_door_R'
-      ? 'wooden_wardrobe'
-      : rawId === 'washroom_key_32'
-        ? 'small_brass_key_32'
-        : rawId === 'washroom_shirt_pocket_flap'
-          ? 'washroom_soaking_shirt'
-          : rawId === 'washroom_ajar_stall'
-            ? 'washroom_stall_door_4'
-            : rawId;
+  const aliasMap: Record<string, string> = {
+    wardrobe_door_L: 'wooden_wardrobe',
+    wardrobe_door_R: 'wooden_wardrobe',
+    washroom_key_32: 'small_brass_key_32',
+    washroom_shirt_pocket_flap: 'washroom_soaking_shirt',
+    washroom_ajar_stall: 'washroom_stall_door_4',
+    locker_door_09: 'locker_09',
+    locker_door_10: 'locker_10',
+    locker_door_12: 'locker_12',
+    locker_door_14: 'locker_14',
+    locker_padlock_14: 'locker_14',
+    locker_door_32: 'locker_32',
+    locker_padlock_32: 'locker_32',
+    locker_09_candle: 'black_beeswax_candle',
+    locker_09_matchbox: 'matchbox_three_stars',
+    locker_10_batteries: 'battery_pair',
+    locker_14_tape: 'cassette_tape_may',
+    locker_14_gate_key: 'key_stairway_gate',
+    caretaker_bronze_bell: 'bronze_prayer_bell',
+    caretaker_candles: 'black_beeswax_candle',
+    caretaker_candle_1: 'black_beeswax_candle',
+    caretaker_candle_2: 'black_beeswax_candle',
+    prayer_offering_table: 'prayer_altar',
+    prayer_candle_tray: 'prayer_altar',
+    prayer_candle_1: 'prayer_altar',
+    prayer_candle_2: 'prayer_altar',
+    prayer_candle_3: 'prayer_altar',
+    prayer_placed_candles: 'prayer_altar',
+  };
+  const mappedId = aliasMap[rawId] || rawId;
 
   if (INSPECTION_REGISTRY[mappedId]) {
     return INSPECTION_REGISTRY[mappedId];

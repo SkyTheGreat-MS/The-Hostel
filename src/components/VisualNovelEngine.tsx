@@ -799,6 +799,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
   const [hasLocker09Matchbox, setHasLocker09Matchbox] = useState<boolean>(false);
   const [hasCaretakerCandles, setHasCaretakerCandles] = useState<boolean>(false);
   const [caretakerDoorUnlocked, setCaretakerDoorUnlocked] = useState<boolean>(false);
+  const [is3DCaretakerKeypadOpen, setIs3DCaretakerKeypadOpen] = useState<boolean>(false);
   const [altarCandlesPlaced, setAltarCandlesPlaced] = useState<number>(0);
   const [altarBellPlaced, setAltarBellPlaced] = useState<boolean>(false);
   const [natSummoned, setNatSummoned] = useState<boolean>(false);
@@ -2682,12 +2683,47 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
               isInventoryDrawerOpen ||
               Boolean(activeInspectId) ||
               isCompassModalOpen ||
+              is3DCaretakerKeypadOpen ||
               isGameOver
             }
             activeHeldItem={active3DHeldItem}
             onActiveHeldItemChange={setActive3DHeldItem}
             onInspectTarget={(inspectId) => setActiveInspectId(inspectId)}
             onThoughtSubtitle={(msg) => setActiveMonologue(msg)}
+            caretakerDoorUnlocked={caretakerDoorUnlocked}
+            onOpenCaretakerKeypad={() => setIs3DCaretakerKeypadOpen(true)}
+            onChapter1CaretakerClimaxComplete={() => {
+              const resolve = selectedCharacter.resolveMultiplier ?? 1.0;
+              const savedState = lockChapterOneAndSave(
+                selectedCharacter.id,
+                composure,
+                inventory,
+                timeLeft,
+                resolve,
+                {
+                  natAudienceConcluded,
+                  radioHasBatteries,
+                  radioTuned,
+                  discoveredClues,
+                  askedNatTopics,
+                  hasReadLocker32Note,
+                  hasReadSandarLetters,
+                  hasCaretakerCandles,
+                  altarCandlesPlaced,
+                  hasMatchesCount,
+                  hasBlackCandlesCount,
+                  hasBronzeBell,
+                  desk4bLooted,
+                }
+              );
+              setComposure(savedState.composure);
+              setTimeLeft(savedState.timerSeconds);
+              setActiveMonologue(null);
+              setChapter1Completed(true);
+              completeChapter(1);
+              setIs3DPrototypeOpen(false);
+              setShowChapterTransitionModal(true);
+            }}
           />
         ) : (
           <>
@@ -4261,6 +4297,7 @@ onTuned={() => {
                 onUnlockSuccess={() => {
                   sound.playSuccessTune();
                   setCaretakerDoorUnlocked(true);
+                  void PrologBridge.queryOnce('attempt_caretaker_combination([2,9,0,4,1,8]).');
                   setActiveMonologue(
                     "— ဒေါင်! သတ္တုသံ ကျယ်လောင်စွာ မြည်ဟည်းသွားပြီး ဟောင်းနွမ်းနေတဲ့ ကြေးဝါသော့ခလောက် ပွင့်ကျသွားကာ အဆောင်မှူးရုံးခန်းတံခါး ပွင့်သွားသည်။ —"
                   );
@@ -4593,7 +4630,8 @@ onTuned={() => {
             currentChapter === 1 &&
             !isInventoryDrawerOpen &&
             !isPauseOpen &&
-            !isNotesOpen
+            !isNotesOpen &&
+            !is3DCaretakerKeypadOpen
           ) {
             try {
               document.querySelector('canvas')?.requestPointerLock?.();
@@ -4601,6 +4639,53 @@ onTuned={() => {
           }
         }}
       />
+
+      {/* 8.5b. 3D Caretaker's Room Combination Padlock Overlay */}
+      {is3DPrototypeOpen && currentChapter === 1 && is3DCaretakerKeypadOpen && (
+        <CaretakerLockModal
+          isOpen={true}
+          composure={composure}
+          setComposure={setComposure}
+          applyDamage={applyDamage}
+          setIsScreenShaking={setIsScreenShaking}
+          failedAttempts={caretakerLockFailCount}
+          setFailedAttempts={setCaretakerLockFailCount}
+          onClose={() => {
+            sound.playPaperRustle();
+            setIs3DCaretakerKeypadOpen(false);
+            if (!isInventoryDrawerOpen && !isPauseOpen && !isNotesOpen && !activeInspectId) {
+              try {
+                document.querySelector('canvas')?.requestPointerLock?.();
+              } catch {}
+            }
+          }}
+          onUnlockSuccess={() => {
+            sound.playSuccessTune();
+            setCaretakerDoorUnlocked(true);
+            void PrologBridge.queryOnce('attempt_caretaker_combination([2,9,0,4,1,8]).');
+            setActiveMonologue(
+              "— ဒေါင်! သတ္တုသံ ကျယ်လောင်စွာ မြည်ဟည်းသွားပြီး ဟောင်းနွမ်းနေတဲ့ ကြေးဝါသော့ခလောက် ပွင့်ကျသွားကာ အဆောင်မှူးရုံးခန်းတံခါး ပွင့်သွားသည်။ —"
+            );
+            setIs3DCaretakerKeypadOpen(false);
+            if (!isInventoryDrawerOpen && !isPauseOpen && !isNotesOpen && !activeInspectId) {
+              try {
+                document.querySelector('canvas')?.requestPointerLock?.();
+              } catch {}
+            }
+          }}
+          onCombinationAttemptFailed={(attemptCount = 1, penalty = 5) => {
+            if (attemptCount === 1) {
+              setActiveMonologue(
+                "— သော့ခလောက်က တကျွီကျွီမြည်ပြီး ဂျမ်းဖြစ်နေတယ်။ သတ္တုသားတွေ တင်းကျပ်စွာ စေ့နေသည်... ကျောချမ်းဖွယ် ကြောက်ရွံ့မှုလှိုင်းကြီး လွှမ်းမိုးသွားသည်။ (-၅% စိတ်တည်ငြိမ်မှု) —"
+              );
+            } else {
+              setActiveMonologue(
+                `— လေးလံသော သော့ဂျက်ကြီး အပြင်းအထန် ဂျမ်းဖြစ်သွားသည်! (-${penalty}% စိတ်တည်ငြိမ်မှု, အမှားအကြိမ် #${attemptCount}) —`
+              );
+            }
+          }}
+        />
+      )}
 
       {/* 8.6. Paranormal Magnetic Compass Close-Up Modal */}
       <AnimatePresence>

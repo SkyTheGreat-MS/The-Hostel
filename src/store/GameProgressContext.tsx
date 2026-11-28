@@ -36,6 +36,8 @@ export interface GameProgressContextType {
   addInventoryItem: (itemId: string) => void;
   hasInventoryItem: (itemId: string) => boolean;
   setInventory: (val: string[] | ((prev: string[]) => string[])) => void;
+  blackCandlesCount: number;
+  setBlackCandlesCount: (val: number | ((prev: number) => number)) => void;
   activeInspectSubScene: Room4BSubScene;
   setActiveInspectSubScene: (scene: Room4BSubScene) => void;
   selectedInventoryItem: string | null;
@@ -312,6 +314,7 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const [activeInspectSubScene, setActiveInspectSubScene] = useState<Room4BSubScene>('main');
   const [selectedInventoryItem, setSelectedInventoryItem] = useState<string | null>(null);
+  const [blackCandlesCount, setBlackCandlesCount] = useState<number>(0);
 
   const [deskMugMoved, setDeskMugMoved] = useState<boolean>(() => {
     try {
@@ -1224,6 +1227,8 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
         addInventoryItem,
         removeInventoryItem,
         hasInventoryItem,
+        blackCandlesCount,
+        setBlackCandlesCount,
         activeInspectSubScene,
         setActiveInspectSubScene,
         selectedInventoryItem,
@@ -1328,6 +1333,8 @@ export function useGameStore() {
       removeInventoryItem: (_itemId: string) => {},
       removeFromInventory: (_itemId: string) => {},
       hasInventoryItem: (_itemId: string) => false,
+      blackCandlesCount: 0,
+      setBlackCandlesCount: (_val: number | ((prev: number) => number)) => {},
       locker14Unlocked: false,
       setLocker14Unlocked: (_val: boolean | ((prev: boolean) => boolean)) => {},
       locker14Looted: false,

@@ -25,7 +25,13 @@ import { InspectionModal } from './InspectionModal';
 
 export { ITEM_DATABASE };
 
-export type HeldItemId = 'wooden_bat' | 'magnetic_compass' | null;
+export type HeldItemId =
+  | 'wooden_bat'
+  | 'magnetic_compass'
+  | 'black_beeswax_candle'
+  | 'matchbox_three_stars'
+  | 'bronze_prayer_bell'
+  | null;
 
 export interface InventoryDrawerProps {
   isOpen?: boolean;
@@ -38,12 +44,18 @@ export interface InventoryDrawerProps {
   isInspectionOpen?: boolean;
   is3DMode?: boolean;
   activeHeldItem?: HeldItemId;
-  onEquipItem?: (itemId: 'wooden_bat' | 'magnetic_compass') => void;
+  onEquipItem?: (itemId: Exclude<HeldItemId, null>) => void;
   onStowItem?: () => void;
 }
 
 const GRID_COLUMNS = 3;
-const EQUIPPABLE_ITEMS = new Set<string>(['wooden_bat', 'magnetic_compass']);
+const EQUIPPABLE_ITEMS = new Set<string>([
+  'wooden_bat',
+  'magnetic_compass',
+  'black_beeswax_candle',
+  'matchbox_three_stars',
+  'bronze_prayer_bell',
+]);
 
 export const ItemIcon: React.FC<{ name: string; className?: string }> = ({
   name,
@@ -122,7 +134,7 @@ export const InventoryDrawerModal: React.FC<InventoryDrawerProps> = ({
   useEffect(() => {
     if (!activeOpen || childInspectOpen) return;
 
-    const triggerHoldAndClose = (id: 'wooden_bat' | 'magnetic_compass') => {
+    const triggerHoldAndClose = (id: Exclude<HeldItemId, null>) => {
       sound.playKeyClick();
       onEquipItem?.(id);
       handleClose();
@@ -192,7 +204,7 @@ export const InventoryDrawerModal: React.FC<InventoryDrawerProps> = ({
           if (activeHeldItem === inspectedId) {
             triggerPutBack();
           } else {
-            triggerHoldAndClose(inspectedId as 'wooden_bat' | 'magnetic_compass');
+            triggerHoldAndClose(inspectedId as Exclude<HeldItemId, null>);
           }
         } else {
           openInspectModal(inspectedId);
@@ -226,7 +238,7 @@ export const InventoryDrawerModal: React.FC<InventoryDrawerProps> = ({
           if (activeHeldItem === inspectedId) {
             triggerPutBack();
           } else {
-            triggerHoldAndClose(inspectedId as 'wooden_bat' | 'magnetic_compass');
+            triggerHoldAndClose(inspectedId as Exclude<HeldItemId, null>);
           }
         } else {
           openInspectModal(inspectedId);
@@ -384,7 +396,7 @@ export const InventoryDrawerModal: React.FC<InventoryDrawerProps> = ({
                     type="button"
                     onClick={() => {
                       sound.playKeyClick();
-                      onEquipItem?.(inspectedId as 'wooden_bat' | 'magnetic_compass');
+                      onEquipItem?.(inspectedId as Exclude<HeldItemId, null>);
                       handleClose();
                     }}
                     className="px-2.5 py-1 rounded-none bg-[#241b0b]/80 hover:bg-[#4a3818] text-[#f7eed8] font-mono text-[10px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer border border-[#c7a458]/50"

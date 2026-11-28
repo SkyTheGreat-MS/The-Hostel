@@ -1700,6 +1700,114 @@ class AudioEngine {
     } catch {}
   }
 
+  public playMayJumpscareSting() {
+    if (this.isMuted) return;
+    this.initCtx();
+    if (!this.ctx) return;
+
+    try {
+      const now = this.ctx.currentTime;
+      // 1. Sub-bass impact drop (130Hz -> 28Hz)
+      const subOsc = this.ctx.createOscillator();
+      const subGain = this.ctx.createGain();
+      subOsc.type = 'sawtooth';
+      subOsc.frequency.setValueAtTime(130, now);
+      subOsc.frequency.exponentialRampToValueAtTime(28, now + 0.65);
+      subGain.gain.setValueAtTime(0.38, now);
+      subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
+      subOsc.connect(subGain);
+      subGain.connect(this.ctx.destination);
+      subOsc.start(now);
+      subOsc.stop(now + 0.65);
+
+      // 2. Sharp dissonant horror sting
+      const sting1 = this.ctx.createOscillator();
+      const sting2 = this.ctx.createOscillator();
+      const stingGain = this.ctx.createGain();
+      sting1.type = 'sawtooth';
+      sting2.type = 'triangle';
+      sting1.frequency.setValueAtTime(940, now);
+      sting1.frequency.exponentialRampToValueAtTime(410, now + 0.38);
+      sting2.frequency.setValueAtTime(998, now);
+      sting2.frequency.exponentialRampToValueAtTime(385, now + 0.38);
+      stingGain.gain.setValueAtTime(0.24, now);
+      stingGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+      sting1.connect(stingGain);
+      sting2.connect(stingGain);
+      stingGain.connect(this.ctx.destination);
+      sting1.start(now);
+      sting2.start(now);
+      sting1.stop(now + 0.42);
+      sting2.stop(now + 0.42);
+
+      // 3. Distorted spectral gasp (filtered noise burst)
+      const bufSize = Math.floor(this.ctx.sampleRate * 0.55);
+      const noiseBuf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
+      }
+      const noiseSrc = this.ctx.createBufferSource();
+      noiseSrc.buffer = noiseBuf;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1400, now);
+      filter.frequency.exponentialRampToValueAtTime(420, now + 0.52);
+      filter.Q.value = 3.2;
+      const gasGain = this.ctx.createGain();
+      gasGain.gain.setValueAtTime(0.32, now);
+      gasGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+      noiseSrc.connect(filter);
+      filter.connect(gasGain);
+      gasGain.connect(this.ctx.destination);
+      noiseSrc.start(now);
+    } catch {}
+  }
+
+  public playPowerCutPop() {
+    if (this.isMuted) return;
+    this.initCtx();
+    if (!this.ctx) return;
+
+    try {
+      const now = this.ctx.currentTime;
+      // Sharp electrical breaker snap + descending filament hum
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(180, now);
+      osc.frequency.exponentialRampToValueAtTime(38, now + 0.18);
+      gain.gain.setValueAtTime(0.32, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.22);
+    } catch {}
+  }
+
+  public playDoorSlam() {
+    if (this.isMuted) return;
+    this.initCtx();
+    if (!this.ctx) return;
+
+    try {
+      const now = this.ctx.currentTime;
+      // Heavy teak door slam thud
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(115, now);
+      osc.frequency.exponentialRampToValueAtTime(28, now + 0.35);
+      gain.gain.setValueAtTime(0.55, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.38);
+    } catch {}
+  }
+
   public playHollowChime() {
     if (this.isMuted) return;
     this.initCtx();

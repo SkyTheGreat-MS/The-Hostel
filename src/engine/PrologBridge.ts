@@ -443,14 +443,99 @@ class PrologBridgeService {
       return true;
     }
 
+    if (trimmed === 'take_locker_09_candle') {
+      const alreadyHas =
+        this.state.inventory.includes('black_beeswax_candle') ||
+        this.inMemoryFacts.has('player_has(black_beeswax_candle)');
+      if (alreadyHas) return false;
+      this.inMemoryFacts.add('player_has(black_beeswax_candle)');
+      this.state.inventory.push('black_beeswax_candle');
+      if (this.state.inventory.includes('matchbox_three_stars')) {
+        this.inMemoryFacts.add('locker_09_looted');
+      }
+      try {
+        await assertPrologFact('player_has(black_beeswax_candle)');
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'take_locker_09_matchbox') {
+      const alreadyHas =
+        this.state.inventory.includes('matchbox_three_stars') ||
+        this.inMemoryFacts.has('player_has(matchbox_three_stars)');
+      if (alreadyHas) return false;
+      this.inMemoryFacts.add('player_has(matchbox_three_stars)');
+      this.state.inventory.push('matchbox_three_stars');
+      if (this.state.inventory.includes('black_beeswax_candle')) {
+        this.inMemoryFacts.add('locker_09_looted');
+      }
+      try {
+        await assertPrologFact('player_has(matchbox_three_stars)');
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'take_locker_10_batteries') {
+      const alreadyHas =
+        this.state.inventory.includes('battery_pair') ||
+        this.inMemoryFacts.has('player_has(battery_pair)');
+      if (alreadyHas) return false;
+      this.inMemoryFacts.add('player_has(battery_pair)');
+      this.inMemoryFacts.add('clue_discovered(battery_pair_acquired)');
+      this.state.inventory.push('battery_pair');
+      try {
+        await assertPrologFact('player_has(battery_pair)');
+        await assertPrologFact('clue_discovered(battery_pair_acquired)');
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'read_locker_10_notebook') {
+      this.inMemoryFacts.add('clue_discovered(clue_radio_freq_1042)');
+      try {
+        await assertPrologFact('clue_discovered(clue_radio_freq_1042)');
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'unlock_locker_32') {
+      const hasKey =
+        this.state.inventory.includes('small_brass_key_32') ||
+        this.inMemoryFacts.has('player_has(small_brass_key_32)');
+      if (!hasKey) return false;
+      this.inMemoryFacts.add('locker_unlocked(32)');
+      try {
+        await assertPrologFact('locker_unlocked(32)');
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'read_locker_32_slip') {
+      this.inMemoryFacts.add('clue_discovered(cipher_note_32)');
+      try {
+        await assertPrologFact('clue_discovered(cipher_note_32)');
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'read_locker_32_letters') {
+      this.inMemoryFacts.add('clue_discovered(sandar_kozaw_letters)');
+      try {
+        await assertPrologFact('clue_discovered(sandar_kozaw_letters)');
+      } catch {}
+      return true;
+    }
+
     if (trimmed === 'inspect_locker_32') {
       const hasKey =
         this.state.inventory.includes('small_brass_key_32') ||
         this.inMemoryFacts.has('player_has(small_brass_key_32)');
       if (!hasKey) return false;
+      this.inMemoryFacts.add('locker_unlocked(32)');
       this.inMemoryFacts.add('clue_discovered(cipher_note_32)');
       this.inMemoryFacts.add('clue_discovered(sandar_kozaw_letters)');
       try {
+        await assertPrologFact('locker_unlocked(32)');
         await assertPrologFact('clue_discovered(cipher_note_32)');
         await assertPrologFact('clue_discovered(sandar_kozaw_letters)');
       } catch {}
@@ -482,6 +567,65 @@ class PrologBridgeService {
         this.state.inventory.includes('black_beeswax_candle') ||
         this.inMemoryFacts.has('player_has(black_beeswax_candle)');
       return hasBell && hasMatches && hasCandle;
+    }
+
+    if (trimmed === 'place_altar_candles' || trimmed === 'place_altar_candle') {
+      const current = [3, 2, 1].find((n) => this.inMemoryFacts.has(`altar_candles_placed(${n})`)) ?? 0;
+      const next = Math.min(3, trimmed === 'place_altar_candles' ? 3 : current + 1);
+      if (current > 0) this.inMemoryFacts.delete(`altar_candles_placed(${current})`);
+      this.inMemoryFacts.add(`altar_candles_placed(${next})`);
+      try {
+        await assertPrologFact(`altar_candles_placed(${next})`);
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'light_altar_candles' || trimmed === 'light_altar_candle') {
+      const placed = [3, 2, 1].find((n) => this.inMemoryFacts.has(`altar_candles_placed(${n})`)) ?? 0;
+      const currentLit = [3, 2, 1].find((n) => this.inMemoryFacts.has(`altar_candles_lit(${n})`)) ?? 0;
+      const nextLit = Math.min(Math.max(placed, 1), trimmed === 'light_altar_candles' ? 3 : currentLit + 1);
+      if (currentLit > 0) this.inMemoryFacts.delete(`altar_candles_lit(${currentLit})`);
+      this.inMemoryFacts.add(`altar_candles_lit(${nextLit})`);
+      if (nextLit >= 3) {
+        this.inMemoryFacts.add('altar_candles_lit');
+      }
+      try {
+        await assertPrologFact(`altar_candles_lit(${nextLit})`);
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'place_altar_bell') {
+      this.inMemoryFacts.add('altar_bell_placed');
+      try {
+        await assertPrologFact('altar_bell_placed');
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'ring_altar_bell') {
+      this.inMemoryFacts.add('altar_bell_placed');
+      this.inMemoryFacts.add('altar_bell_rung');
+      const candlesLit = this.inMemoryFacts.has('altar_candles_lit');
+      if (candlesLit) {
+        this.inMemoryFacts.add('nat_summoned');
+        try {
+          await assertPrologFact('nat_summoned');
+        } catch {}
+      }
+      return candlesLit;
+    }
+
+    if (trimmed === 'nat_summoned') {
+      return this.inMemoryFacts.has('nat_summoned');
+    }
+
+    if (trimmed === 'read_caretaker_ledger') {
+      this.inMemoryFacts.add('clue_discovered(caretaker_ledger_1998)');
+      try {
+        await assertPrologFact('clue_discovered(caretaker_ledger_1998)');
+      } catch {}
+      return true;
     }
 
     // Room 4B Bobby Pin pickup (only granted via inspecting desk / drawer)

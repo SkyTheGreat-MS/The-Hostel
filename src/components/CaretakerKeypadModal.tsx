@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { sound } from '../engine/audioEngine';
 
@@ -34,6 +34,19 @@ export const CaretakerLockModal: React.FC<LockModalProps> = ({
   const [isJolting, setIsJolting] = useState<boolean>(false);
 
   const TARGET_COMBINATION = [2, 9, 0, 4, 1, 8];
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [isOpen, onClose]);
 
   const cycleDigit = (index: number, direction: 'up' | 'down') => {
     sound.playMetallicTumblerClick();
@@ -95,7 +108,7 @@ export const CaretakerLockModal: React.FC<LockModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 pointer-events-auto">
       {/* Keyframe animation for lock shudder */}
       <style>{`
         @keyframes lockJolt {
