@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { sound } from '../audioEngine';
+import { sound } from '../engine/audioEngine';
 import { Phase3Location } from '../types';
-import { SceneNavBar } from './SceneNavBar';
-import { InteractiveHotspot } from './InteractiveHotspot';
+import { SceneNavBar } from '../ui/common/SceneNavBar';
+import { InteractiveHotspot } from '../ui/common/InteractiveHotspot';
 import { MONOLOGUE_LINES } from '../data/dialogues';
 import { Key, X } from 'lucide-react';
-import { PrologBridge } from '../services/PrologBridge';
+import { PrologBridge } from '../engine/PrologBridge';
 
 declare global {
   namespace JSX {

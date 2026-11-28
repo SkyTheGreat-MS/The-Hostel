@@ -1,8 +1,8 @@
 import React from 'react';
 import { useNavigate, Navigate } from 'react-router-dom';
-import { AtmosphericLayout } from '../components/AtmosphericLayout';
-import { useGameProgress } from '../context/GameProgressContext';
-import { ChapterPreviewModal } from '../components/ChapterPreviewModal';
+import { AtmosphericLayout } from '../ui/AtmosphericLayout';
+import { useGameProgress } from '../store/GameProgressContext';
+import { ChapterPreviewModal } from '../ui/ChapterPreviewModal';
 
 interface ChapterStubProps {
   chapterNumber: 2 | 3;

@@ -218,7 +218,7 @@ import {
   type NatKnowledgeEntry,
   NAT_KNOWLEDGE_BASE,
   getNatKnowledge,
-} from './natKnowledge';
+} from './data/natKnowledge';
 
 export {
   type NatKnowledgeTier,

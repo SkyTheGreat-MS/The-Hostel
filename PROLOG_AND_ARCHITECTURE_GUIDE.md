@@ -54,44 +54,48 @@ The-Hostel/
 ├── spirit_labyrinth.pl        # Core Prolog Knowledge Base (Facts & Rules)
 ├── dev_terminal_test.pl       # Standalone terminal test suite
 ├── public/
-│   └── assets/                # Backgrounds, character portraits, items & songs
-│       ├── characters/        # Character visual novel portraits (PNG)
-│       ├── items/             # Inventory item icons
-│       ├── scenes/            # Room backgrounds (JPG)
-│       ├── Songs/             # Ambient & narrative music (MP3)
-│       └── ui/                # Clue cards, compass, border artwork
+│   ├── assets/                # Backgrounds, character portraits, items & songs
+│   │   ├── characters/        # Character visual novel portraits (PNG)
+│   │   ├── items/             # Inventory item artwork
+│   │   ├── scenes/            # Canonical 2D room backgrounds & references (JPG)
+│   │   ├── Songs/             # Ambient & narrative music (MP3)
+│   │   └── ui/                # Route cards, compass artwork, & UI textures
+│   ├── fonts/                 # Custom Burmese typeface (Aka08-Regular.ttf)
+│   └── models/
+│       └── hostel_floor.glb   # Canonical 3D Hostel Floor GLB (Room 4B, Corridor, Stairwell, Washroom)
 ├── src/
-│   ├── components/            # React View Components & Modals
-│   │   ├── VisualNovelEngine.tsx     # Master Scene & Chapter Orchestrator
-│   │   ├── InteractiveHotspot.tsx    # Clickable hotspot layer (points & coords)
-│   │   ├── WellInteriorDeepView.tsx  # Chapter 3 deep well & cassette climax
-│   │   ├── GarageSubterraneanView.tsx# Chapter 3 garage & drain puzzle
-│   │   ├── GarageValveMiniGame.tsx   # Interactive spacebar valve mini-game
-│   │   ├── CaretakerOfficeView.tsx   # Office exploration & spectral scare
-│   │   ├── CaretakerKeypadModal.tsx  # Mechanical padlock combination lock
-│   │   ├── Room101SeanceClimaxView.tsx # Chapter 3 finale & seance sequence
-│   │   ├── PrayerAltarView.tsx       # Chapter 2 Nat altar & candle ritual
-│   │   ├── NatDialogueView.tsx       # Guardian Nat truth/lie interrogation
+│   ├── scene3d/               # 3D Environment, Player Controller, Viewmodels & Prompts
+│   │   ├── Room4BScene.tsx           # Rapier physics, Blender GLB scene & 3D interactions
+│   │   └── Hostel3DViewport.tsx      # 3D Canvas, HUD vitals, crosshair prompt & pause wrapper
+│   ├── ui/                    # HUD, Inventory, Inspection Viewer & Shared Design System
+│   │   ├── InventoryDrawerModal.tsx  # Unified Tab inventory & action drawer
+│   │   ├── InspectionModal.tsx       # Centered [I] inspection overlay (docs & 3D objects)
+│   │   ├── TopInventoryBar.tsx       # Persistent quickslot strip
+│   │   ├── DialogueOverlay.tsx       # Character dialogue & thought subtitle layer
 │   │   ├── CaseNotesModal.tsx        # Clues journal & deduction notebook
-│   │   ├── DeskInspectionView.tsx    # Chapter 1 Room 4B desk search
-│   │   └── ...
-│   ├── services/
-│   │   └── PrologBridge.ts    # Authoritative TypeScript <-> Prolog Bridge
-│   ├── logic/
-│   │   └── prologEngine.ts    # Prolog runtime stub & query signatures
-│   ├── store/
-│   │   └── useGameStore.ts    # Store re-exports
-│   ├── context/
-│   │   └── GameProgressContext.tsx   # React context & reducer for state
-│   ├── utils/
-│   │   ├── audio.ts           # Audio engine export proxy
-│   │   └── assets.ts          # Safe asset path resolution
-│   ├── audioEngine.ts         # Procedural Web Audio API synthesizer
-│   ├── characterData.ts       # Playable investigator character archetypes
-│   ├── gameData.ts            # Scene backgrounds, items & inspection metadata
-│   ├── gameStore.ts           # Chapter state reducers, defaults & rollover
-│   ├── natKnowledge.ts        # Nat topic registry, truth claims & dialogue
-│   └── types.ts               # Core TypeScript type definitions & interfaces
+│   │   ├── PauseModal.tsx            # Escape / pause overlay
+│   │   ├── common/                   # InteractiveHotspot, SceneNavBar, ThoughtLine, RouteCard, InkPortrait, LilyBorder
+│   │   └── design-system/            # HorrorButton, HorrorModal, barrels
+│   ├── engine/                # Core Logic & Procedural Audio Engines
+│   │   ├── PrologBridge.ts           # Authoritative TypeScript <-> Prolog Bridge
+│   │   ├── audioEngine.ts            # Procedural Web Audio API synthesizer & MP3 streamer
+│   │   ├── prologEngine.ts           # PLUnit & terminal game Prolog evaluator
+│   │   └── prologWasmStub.ts         # WASM query/assert signature stubs
+│   ├── store/                 # Reactive State & Persistence
+│   │   ├── GameProgressContext.tsx   # React context & unified game progress provider
+│   │   ├── gameStore.ts              # Chapter state reducers, defaults & rollover
+│   │   └── useGameStore.ts           # Canonical store re-exports
+│   ├── data/                  # Canonical Burmese/English Item, Clue & Room Registries
+│   │   ├── inspectionRegistry.ts     # Spoiler-free [I] item & world-prop registry
+│   │   ├── items.ts                  # Canonical ITEM_DATABASE
+│   │   ├── dialogues.ts              # Monologue & dialogue string registry
+│   │   ├── gameData.ts               # Scene backgrounds, PHASE_3_ASSETS, clues & metadata
+│   │   ├── characterData.ts          # Playable investigator profiles
+│   │   ├── natKnowledge.ts           # Guardian Nat topic registry & claims
+│   │   ├── routes.ts                 # Corridor route cards
+│   │   └── garageHotspots.ts         # Garage 2D polygon hotspot coordinates
+│   ├── components/            # 2D Chapter Subviews, VisualNovelEngine & Dev Diagnostics
+│   └── pages/                 # Route wrappers (ChapterSelect, ChapterOne, ChapterTwo, ChapterStub)
 ```
 
 ### 2.2 Master Orchestrator: `VisualNovelEngine.tsx`

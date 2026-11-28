@@ -1,6 +1,6 @@
 import React from 'react';
-import { InteractiveHotspot } from './InteractiveHotspot';
-import { sound } from '../audioEngine';
+import { InteractiveHotspot } from '../ui/common/InteractiveHotspot';
+import { sound } from '../engine/audioEngine';
 
 export interface Locker32ZoomViewProps {
   setActiveMonologue: (msg: string | null) => void;

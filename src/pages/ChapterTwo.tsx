@@ -1,8 +1,8 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
-import { AtmosphericLayout } from '../components/AtmosphericLayout';
+import { AtmosphericLayout } from '../ui/AtmosphericLayout';
 import { VisualNovelEngine } from '../components/VisualNovelEngine';
-import { hasActiveChapterTwoSave, hasActiveChapterThreeSave, loadActiveGameProgress } from '../gameStore';
+import { hasActiveChapterTwoSave, hasActiveChapterThreeSave, loadActiveGameProgress } from '../store/gameStore';
 
 export const ChapterTwo: React.FC = () => {
   if (!hasActiveChapterTwoSave() && !hasActiveChapterThreeSave()) {
@@ -24,7 +24,7 @@ export const ChapterTwo: React.FC = () => {
       backgroundImage={
         isCh3
           ? '/assets/scenes/hostel_outer_grounds_rain.jpg'
-          : '/assets/east_wing_fork_corridor.jpg'
+          : '/assets/scenes/east_wing_fork.jpg'
       }
       hideBackground
       chapterNumber={currentChapter}

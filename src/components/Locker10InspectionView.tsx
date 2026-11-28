@@ -1,6 +1,6 @@
 import React from 'react';
-import { sound } from '../audioEngine';
-import { InteractiveHotspot } from './InteractiveHotspot';
+import { sound } from '../engine/audioEngine';
+import { InteractiveHotspot } from '../ui/common/InteractiveHotspot';
 
 export interface Locker10InspectionViewProps {
   inventory: string[];

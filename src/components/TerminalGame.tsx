@@ -10,7 +10,7 @@ import {
   VICTIM_RIDDLES,
   CLUES,
   ENDINGS_INFO,
-} from '../gameData';
+} from '../data/gameData';
 import {
   createInitialState,
   consumeTurn,
@@ -20,8 +20,8 @@ import {
   deduceGuardianPair,
   decodeRiddle,
   resolveEnding,
-} from '../prologEngine';
-import { sound } from '../audioEngine';
+} from '../engine/prologEngine';
+import { sound } from '../engine/audioEngine';
 import {
   Terminal as TerminalIcon,
   Shield,

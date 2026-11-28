@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { InteractiveHotspot } from './InteractiveHotspot';
-import { sound } from '../audioEngine';
-import { PHASE_3_ASSETS } from '../gameData';
-import { SceneNavBar } from './SceneNavBar';
+import { InteractiveHotspot } from '../ui/common/InteractiveHotspot';
+import { sound } from '../engine/audioEngine';
+import { PHASE_3_ASSETS } from '../data/gameData';
+import { SceneNavBar } from '../ui/common/SceneNavBar';
 
 export interface CaretakerOfficeViewProps {
   currentChapter?: number;

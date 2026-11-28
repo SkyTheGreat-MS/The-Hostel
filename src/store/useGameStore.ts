@@ -1,4 +1,4 @@
-export * from '../gameStore';
-export { useGameStore, default } from '../gameStore';
-export { PrologBridge } from '../services/PrologBridge';
+export * from './gameStore';
+export { useGameStore, default } from './gameStore';
+export { PrologBridge } from '../engine/PrologBridge';
 

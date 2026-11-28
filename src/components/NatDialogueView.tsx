@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { sound } from '../audioEngine';
+import { sound } from '../engine/audioEngine';
 import {
   StatementVeracity,
   NatInquiryOption,
@@ -11,8 +11,8 @@ import {
   NAT_KNOWLEDGE_BASE,
   getNatKnowledge,
 } from '../types';
-import { ITEM_DATABASE } from '../gameData';
-import { MASTER_CLUES } from './CaseNotesModal';
+import { ITEM_DATABASE } from '../data/gameData';
+import { MASTER_CLUES } from '../ui/CaseNotesModal';
 import { AlertTriangle, ChevronRight } from 'lucide-react';
 
 export {

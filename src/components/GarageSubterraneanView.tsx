@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { DraftingCompass } from 'lucide-react';
-import { InteractiveHotspot } from './InteractiveHotspot';
-import { SceneNavBar } from './SceneNavBar';
+import { InteractiveHotspot } from '../ui/common/InteractiveHotspot';
+import { SceneNavBar } from '../ui/common/SceneNavBar';
 import { GarageValveMiniGame } from './GarageValveMiniGame';
 import { GarageBlueprintModal } from './GarageBlueprintModal';
 import { GARAGE_HOTSPOT_BY_ID, GARAGE_HOTSPOT_REVISION } from '../data/garageHotspots';
-import { sound } from '../utils/audio';
-import { useGameStore } from '../context/GameProgressContext';
+import { sound } from '../engine/audioEngine';
+import { useGameStore } from '../store/GameProgressContext';
 
 export interface GarageSubterraneanViewProps {
   onReturn?: () => void;

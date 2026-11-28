@@ -1,5 +1,5 @@
 import React from 'react';
-import { CHARACTERS, GUARDIAN_PAIRS, VICTIM_RIDDLES, CLUES, ENDINGS_INFO } from '../gameData';
+import { CHARACTERS, GUARDIAN_PAIRS, VICTIM_RIDDLES, CLUES, ENDINGS_INFO } from '../data/gameData';
 import {
   ShieldAlert,
   HelpCircle,

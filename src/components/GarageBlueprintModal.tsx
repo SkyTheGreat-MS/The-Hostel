@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { DraftingCompass, X } from 'lucide-react';
-import { sound } from '../audioEngine';
+import { sound } from '../engine/audioEngine';
 import { FONTS } from '../styles/designSystem';
 
 export interface GarageBlueprintModalProps {

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { sound } from '../utils/audio';
+import { sound } from '../engine/audioEngine';
 
 export interface Room101SeanceClimaxViewProps {
   onComplete?: () => void;

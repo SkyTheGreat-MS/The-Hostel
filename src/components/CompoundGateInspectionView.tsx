@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
-import { InteractiveHotspot } from './InteractiveHotspot';
-import { sound } from '../utils/audio';
+import { InteractiveHotspot } from '../ui/common/InteractiveHotspot';
+import { sound } from '../engine/audioEngine';
 
 export interface CompoundGateInspectionViewProps {
   onReturn?: () => void;

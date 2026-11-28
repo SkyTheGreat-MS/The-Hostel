@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { sound } from '../audioEngine';
+import { sound } from '../engine/audioEngine';
 
 export interface LockModalProps {
   isOpen: boolean;

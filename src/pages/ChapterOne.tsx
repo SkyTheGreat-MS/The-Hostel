@@ -1,5 +1,5 @@
 import React from 'react';
-import { AtmosphericLayout } from '../components/AtmosphericLayout';
+import { AtmosphericLayout } from '../ui/AtmosphericLayout';
 import { VisualNovelEngine } from '../components/VisualNovelEngine';
 
 export const ChapterOne: React.FC = () => {

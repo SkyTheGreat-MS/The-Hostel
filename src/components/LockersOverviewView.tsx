@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { sound } from '../audioEngine';
+import { sound } from '../engine/audioEngine';
 import { Phase3Location } from '../types';
 
 export interface LockersOverviewViewProps {

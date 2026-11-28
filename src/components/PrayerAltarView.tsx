@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { sound } from '../audioEngine';
+import { sound } from '../engine/audioEngine';
 import { Phase3Location } from '../types';
 import { Flame, Bell, Sparkles } from 'lucide-react';
 import { NatDialogueView } from './NatDialogueView';
-import { ThoughtLine } from './common/ThoughtLine';
-import { getCharacterProfile } from '../characterData';
-import { getCharacterFearBustSrc } from './InkPortrait';
+import { ThoughtLine } from '../ui/common/ThoughtLine';
+import { getCharacterProfile } from '../data/characterData';
+import { getCharacterFearBustSrc } from '../ui/common/InkPortrait';
 
 export interface PrayerAltarViewProps {
   composure: number;

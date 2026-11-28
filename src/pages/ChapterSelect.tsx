@@ -1,17 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { AtmosphericLayout } from '../components/AtmosphericLayout';
-import { useGameProgress } from '../context/GameProgressContext';
-import { sound } from '../audioEngine';
+import { AtmosphericLayout } from '../ui/AtmosphericLayout';
+import { useGameProgress } from '../store/GameProgressContext';
+import { sound } from '../engine/audioEngine';
 import {
   loadChapterOneProgress,
   clearChapterOneProgress,
   restart_chapter_one,
   resetChapterState,
   useGameStore,
-} from '../gameStore';
-import { ChapterCard, RestartConfirmationModal } from '../components/ChapterSelection';
+} from '../store/gameStore';
+import { ChapterCard, RestartConfirmationModal } from '../ui/ChapterSelection';
 import { ChapterProgressSave } from '../types';
 import {
   Lock,
@@ -377,7 +377,7 @@ export const ChapterSelect: React.FC<ChapterSelectProps> = ({ onClose }) => {
     <AtmosphericLayout
       headerTitle="ဝိညာဉ်၏ ဝင်္ကပါ"
       headerSubtitle="စုံစမ်းစစ်ဆေးမှု အခန်းများ"
-      backgroundImage="/assets/chapter_select.jpg"
+      backgroundImage="/assets/main_menu.jpg"
       backTo="/"
       backLabel="ပင်မမီနူး"
     >

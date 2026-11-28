@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { RotateCw, AlertTriangle, CheckCircle2, X, Droplets, Waves } from 'lucide-react';
-import { sound } from '../utils/audio';
-import { getCharacterProfile } from '../characterData';
+import { sound } from '../engine/audioEngine';
+import { getCharacterProfile } from '../data/characterData';
 
 export interface GarageValveMiniGameProps {
   isOpen: boolean;

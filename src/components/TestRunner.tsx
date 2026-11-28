@@ -8,9 +8,9 @@ import {
   deduceGuardianPair,
   decodeRiddle,
   resolveEnding,
-} from '../prologEngine';
-import { ITEMS, CLUES, PHASE_3_ASSETS, CHARACTERS } from '../gameData';
-import { sound } from '../audioEngine';
+} from '../engine/prologEngine';
+import { ITEMS, CLUES, PHASE_3_ASSETS, CHARACTERS } from '../data/gameData';
+import { sound } from '../engine/audioEngine';
 import {
   ChapterOneState,
   chapterOneReducer,
@@ -27,18 +27,18 @@ import {
   ACTIVE_SAVE_KEY,
   createFreshChapterOneSave,
   resetChapterState,
-} from '../gameStore';
-import { ChapterPreviewModal } from './ChapterPreviewModal';
-import { ChapterTransitionModal } from './ChapterTransitionModal';
+} from '../store/gameStore';
+import { ChapterPreviewModal } from '../ui/ChapterPreviewModal';
+import { ChapterTransitionModal } from '../ui/ChapterTransitionModal';
 import { LockersOverviewView } from './LockersOverviewView';
 import { PrayerAltarView } from './PrayerAltarView';
-import { ChapterCard, RestartConfirmationModal } from './ChapterSelection';
+import { ChapterCard, RestartConfirmationModal } from '../ui/ChapterSelection';
 import { NatDialogueView, NAT_INQUIRIES, OPENING_SEQUENCE } from './NatDialogueView';
 import { CaretakerOfficeView } from './CaretakerOfficeView';
-import { TopInventoryBar, ITEM_DATABASE } from './TopInventoryBar';
-import { InventoryDrawerModal } from './InventoryDrawerModal';
-import { MASTER_CLUES } from './CaseNotesModal';
-import { CHARACTER_ROSTER, getCharacterProfile } from '../characterData';
+import { TopInventoryBar, ITEM_DATABASE } from '../ui/TopInventoryBar';
+import { InventoryDrawerModal } from '../ui/InventoryDrawerModal';
+import { MASTER_CLUES } from '../ui/CaseNotesModal';
+import { CHARACTER_ROSTER, getCharacterProfile } from '../data/characterData';
 import {
   GARAGE_HOTSPOTS,
   GARAGE_HOTSPOT_BY_ID,
@@ -46,8 +46,8 @@ import {
   findOverlappingGarageHotspotSamples,
   parseGaragePolygon,
 } from '../data/garageHotspots';
-import { CharacterSelectionView } from './CharacterSelectionView';
-import { CharacterSelectModal } from './CharacterSelectModal';
+import { CharacterSelectModal as CharacterSelectionView } from '../ui/CharacterSelectModal';
+import { CharacterSelectModal } from '../ui/CharacterSelectModal';
 import { CaretakerLockModal, CaretakerKeypadModal } from './CaretakerKeypadModal';
 import {
   calculateRolloverTime,
@@ -60,7 +60,7 @@ import {
   NAT_KNOWLEDGE_BASE,
   getNatKnowledge,
   presentTargetToNat,
-} from '../gameStore';
+} from '../store/gameStore';
 import {
   CheckCircle2,
   XCircle,

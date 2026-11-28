@@ -1,16 +1,16 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
-import { useGameProgress } from '../context/GameProgressContext';
-import { sound } from '../audioEngine';
+import { useGameProgress } from '../store/GameProgressContext';
+import { sound } from '../engine/audioEngine';
 import { MCId, MCCharacter, Room4BSubScene, Phase3Location, ActiveSaveState, ChapterProgressSave } from '../types';
-import { CHARACTERS, ROOM_4B_ASSETS, PHASE_3_ASSETS, ITEMS } from '../gameData';
-import { InkPortrait, getCharacterPortraitSrc } from './InkPortrait';
-import { CharacterSelectModal } from './CharacterSelectModal';
-import { PauseModal } from './PauseModal';
-import { CaseNotesModal } from './CaseNotesModal';
-import { DialogueOverlay, ThoughtMonologueOverlay } from './DialogueOverlay';
-import { ChapterTransitionModal } from './ChapterTransitionModal';
+import { CHARACTERS, ROOM_4B_ASSETS, PHASE_3_ASSETS, ITEMS } from '../data/gameData';
+import { InkPortrait, getCharacterPortraitSrc } from '../ui/common/InkPortrait';
+import { CharacterSelectModal } from '../ui/CharacterSelectModal';
+import { PauseModal } from '../ui/PauseModal';
+import { CaseNotesModal } from '../ui/CaseNotesModal';
+import { DialogueOverlay, ThoughtMonologueOverlay } from '../ui/DialogueOverlay';
+import { ChapterTransitionModal } from '../ui/ChapterTransitionModal';
 import {
   saveChapterOneProgress,
   loadChapterOneProgress,
@@ -19,8 +19,8 @@ import {
   loadActiveGameProgress,
   ACTIVE_SAVE_KEY,
   useGameStore,
-} from '../gameStore';
-import { PrologBridge } from '../services/PrologBridge';
+} from '../store/gameStore';
+import { PrologBridge } from '../engine/PrologBridge';
 import {
   Volume2,
   VolumeX,
@@ -67,8 +67,8 @@ type EngineMode =
   | 'location_select'
   | 'investigating_location';
 
-export { InteractiveHotspot, type InteractiveHotspotProps } from './InteractiveHotspot';
-import { InteractiveHotspot } from './InteractiveHotspot';
+export { InteractiveHotspot, type InteractiveHotspotProps } from '../ui/common/InteractiveHotspot';
+import { InteractiveHotspot } from '../ui/common/InteractiveHotspot';
 import { Locker32ZoomView } from './Locker32ZoomView';
 import { Locker09ZoomView } from './Locker09ZoomView';
 import { LockersOverviewView } from './LockersOverviewView';
@@ -87,16 +87,17 @@ import { BanyanWellheadView } from './BanyanWellheadView';
 import { WellInteriorDeepView } from './WellInteriorDeepView';
 import { Room101SeanceClimaxView } from './Room101SeanceClimaxView';
 import { WashroomMirrorView, CrackedMirrorInspectionView } from './WashroomMirrorView';
-import { SceneNavBar } from './SceneNavBar';
-import { TopInventoryBar } from './TopInventoryBar';
-import { InventoryDrawerModal, HeldItemId } from './InventoryDrawerModal';
+import { SceneNavBar } from '../ui/common/SceneNavBar';
+import { TopInventoryBar } from '../ui/TopInventoryBar';
+import { InventoryDrawerModal, HeldItemId } from '../ui/InventoryDrawerModal';
+import { InspectionModal } from '../ui/InspectionModal';
 import { CaretakerLockModal, CaretakerKeypadModal } from './CaretakerKeypadModal';
-import { ThoughtLine } from './common/ThoughtLine';
-import { RouteCard } from './common/RouteCard';
-import { getCharacterProfile } from '../characterData';
-import { Hostel3DViewport } from './three/Hostel3DViewport';
-export { ThoughtLine } from './common/ThoughtLine';
-export { RouteCard } from './common/RouteCard';
+import { ThoughtLine } from '../ui/common/ThoughtLine';
+import { RouteCard } from '../ui/common/RouteCard';
+import { getCharacterProfile } from '../data/characterData';
+import { Hostel3DViewport } from '../scene3d/Hostel3DViewport';
+export { ThoughtLine } from '../ui/common/ThoughtLine';
+export { RouteCard } from '../ui/common/RouteCard';
 
 export const LockerBayView = LockersOverviewView;
 export const CaretakerArchiveView = CaretakerOfficeView;
@@ -814,6 +815,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
   const [isChapterTransitionOpen, setIsChapterTransitionOpen] = useState<boolean>(false);
   const [isChapter3TransitionOpen, setIsChapter3TransitionOpen] = useState<boolean>(false);
   const [isInventoryDrawerOpen, setIsInventoryDrawerOpen] = useState<boolean>(false);
+  const [activeInspectId, setActiveInspectId] = useState<string | null>(null);
   const [isNatDialogueActive, setIsNatDialogueActive] = useState<boolean>(false);
   const [natAudienceConcluded, setNatAudienceConcluded] = useState<boolean>(false);
   const [radioHasBatteries, setRadioHasBatteries] = useState<boolean>(false);
@@ -1564,6 +1566,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
   // Keyboard navigation: Enter/Space to advance, ArrowUp/Backspace to REWIND, Esc to pause, N for Notebook
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (activeInspectId) return;
       if (e.key === 'Escape') {
         if (isInventoryDrawerOpen) {
           setIsInventoryDrawerOpen(false);
@@ -1705,6 +1708,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
     isPauseOpen,
     isNotesOpen,
     isInventoryDrawerOpen,
+    activeInspectId,
     isCompassModalOpen,
     isGameOver,
     is3DPrototypeOpen,
@@ -2676,11 +2680,13 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
               isPauseOpen ||
               isNotesOpen ||
               isInventoryDrawerOpen ||
+              Boolean(activeInspectId) ||
               isCompassModalOpen ||
               isGameOver
             }
             activeHeldItem={active3DHeldItem}
             onActiveHeldItemChange={setActive3DHeldItem}
+            onInspectTarget={(inspectId) => setActiveInspectId(inspectId)}
             onThoughtSubtitle={(msg) => setActiveMonologue(msg)}
           />
         ) : (
@@ -2859,7 +2865,16 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
                 if (itemId === 'matchbox_three_stars' && phase3Location === 'prayer_altar' && altarCandlesPlaced < 3) {
                   sound.playError();
                   setActiveMonologue("— ယဇ်ပူဇော်မှု မပြည့်စုံသေးပါ။ မီးမညှိမီ ဖယောင်းတိုင် ၃ တိုင်ကို အရင်စိုက်ထူထားရမည်။ —");
+                  return;
                 }
+                if (is3DPrototypeOpen && currentChapter === 1) {
+                  try {
+                    if (document.pointerLockElement) {
+                      document.exitPointerLock?.();
+                    }
+                  } catch {}
+                }
+                setActiveInspectId(itemId);
               }}
             />
           )}
@@ -4546,7 +4561,7 @@ onTuned={() => {
         isInventoryDrawerOpen={isInventoryDrawerOpen}
         setIsInventoryDrawerOpen={(open) => {
           setIsInventoryDrawerOpen(open);
-          if (!open && is3DPrototypeOpen && currentChapter === 1) {
+          if (!open && is3DPrototypeOpen && currentChapter === 1 && !activeInspectId) {
             try {
               document.querySelector('canvas')?.requestPointerLock?.();
             } catch {}
@@ -4555,6 +4570,8 @@ onTuned={() => {
         inventory={inventory}
         is3DMode={is3DPrototypeOpen && currentChapter === 1}
         activeHeldItem={active3DHeldItem}
+        isInspectionOpen={Boolean(activeInspectId)}
+        onInspectItem={(itemId) => setActiveInspectId(itemId)}
         onEquipItem={(itemId) => setActive3DHeldItem(itemId)}
         onStowItem={() => setActive3DHeldItem(null)}
         onSelectItem={(itemId) => {
@@ -4562,6 +4579,25 @@ onTuned={() => {
           if (itemId === 'matchbox_three_stars' && phase3Location === 'prayer_altar' && altarCandlesPlaced < 3) {
             sound.playError();
             setActiveMonologue("— ယဇ်ပူဇော်မှု မပြည့်စုံသေးပါ။ မီးမညှိမီ ဖယောင်းတိုင် ၃ တိုင်ကို အရင်စိုက်ထူထားရမည်။ —");
+          }
+        }}
+      />
+
+      {/* 8.5. Universal Centered Inspection Overlay ([I]) */}
+      <InspectionModal
+        inspectId={activeInspectId}
+        onClose={() => {
+          setActiveInspectId(null);
+          if (
+            is3DPrototypeOpen &&
+            currentChapter === 1 &&
+            !isInventoryDrawerOpen &&
+            !isPauseOpen &&
+            !isNotesOpen
+          ) {
+            try {
+              document.querySelector('canvas')?.requestPointerLock?.();
+            } catch {}
           }
         }}
       />

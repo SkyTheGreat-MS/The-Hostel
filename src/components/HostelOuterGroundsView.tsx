@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
-import { InteractiveHotspot } from './InteractiveHotspot';
+import { InteractiveHotspot } from '../ui/common/InteractiveHotspot';
 import { useGameStore } from '../store/useGameStore';
-import { sound } from '../utils/audio';
+import { sound } from '../engine/audioEngine';
 import { Phase3Location } from '../types';
 
 export interface HostelOuterGroundsViewProps {

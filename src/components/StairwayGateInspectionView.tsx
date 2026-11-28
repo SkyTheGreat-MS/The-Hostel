@@ -2,14 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { Key } from 'lucide-react';
-import { sound } from '../audioEngine';
-import { OuterGroundsView } from './OuterGroundsView';
-import { ChapterTransitionModal } from './ChapterTransitionModal';
+import { sound } from '../engine/audioEngine';
+import { OuterGroundsView } from './HostelOuterGroundsView';
+import { ChapterTransitionModal } from '../ui/ChapterTransitionModal';
 import { Phase3Location } from '../types';
 import { MONOLOGUE_LINES } from '../data/dialogues';
-import { useGameStore } from '../context/GameProgressContext';
-import { PrologBridge } from '../services/PrologBridge';
-import { advanceToChapterThreeAndSave } from '../gameStore';
+import { useGameStore } from '../store/GameProgressContext';
+import { PrologBridge } from '../engine/PrologBridge';
+import { advanceToChapterThreeAndSave } from '../store/gameStore';
 
 export interface StairwayGateInspectionViewProps {
   inventory?: string[];

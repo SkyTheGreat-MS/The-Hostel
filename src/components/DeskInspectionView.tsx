@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { sound } from '../audioEngine';
-import { InteractiveHotspot } from './common/InteractiveHotspot';
-import { SceneNavBar } from './common/SceneNavBar';
+import { sound } from '../engine/audioEngine';
+import { InteractiveHotspot } from '../ui/common/InteractiveHotspot';
+import { SceneNavBar } from '../ui/common/SceneNavBar';
 import { MONOLOGUE_LINES } from '../data/dialogues';
 import { FileText, X } from 'lucide-react';
-import { PrologBridge } from '../services/PrologBridge';
+import { PrologBridge } from '../engine/PrologBridge';
 
 export interface DeskInspectionViewProps {
   deskMugMoved: boolean;

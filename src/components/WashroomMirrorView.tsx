@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { sound } from '../audioEngine';
-import { InteractiveHotspot } from './InteractiveHotspot';
-import { ThoughtLine } from './common/ThoughtLine';
-import { SceneNavBar } from './SceneNavBar';
+import { sound } from '../engine/audioEngine';
+import { InteractiveHotspot } from '../ui/common/InteractiveHotspot';
+import { ThoughtLine } from '../ui/common/ThoughtLine';
+import { SceneNavBar } from '../ui/common/SceneNavBar';
 
 export interface WashroomMirrorViewProps {
   onReturn: () => void;

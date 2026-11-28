@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { InteractiveHotspot } from './InteractiveHotspot';
+import { InteractiveHotspot } from '../ui/common/InteractiveHotspot';
 import { useGameStore } from '../store/useGameStore';
-import { PrologBridge } from '../services/PrologBridge';
-import { sound } from '../utils/audio';
+import { PrologBridge } from '../engine/PrologBridge';
+import { sound } from '../engine/audioEngine';
 
 export interface WellInteriorDeepViewProps {
   onNavigate: (location: string) => void;

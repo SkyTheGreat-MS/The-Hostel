@@ -1,6 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { sound } from '../audioEngine';
+import { sound } from '../engine/audioEngine';
 
 export interface RadioBenchInspectionViewProps {
   inventory: string[];
@@ -37,14 +37,7 @@ export const RadioBenchInspectionView: React.FC<RadioBenchInspectionViewProps> =
   const LOCK_MAX = 104.3;
 
   const startStaticLoop = useCallback(() => {
-    if (staticAudioRef.current) return;
-    try {
-      const audio = new Audio('/assets/audio/sfx/radio_static.mp3');
-      audio.loop = true;
-      audio.volume = 0.25;
-      audio.play().catch(() => { });
-      staticAudioRef.current = audio;
-    } catch { }
+    sound.playRadioStaticBurst();
   }, []);
 
   const stopStaticLoop = useCallback(() => {

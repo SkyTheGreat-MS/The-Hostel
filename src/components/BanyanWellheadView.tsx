@@ -1,8 +1,8 @@
 import React, { useEffect } from 'react';
-import { InteractiveHotspot } from './InteractiveHotspot';
-import { sound } from '../utils/audio';
-import { useGameStore } from '../context/GameProgressContext';
-import { PrologBridge } from '../services/PrologBridge';
+import { InteractiveHotspot } from '../ui/common/InteractiveHotspot';
+import { sound } from '../engine/audioEngine';
+import { useGameStore } from '../store/GameProgressContext';
+import { PrologBridge } from '../engine/PrologBridge';
 
 export interface BanyanWellheadViewProps {
   onReturn?: () => void;

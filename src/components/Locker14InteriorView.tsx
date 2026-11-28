@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { InteractiveHotspot } from './InteractiveHotspot';
+import { InteractiveHotspot } from '../ui/common/InteractiveHotspot';
 import { useGameStore } from '../store/useGameStore';
-import { PrologBridge } from '../services/PrologBridge';
-import { sound } from '../audioEngine';
+import { PrologBridge } from '../engine/PrologBridge';
+import { sound } from '../engine/audioEngine';
 import { MONOLOGUE_LINES } from '../data/dialogues';
 
 export interface Locker14InteriorViewProps {

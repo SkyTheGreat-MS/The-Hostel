@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
-import { GameProgressProvider } from './context/GameProgressContext';
-import { MainMenu } from './components/MainMenu';
+import { GameProgressProvider } from './store/GameProgressContext';
+import { MainMenu } from './ui/MainMenu';
 import { ChapterSelect } from './pages/ChapterSelect';
 import { ChapterOne } from './pages/ChapterOne';
 import { ChapterTwo } from './pages/ChapterTwo';
 import { ChapterStub } from './pages/ChapterStub';
-import { hasActiveChapterThreeSave } from './gameStore';
+import { hasActiveChapterThreeSave } from './store/gameStore';
 
 // Optional Diagnostic Modal components (retained for verification & dev testing)
 import { TestRunner } from './components/TestRunner';

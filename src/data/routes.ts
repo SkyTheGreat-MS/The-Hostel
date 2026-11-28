@@ -25,7 +25,7 @@ export const ROUTE_CARDS: RouteCardDef[] = [
     destination: 'lockers_main',
     title: 'STUDENT LOCKER BAY',
     description: 'Metal lockers from 1998. Belongings of May, Sandar, and dorm residents.',
-    imagePath: '/assets/scenes/locker_bay_corridor.jpg',
+    imagePath: '/assets/scenes/lockers_overview.jpg',
     glowStyle: 'default',
   },
   {
@@ -34,7 +34,7 @@ export const ROUTE_CARDS: RouteCardDef[] = [
     destination: 'prayer_room_main',
     title: 'PRAYER ROOM AND ALTAR',
     description: 'Ancient Burmese Nat shrine with offering bowls and incense tiers.',
-    imagePath: '/assets/scenes/prayer_altar_shrine.jpg',
+    imagePath: '/assets/scenes/prayer_room_overview.jpg',
     glowStyle: 'default',
   },
   {
@@ -43,7 +43,7 @@ export const ROUTE_CARDS: RouteCardDef[] = [
     destination: 'caretaker_office_main',
     title: 'CARETAKER ARCHIVE',
     description: "Warden's locked records office secured by a heavy brass tumbler lock.",
-    imagePath: '/assets/scenes/caretaker_archive_room.jpg',
+    imagePath: '/assets/scenes/caretaker_office_overview.jpg',
     glowStyle: 'default',
   },
   {
