@@ -115,6 +115,7 @@ export interface Room4BSceneProps {
   caretakerDoorUnlocked?: boolean;
   onOpenCaretakerKeypad?: () => void;
   onChapter1CaretakerClimaxComplete?: () => void;
+  currentChapter?: number;
 }
 
 const INTERACTIVE_NAMES = new Set<InteractiveTargetId>([
@@ -477,6 +478,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   caretakerDoorUnlocked = false,
   onOpenCaretakerKeypad,
   onChapter1CaretakerClimaxComplete,
+  currentChapter = 1,
 }) => {
   const gltf = useGLTF('/models/hostel_floor.glb');
   const mayGltf = useGLTF('/models/may_enraged.glb');
@@ -486,6 +488,12 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     gl.toneMapping = THREE.ACESFilmicToneMapping;
     gl.toneMappingExposure = 1.42;
   }, [gl]);
+
+  useEffect(() => {
+    camera.rotation.order = 'YXZ';
+    camera.up.set(0, 1, 0);
+    camera.rotation.z = 0;
+  }, [camera]);
 
   const {
     selectedMC,
@@ -1083,6 +1091,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   const hasKeyDiscoveryRef = useRef(false);
   const mayJumpscareElapsedRef = useRef(0);
   const flashlightDipTimerRef = useRef(0);
+  const wakeUpElapsedRef = useRef(0);
   const compassNeedleRef = useRef<THREE.Group | null>(null);
 
   // Lights & fog refs
@@ -2891,6 +2900,13 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     const elapsed = state.clock.elapsedTime;
     const mpRatio = Math.max(0, Math.min(1, mind / (maxMind || 100)));
 
+    if (camera.rotation.order !== 'YXZ') {
+      camera.rotation.order = 'YXZ';
+    }
+    camera.up.set(0, 1, 0);
+    let hasActiveScriptedRoll = false;
+    let desiredRoll = 0;
+
     // 1. Animate Room 4B Exit Door around its left hinge
     const targetDoorAngle = isDoorOpen ? -Math.PI / 2 : 0;
     doorAngleRef.current = THREE.MathUtils.lerp(
@@ -3377,7 +3393,19 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           targetEye,
           1 - Math.exp(-12 * delta)
         );
-        camera.position.set(pos.x, pos.y + eyeHeightRef.current, pos.z);
+        let wakeY = 0;
+        let wakeRoll = 0;
+        if (currentChapter === 1 && wakeUpElapsedRef.current < 1.8) {
+          wakeUpElapsedRef.current = Math.min(1.8, wakeUpElapsedRef.current + delta);
+          const wt = 1 - Math.pow(1 - wakeUpElapsedRef.current / 1.8, 3);
+          wakeY = (1 - wt) * -0.26;
+          wakeRoll = (1 - wt) * -0.055;
+          if (wakeUpElapsedRef.current < 1.8) {
+            hasActiveScriptedRoll = true;
+            desiredRoll = wakeRoll;
+          }
+        }
+        camera.position.set(pos.x, pos.y + eyeHeightRef.current + wakeY, pos.z);
 
         // Micro-camera shake impulse on plank impact
         if (cameraShakeRef.current > 0.0005) {
@@ -3785,9 +3813,8 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         const jt = mayJumpscareElapsedRef.current;
         if (jt < 0.25) {
           const shakeAmp = (1 - jt / 0.25) * 0.025;
-          camera.rotation.z = Math.sin(jt * 65.0) * shakeAmp;
-        } else {
-          camera.rotation.z = 0;
+          hasActiveScriptedRoll = true;
+          desiredRoll = Math.sin(jt * 65.0) * shakeAmp;
         }
         if (jt >= 0.45 && jt < 0.5 && mayRig.duckAction && !mayRig.duckAction.isRunning()) {
           mayRig.peekAction?.fadeOut(0.08);
@@ -3800,7 +3827,6 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           }
         }
         if (jt >= 0.8) {
-          camera.rotation.z = 0;
           mayPhaseRef.current = 'hidden';
           mayGroupRef.current.visible = false;
           mayCooldownUntilRef.current = elapsed + 45.0 + Math.random() * 15.0;
@@ -4045,12 +4071,14 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           playerBodyRef.current.setTranslation({ x: nextX, y: curP.y, z: nextZ }, true);
           playerBodyRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
         }
-        camera.rotation.z = Math.sin(ct * 48.0) * (1 - pushT) * 0.028;
+        hasActiveScriptedRoll = true;
+        desiredRoll = Math.sin(ct * 48.0) * (1 - pushT) * 0.028;
 
         if (pushT >= 1 || (playerBodyRef.current && playerBodyRef.current.translation().z >= -4.25)) {
           caretakerClimaxPhaseRef.current = 'slammed_realization';
           caretakerClimaxElapsedRef.current = 0;
-          camera.rotation.z = 0;
+          hasActiveScriptedRoll = false;
+          desiredRoll = 0;
           setCaretakerDoorOpen(false);
           setClimaxDoorPassThrough(false);
           sound.playDoorSlam();
@@ -4101,6 +4129,27 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           onTargetChange(closestId ? buildPromptInfo(closestId) : null);
         }
       }
+    }
+
+    // 10. Enforce strict 'YXZ' Euler order, upright up-vector, clamped pitch, and zero residual roll
+    if (camera.rotation.order !== 'YXZ') {
+      camera.rotation.order = 'YXZ';
+    }
+    camera.up.set(0, 1, 0);
+    camera.rotation.x = THREE.MathUtils.clamp(
+      camera.rotation.x,
+      -Math.PI / 2 + 0.05,
+      Math.PI / 2 - 0.05
+    );
+    if (hasActiveScriptedRoll) {
+      camera.rotation.z = desiredRoll;
+    } else if (Math.abs(camera.rotation.z) > 0.0005) {
+      camera.rotation.z = THREE.MathUtils.lerp(camera.rotation.z, 0, 1 - Math.exp(-18 * delta));
+      if (Math.abs(camera.rotation.z) <= 0.0005) {
+        camera.rotation.z = 0;
+      }
+    } else if (camera.rotation.z !== 0) {
+      camera.rotation.z = 0;
     }
   });
 
@@ -4191,6 +4240,8 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       {!isInteractionPaused && (
         <PointerLockControls
           makeDefault
+          minPolarAngle={0.05}
+          maxPolarAngle={Math.PI - 0.05}
           onLock={() => {
             setIsPointerLocked(true);
             onPointerLockChange(true);
@@ -4284,7 +4335,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           gravityScale={PLAYER_GRAVITY_SCALE}
           friction={0}
           mass={1}
-          position={PLAYER_SPAWN_POS}
+          position={currentChapter >= 2 ? [18.8, 0.02, -3.8] : PLAYER_SPAWN_POS}
         >
           {isCrouching || isSittingOnStool ? (
             <CapsuleCollider key="crouch" args={[0.04, 0.21]} position={[0, 0.25, 0]} friction={0} />

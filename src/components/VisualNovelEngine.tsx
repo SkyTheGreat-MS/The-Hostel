@@ -755,6 +755,8 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
     restoreMind,
     applyDamage,
     recentDamageEvent,
+    is3DMode: is3DPrototypeOpen,
+    setIs3DMode: setIs3DPrototypeOpen,
   } = useGameProgress();
 
   // Core Flow & Phase States
@@ -821,18 +823,18 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
   const [natAudienceConcluded, setNatAudienceConcluded] = useState<boolean>(false);
   const [radioHasBatteries, setRadioHasBatteries] = useState<boolean>(false);
   const [radioTuned, setRadioTuned] = useState<boolean>(false);
-  const [is3DPrototypeOpen, setIs3DPrototypeOpen] = useState<boolean>(false);
   const [active3DHeldItem, setActive3DHeldItem] = useState<HeldItemId>(null);
+  const is3DViewActive =
+    mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select';
 
   useEffect(() => {
-    if (currentChapter !== 1 || mode === 'shattering' || mode === 'character_select') {
-      setIs3DPrototypeOpen(false);
+    if (mode === 'shattering' || mode === 'character_select') {
       setActive3DHeldItem(null);
       if (typeof document !== 'undefined' && document.pointerLockElement) {
         document.exitPointerLock?.();
       }
     }
-  }, [currentChapter, mode]);
+  }, [mode]);
 
   useEffect(() => {
     if (active3DHeldItem && !inventory.includes(active3DHeldItem)) {
@@ -1572,7 +1574,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
         if (isInventoryDrawerOpen) {
           setIsInventoryDrawerOpen(false);
           sound.playPaperRustle();
-          if (is3DPrototypeOpen && currentChapter === 1) {
+          if (is3DViewActive) {
             try {
               document.querySelector('canvas')?.requestPointerLock?.();
             } catch {}
@@ -1591,8 +1593,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
 
       if (
         e.code === 'Tab' &&
-        is3DPrototypeOpen &&
-        currentChapter === 1 &&
+        is3DViewActive &&
         !isPauseOpen &&
         !isNotesOpen &&
         !isCompassModalOpen &&
@@ -1631,7 +1632,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
       if (isPauseOpen || isNotesOpen || isChapterFinished) return;
 
       // Global dismissal of active thought monologue (skip Space in 3D so jump works cleanly)
-      if (activeMonologue && !(is3DPrototypeOpen && currentChapter === 1 && e.key === ' ')) {
+      if (activeMonologue && !(is3DViewActive && e.key === ' ')) {
         if (e.key === ' ' || e.key === 'Enter' || e.key === 'Escape') {
           e.preventDefault();
           setActiveMonologue(null);
@@ -1647,7 +1648,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
           e.preventDefault();
           rewindDialogue();
         }
-      } else if (mode === 'phase3') {
+      } else if (!is3DViewActive && (mode as EngineMode) === 'phase3') {
         if (e.key === 'Backspace' && !activeMonologue) {
           if (
             phase3Location === 'washroom_basin' ||
@@ -1676,7 +1677,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
             setPhase3Location('hallway_threshold');
           }
         }
-      } else if (mode === 'location_select') {
+      } else if (!is3DViewActive && (mode as EngineMode) === 'location_select') {
         if (e.key === 'ArrowLeft') {
           e.preventDefault();
           sound.playMenuHover();
@@ -1955,8 +1956,11 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
     setIsZoomed(false);
     setIsDoorInspectOpen(false);
     setDoorRawTextShown(false);
-    setActiveMonologue(null);
-    setMode('awakening');
+    setIs3DPrototypeOpen(true);
+    setMode('room_escape');
+    setActiveMonologue(
+      `— ${chosen.name} — အား... ခေါင်းတွေအရမ်းကိုက်တယ်။ ကျန်တဲ့သူတွေ ဘယ်ရောက်သွားတာလဲ။ ဖန်ခွက်လည်း ကွဲနေတယ်။ —`
+    );
 
     // Milestone 2 Auto-Save: Awakening in Room 4B
     saveChapterOneProgress({
@@ -2674,8 +2678,8 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
     >
       {/* 16:9 Strict Aspect Ratio Letterbox Stage (Containment Wrapper) */}
       <div className="relative w-full h-full max-w-[177.78vh] max-h-[56.25vw] aspect-video overflow-hidden shadow-2xl flex flex-col justify-between">
-        {/* 1. 3D Room 4B Prototype or 2D Scene Background Image */}
-        {is3DPrototypeOpen && currentChapter === 1 ? (
+        {/* 1. 3D Room 4B / Hostel View or 2D Scene Background Image */}
+        {is3DViewActive ? (
           <Hostel3DViewport
             isInteractionPaused={
               isPauseOpen ||
@@ -2684,6 +2688,8 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
               Boolean(activeInspectId) ||
               isCompassModalOpen ||
               is3DCaretakerKeypadOpen ||
+              isChapterTransitionOpen ||
+              isChapter3TransitionOpen ||
               isGameOver
             }
             activeHeldItem={active3DHeldItem}
@@ -2692,7 +2698,11 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
             onThoughtSubtitle={(msg) => setActiveMonologue(msg)}
             caretakerDoorUnlocked={caretakerDoorUnlocked}
             onOpenCaretakerKeypad={() => setIs3DCaretakerKeypadOpen(true)}
+            currentChapter={currentChapter}
             onChapter1CaretakerClimaxComplete={() => {
+              if (typeof document !== 'undefined' && document.pointerLockElement) {
+                document.exitPointerLock?.();
+              }
               const resolve = selectedCharacter.resolveMultiplier ?? 1.0;
               const savedState = lockChapterOneAndSave(
                 selectedCharacter.id,
@@ -2721,7 +2731,6 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
               setActiveMonologue(null);
               setChapter1Completed(true);
               completeChapter(1);
-              setIs3DPrototypeOpen(false);
               setShowChapterTransitionModal(true);
             }}
           />
@@ -2887,7 +2896,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
             <TopInventoryBar
               inventory={inventory}
               setIsInventoryDrawerOpen={(open) => {
-                if (open && is3DPrototypeOpen && currentChapter === 1) {
+                if (open && is3DViewActive) {
                   try {
                     if (document.pointerLockElement) {
                       document.exitPointerLock?.();
@@ -2903,7 +2912,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
                   setActiveMonologue("— ယဇ်ပူဇော်မှု မပြည့်စုံသေးပါ။ မီးမညှိမီ ဖယောင်းတိုင် ၃ တိုင်ကို အရင်စိုက်ထူထားရမည်။ —");
                   return;
                 }
-                if (is3DPrototypeOpen && currentChapter === 1) {
+                if (is3DViewActive) {
                   try {
                     if (document.pointerLockElement) {
                       document.exitPointerLock?.();
@@ -2962,30 +2971,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
             </button>
           )}
 
-          {/* Chapter 1 2D Visual Novel / 3D Room 4B Prototype Toggle */}
-          {currentChapter === 1 && mode !== 'shattering' && mode !== 'character_select' && (
-            <button
-              onClick={() => {
-                sound.playMenuSelect();
-                setIs3DPrototypeOpen((prev) => {
-                  const next = !prev;
-                  if (!next && typeof document !== 'undefined' && document.pointerLockElement) {
-                    document.exitPointerLock?.();
-                  }
-                  return next;
-                });
-              }}
-              className={`px-3 py-1.5 rounded-none backdrop-blur-sm text-xs font-mono font-bold tracking-wider flex items-center gap-1.5 cursor-pointer transition-colors ${
-                is3DPrototypeOpen
-                  ? 'bg-[#193828] hover:bg-[#29543e] text-[#e0f0e7]'
-                  : 'bg-[#020504]/60 hover:bg-[#060b08]/90 text-[#b1d4c2] hover:text-[#e0f0e7]'
-              }`}
-              title={is3DPrototypeOpen ? 'Switch to 2D Visual Novel' : 'Switch to 3D Room 4B Prototype'}
-            >
-              <Box className="w-3.5 h-3.5 text-[#6ea889]" />
-              <span className="hidden sm:inline">{is3DPrototypeOpen ? '2D VN' : '3D ROOM'}</span>
-            </button>
-          )}
+          {/* Global 3D HUD (mode toggle removed: pure 3D post-character-selection) */}
 
           <button
             onClick={toggleMute}
@@ -3011,7 +2997,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
       {/* ======================================================== */}
       {/* 6. MODE A: 3 LOCATION SELECTION CARDS (Multi-tier Branching) */}
       {/* ======================================================== */}
-      {mode === 'location_select' && (
+      {!is3DViewActive && (mode as EngineMode) === 'location_select' && (
         <div className="relative flex-1 flex flex-col justify-center items-center px-4 py-2 z-20">
           <div className="text-center mb-3 sm:mb-6">
             <span className="text-[11px] font-burmese tracking-wide text-amber-500 font-semibold leading-[1.75]">
@@ -3198,11 +3184,11 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
       {/* ======================================================== */}
       {/* 6.5. MODE: ROOM 4B 2D POINT-AND-CLICK INVESTIGATION & AWAKENING HEADER */}
       {/* ======================================================== */}
-      {!is3DPrototypeOpen && (mode === 'room_escape' || mode === 'awakening') && (
+      {!is3DViewActive && ((mode as EngineMode) === 'room_escape' || (mode as EngineMode) === 'awakening') && (
         <div className="absolute inset-0 z-20 pointer-events-none flex flex-col justify-between">
           {/* Sub-scene Header Bar */}
           <div className="w-full flex items-center justify-between px-4 sm:px-8 pt-16 sm:pt-20 pb-1 z-30 pointer-events-auto">
-            {mode === 'room_escape' && activeInspectSubScene !== 'main' && activeInspectSubScene !== 'desk' ? (
+            {(mode as EngineMode) === 'room_escape' && activeInspectSubScene !== 'main' && activeInspectSubScene !== 'desk' ? (
               <button
                 onClick={() => {
                   sound.playPaperRustle();
@@ -3222,7 +3208,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
 
             {activeInspectSubScene !== 'desk' && (
               <div className="px-3.5 py-1 rounded-none bg-[#020504]/60 backdrop-blur-sm text-xs font-burmese font-bold text-[#82a996] leading-[1.75]">
-                {mode === 'awakening' || activeInspectSubScene === 'main'
+                {(mode as EngineMode) === 'awakening' || activeInspectSubScene === 'main'
                   ? 'အခန်း ၄B • အိပ်ဆောင်ခန်း'
                   : activeInspectSubScene === 'stool'
                   ? 'စစ်ဆေးနေသည် • ကုတင်ဘေးထိုင်ခုံ'
@@ -3238,7 +3224,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
 
 
           {/* Hotspot & Sub-scene Interaction Layer (Active only during room_escape) */}
-          {mode === 'room_escape' && (
+          {(mode as EngineMode) === 'room_escape' && (
             <>
               <div className="absolute inset-0 z-20 pointer-events-auto">
             {/* SUB-SCENE 1: MAIN WIDE-ANGLE ROOM 4B (Exact Perspective Polygons) */}
@@ -3596,7 +3582,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
       {/* ======================================================== */}
       {/* 6.8. MODE: PHASE 3 - PATHWAY 326 (WEST WING & COMMUNAL WASHROOM) */}
       {/* ======================================================== */}
-      {mode === 'phase3' && (phase3Location === 'caretaker_office_main' || phase3Location === 'caretaker_office') && (
+      {!is3DViewActive && (mode as EngineMode) === 'phase3' && (phase3Location === 'caretaker_office_main' || phase3Location === 'caretaker_office') && (
         <CaretakerOfficeView
           currentChapter={currentChapter}
           chapter1Completed={chapter1Completed}
@@ -3628,7 +3614,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
       )}
 
       {/* BALCONY SCENE VIEW (PATHWAY 326) */}
-      {mode === 'phase3' && (phase3Location === 'balcony_326' || phase3Location === 'balcony') && (
+      {!is3DViewActive && (mode as EngineMode) === 'phase3' && (phase3Location === 'balcony_326' || phase3Location === 'balcony') && (
         <BalconySceneView
           setPhase3Location={setPhase3Location}
           activeMonologue={activeMonologue}
@@ -3667,7 +3653,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
         />
       )}
 
-      {mode === 'phase3' && phase3Location === 'radio_bench_inspection' && (
+      {!is3DViewActive && (mode as EngineMode) === 'phase3' && phase3Location === 'radio_bench_inspection' && (
         <RadioBenchInspectionView
           inventory={inventory}
           setInventory={setInventory}
@@ -3683,7 +3669,8 @@ onTuned={() => {
         />
       )}
 
-      {mode === 'phase3' &&
+      {!is3DViewActive &&
+        (mode as EngineMode) === 'phase3' &&
         phase3Location !== 'caretaker_office_main' &&
         phase3Location !== 'caretaker_office' &&
         phase3Location !== 'balcony_326' &&
@@ -4390,120 +4377,53 @@ onTuned={() => {
       )}
 
       {/* ======================================================== */}
-      {/* 7. MODE B: DIALOGUE & INVESTIGATION VIEW */}
+      {/* 7. MODE B: 2026 SEANCE INTRO DIALOGUE (PRE-CHARACTER-SELECT) */}
       {/* ======================================================== */}
-      {!is3DPrototypeOpen && (mode === 'awakening' ? (
+      {mode === 'phase1_2' && (
         <>
-          {/* Protagonist Bust Anchor */}
-          {activeSpeakerSprite && (
-            <div className="absolute left-1 md:left-3 bottom-0 z-30 pointer-events-none select-none flex items-end">
-              <img
-                src={activeSpeakerSprite}
-                alt={selectedCharacter.name}
-                className="h-64 sm:h-72 md:h-80 w-auto object-contain object-bottom opacity-75 brightness-90 contrast-95 transition-opacity duration-300 drop-shadow-[0_10px_25px_rgba(0,0,0,0.9)]"
-              />
-            </div>
-          )}
-
-          {/* Thought Monologue Overlay */}
-          <ThoughtMonologueOverlay
-            text={isTyping ? displayedText : (displayedText || currentStep.text)}
-            onDismiss={advanceDialogue}
-            hintText="[ဆက်လည်ရန် နေရာမရွေး နှိပ်ပါ]"
-          />
-        </>
-      ) : (
-        mode !== 'location_select' && mode !== 'character_select' && mode !== 'shattering' && mode !== 'room_escape' && mode !== 'phase3' && (
-          <>
-            {/* Character Portraits Container: Positioned strictly above dialogue box (bottom-[14rem]) */}
-            <div className="absolute bottom-[13.5rem] sm:bottom-[14rem] left-0 right-0 max-w-5xl mx-auto flex items-end justify-between px-4 sm:px-12 pointer-events-none z-10">
-              {/* Left Slot Character (Flipped horizontally in Phase 1 to face inward toward séance circle) */}
-              <div className="relative h-56 sm:h-64 md:h-72 flex items-end">
-                {mode === 'phase1_2' ? (
-                  currentP12Line.pos === 'left' && (
-                    <div className="transform scale-x-[-1] flex items-end h-full">
-                      <InkPortrait
-                        characterId={currentP12Line.characterId}
-                        speakerName={currentP12Line.speaker}
-                        isSpeaking={true}
-                        position="left"
-                        size="lg"
-                      />
-                    </div>
-                  )
-                ) : (
+          <div className="absolute bottom-[13.5rem] sm:bottom-[14rem] left-0 right-0 max-w-5xl mx-auto flex items-end justify-between px-4 sm:px-12 pointer-events-none z-10">
+            <div className="relative h-56 sm:h-64 md:h-72 flex items-end">
+              {currentP12Line.pos === 'left' && (
+                <div className="transform scale-x-[-1] flex items-end h-full">
                   <InkPortrait
-                    characterId={selectedCharacter.id}
-                    speakerName={selectedCharacter.name}
-                    isSpeaking={
-                      mode === 'investigating_location' && activeInvestigatingLoc
-                        ? activeInvestigatingLoc.lines[locLineIndex]?.speakerType === 'player'
-                        : true
-                    }
+                    characterId={currentP12Line.characterId}
+                    speakerName={currentP12Line.speaker}
+                    isSpeaking={true}
                     position="left"
                     size="lg"
                   />
-                )}
-              </div>
-
-              {/* Right Slot Character */}
-              <div className="relative h-56 sm:h-64 md:h-72 flex items-end">
-                {mode === 'phase1_2' ? (
-                  currentP12Line.pos === 'right' && (
-                    <InkPortrait
-                      characterId={currentP12Line.characterId}
-                      speakerName={currentP12Line.speaker}
-                      isSpeaking={true}
-                      position="right"
-                      size="lg"
-                    />
-                  )
-                ) : mode === 'investigating_location' &&
-                  activeInvestigatingLoc?.lines[locLineIndex]?.speakerType === 'mama_may' ? (
-                  <InkPortrait
-                    characterId="mama_may"
-                    speakerName="မမမေ (၁၉၉၈)"
-                    isSpeaking={true}
-                    position="right"
-                    size="lg"
-                  />
-                ) : null}
-              </div>
+                </div>
+              )}
             </div>
+            <div className="relative h-56 sm:h-64 md:h-72 flex items-end">
+              {currentP12Line.pos === 'right' && (
+                <InkPortrait
+                  characterId={currentP12Line.characterId}
+                  speakerName={currentP12Line.speaker}
+                  isSpeaking={true}
+                  position="right"
+                  size="lg"
+                />
+              )}
+            </div>
+          </div>
 
-            {/* Standard Dialogue Box */}
-            <DialogueOverlay
-              variant="dialogue"
-              text={displayedText}
-              isTyping={isTyping}
-              speakerName={currentStep.speakerName}
-              speakerAlign={speakerAlign}
-              locationTag={
-                mode === 'investigating_location' && activeInvestigatingLoc
-                  ? `[${activeInvestigatingLoc.title.toUpperCase()}]`
-                  : '[၂၀၂၆ အဆောင် နတ်ဝင်ပွဲ — အခန်း ၄B]'
-              }
-              canRewind={
-                (mode === 'phase1_2' && currentLineIndex > 0) ||
-                (mode === 'investigating_location' && locLineIndex > 0)
-              }
-              onRewind={rewindDialogue}
-              onAdvance={advanceDialogue}
-              advanceActionText={
-                mode === 'phase1_2' && currentP12Line.isClimax
-                  ? 'အထွတ်အထိပ် စတင်ရန်'
-                  : mode === 'investigating_location' &&
-                    activeInvestigatingLoc &&
-                    locLineIndex >= activeInvestigatingLoc.lines.length - 1
-                  ? activeInvestigatingLoc.tier === 3 && activeInvestigatingLoc.isCorrectRoute
-                    ? 'အမှန်တရား ဖော်ထုတ်ရန်'
-                    : 'လမ်းများသို့ ပြန်သွားရန်'
-                  : 'ဆက်လုပ်ရန်'
-              }
-            />
-          </>
-        )
-      ))}
+          <DialogueOverlay
+            variant="dialogue"
+            text={displayedText}
+            isTyping={isTyping}
+            speakerName={currentStep.speakerName}
+            speakerAlign={speakerAlign}
+            locationTag="[၂၀၂၆ အဆောင် နတ်ဝင်ပွဲ — အခန်း ၄B]"
+            canRewind={currentLineIndex > 0}
+            onRewind={rewindDialogue}
+            onAdvance={advanceDialogue}
+            advanceActionText={
+              currentP12Line.isClimax ? 'အထွတ်အထိပ် စတင်ရန်' : 'ဆက်လုပ်ရန်'
+            }
+          />
+        </>
+      )}
 
       {/* Universal "ThoughtLine" Monologue Component for Object Examinations & Observations */}
       <ThoughtLine
@@ -4598,14 +4518,14 @@ onTuned={() => {
         isInventoryDrawerOpen={isInventoryDrawerOpen}
         setIsInventoryDrawerOpen={(open) => {
           setIsInventoryDrawerOpen(open);
-          if (!open && is3DPrototypeOpen && currentChapter === 1 && !activeInspectId) {
+          if (!open && is3DViewActive && !activeInspectId) {
             try {
               document.querySelector('canvas')?.requestPointerLock?.();
             } catch {}
           }
         }}
         inventory={inventory}
-        is3DMode={is3DPrototypeOpen && currentChapter === 1}
+        is3DMode={is3DViewActive}
         activeHeldItem={active3DHeldItem}
         isInspectionOpen={Boolean(activeInspectId)}
         onInspectItem={(itemId) => setActiveInspectId(itemId)}
@@ -4626,8 +4546,7 @@ onTuned={() => {
         onClose={() => {
           setActiveInspectId(null);
           if (
-            is3DPrototypeOpen &&
-            currentChapter === 1 &&
+            is3DViewActive &&
             !isInventoryDrawerOpen &&
             !isPauseOpen &&
             !isNotesOpen &&
@@ -4641,7 +4560,7 @@ onTuned={() => {
       />
 
       {/* 8.5b. 3D Caretaker's Room Combination Padlock Overlay */}
-      {is3DPrototypeOpen && currentChapter === 1 && is3DCaretakerKeypadOpen && (
+      {is3DViewActive && is3DCaretakerKeypadOpen && (
         <CaretakerLockModal
           isOpen={true}
           composure={composure}

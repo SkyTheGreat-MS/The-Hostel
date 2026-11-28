@@ -19,6 +19,7 @@ export interface Hostel3DViewportProps {
   caretakerDoorUnlocked?: boolean;
   onOpenCaretakerKeypad?: () => void;
   onChapter1CaretakerClimaxComplete?: () => void;
+  currentChapter?: number;
 }
 
 const renderPromptIcon = (icon: PromptIconType) => {
@@ -54,6 +55,7 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
   caretakerDoorUnlocked,
   onOpenCaretakerKeypad,
   onChapter1CaretakerClimaxComplete,
+  currentChapter = 1,
 }) => {
   const { mind, maxMind, hasMagneticCompass, inventory } = useGameProgress();
   const [target, setTarget] = useState<CrosshairTargetInfo | null>(null);
@@ -63,6 +65,13 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
   const [internalHeldItem, setInternalHeldItem] = useState<HeldItemId>(null);
   const [compassBearing, setCompassBearing] = useState<number>(0);
   const [noiseAlertMessage, setNoiseAlertMessage] = useState<string | null>(null);
+  const [wakeFadeOpacity, setWakeFadeOpacity] = useState<number>(() => (currentChapter === 1 ? 1 : 0));
+
+  useEffect(() => {
+    if (currentChapter !== 1) return;
+    const t0 = setTimeout(() => setWakeFadeOpacity(0), 120);
+    return () => clearTimeout(t0);
+  }, [currentChapter]);
 
   const activeHeldItem =
     controlledHeldItem !== undefined ? controlledHeldItem : internalHeldItem;
@@ -144,9 +153,18 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
             caretakerDoorUnlocked={caretakerDoorUnlocked}
             onOpenCaretakerKeypad={onOpenCaretakerKeypad}
             onChapter1CaretakerClimaxComplete={onChapter1CaretakerClimaxComplete}
+            currentChapter={currentChapter}
           />
         </Canvas>
       </Suspense>
+
+      {/* Wake-up Fade-in from Darkness (Chapter 1 Room 4B Bedside Arrival) */}
+      {currentChapter === 1 && (
+        <div
+          className="pointer-events-none absolute inset-0 z-[25] bg-black transition-opacity duration-[1800ms] ease-out"
+          style={{ opacity: wakeFadeOpacity }}
+        />
+      )}
 
       {/* MP-Scaled Dynamic Eyesight Vignette Darkness */}
       <div
