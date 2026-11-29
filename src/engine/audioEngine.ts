@@ -408,6 +408,17 @@ class AudioEngine {
     this.radioBallad = null;
   }
 
+  public crossfadeToPrologueWarmth(_durationSec: number = 3.2) {
+    this.stopRainAmbient();
+    this.stopDistantRainAmbience();
+    this.stopFluorescentHum();
+    if (this.radioBallad) {
+      try {
+        this.radioBallad.volume = Math.min(1, Math.max(0.65, this.radioBallad.volume + 0.15));
+      } catch {}
+    }
+  }
+
   public playDoorPush() {
     if (this.isMuted) return;
     this.initCtx();

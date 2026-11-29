@@ -100,6 +100,9 @@ export type InteractiveTargetId =
   | 'courtyard_well_vines'
   | 'Well_Choking_Vines'
   | 'Well_Pulley_Rope'
+  | 'well_cassette_recorder'
+  | 'well_grate_door'
+  | 'well_grate_padlock'
   | 'courtyard_well_pillar'
   | 'courtyard_garage_bicycles'
   | 'courtyard_rusty_machete'
@@ -142,6 +145,9 @@ export interface Room4BSceneProps {
   onOpenRadioTuner?: () => void;
   onBalconyMayResolved?: () => void;
   onStairwellDescentToChapter3?: () => void;
+  onWellDescentFade?: (dark: boolean) => void;
+  onEndingWarmFade?: (warm: boolean) => void;
+  onChapter3FinaleComplete?: () => void;
 }
 
 const INTERACTIVE_NAMES = new Set<InteractiveTargetId>([
@@ -225,6 +231,9 @@ const INTERACTIVE_NAMES = new Set<InteractiveTargetId>([
   'courtyard_well_vines',
   'Well_Choking_Vines',
   'Well_Pulley_Rope',
+  'well_cassette_recorder',
+  'well_grate_door',
+  'well_grate_padlock',
   'courtyard_well_pillar',
   'courtyard_garage_bicycles',
   'courtyard_rusty_machete',
@@ -652,6 +661,9 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   onOpenRadioTuner,
   onBalconyMayResolved,
   onStairwellDescentToChapter3,
+  onWellDescentFade,
+  onEndingWarmFade,
+  onChapter3FinaleComplete,
 }) => {
   const gltf = useGLTF('/models/hostel_floor.glb');
   const mayGltf = useGLTF('/models/may_enraged.glb');
@@ -1219,6 +1231,13 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       courtyardWellVines: getPart('Well_Choking_Vines') || getPart('courtyard_well_vines'),
       courtyardWellHangingRope:
         getPart('Well_Pulley_Rope') || getPart('courtyard_well_hanging_rope'),
+      wellChamberShell: getPart('well_chamber_shell'),
+      wellMoonlightShaft: getPart('well_moonlight_shaft'),
+      wellCassetteRecorder: getPart('well_cassette_recorder'),
+      wellCassettePlayBtn: getPart('well_cassette_play_btn'),
+      wellCassetteReels: getPart('well_cassette_reels'),
+      wellGrateDoor: getPart('well_grate_door'),
+      wellGratePadlock: getPart('well_grate_padlock'),
       courtyardProps: getPart('courtyard_props'),
       courtyardBoundaryCollider,
       // Lockers Room (North-East)
@@ -1441,6 +1460,44 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   const mayBalconyEnragedGroupRef = useRef<THREE.Group | null>(null);
   const mayBalconyNormalGroupRef = useRef<THREE.Group | null>(null);
   const mayBalconyLightRef = useRef<THREE.PointLight | null>(null);
+  const wellMayRig = useMemo(() => {
+    const cloned = mayNormalGltf.scene.clone(true);
+    const mats: Array<{ mat: THREE.MeshStandardMaterial; baseOpacity: number }> = [];
+    cloned.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        mesh.frustumCulled = false;
+        mesh.castShadow = false;
+        const mList = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        const clonedList = mList.map((m) => {
+          const cm = m.clone() as THREE.MeshStandardMaterial;
+          cm.transparent = true;
+          cm.depthWrite = true;
+          cm.opacity = 0;
+          cm.emissive = new THREE.Color('#f4d18c');
+          cm.emissiveIntensity = 0.16;
+          mats.push({ mat: cm, baseOpacity: 0.90 });
+          return cm;
+        });
+        mesh.material = Array.isArray(mesh.material) ? clonedList : clonedList[0];
+      }
+    });
+    return { scene: cloned, mats };
+  }, [mayNormalGltf]);
+  const wellMayGroupRef = useRef<THREE.Group | null>(null);
+  const wellMayLightRef = useRef<THREE.PointLight | null>(null);
+  const wellGrateDoorBodyRef = useRef<RapierRigidBody | null>(null);
+  const wellGrateAngleRef = useRef(0);
+  const wellCassetteInsertedRef = useRef(false);
+  const [wellCassetteInserted, setWellCassetteInserted] = useState(false);
+  const wellCassettePlayingRef = useRef(false);
+  const wellGrateUnlockedRef = useRef(false);
+  const [wellGrateUnlocked, setWellGrateUnlocked] = useState(false);
+  const inWellChamberRef = useRef(false);
+  const wellBottomSpawnRef = useRef<THREE.Vector3>(new THREE.Vector3(-15.6, -8.08, -22.25));
+  const wellFinaleElapsedRef = useRef(0);
+  const wellWhisperedRef = useRef(false);
+  const endingTriggeredRef = useRef(false);
   const mayBalconyPhaseRef = useRef<
     'none' | 'enraged_waiting' | 'cross_dissolving' | 'relieved_thanking' | 'fading_out' | 'done'
   >('none');
@@ -1721,6 +1778,18 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   const mayCandidateSpotsRef = useRef<CorridorPeekSpot[]>([]);
   const hasPrecompiledRef = useRef(false);
 
+  // Compute exact world-space spawn inside Well Bottom Chamber from GLB geometry
+  useEffect(() => {
+    if (!parts.wellChamberShell) return;
+    parts.wellChamberShell.updateWorldMatrix(true, true);
+    const box = new THREE.Box3().setFromObject(parts.wellChamberShell);
+    if (!box.isEmpty()) {
+      const center = box.getCenter(new THREE.Vector3());
+      // Chamber floor is at box.min.y (~ -8.25); offset -1.25m along Z away from center stone slab
+      wellBottomSpawnRef.current.set(center.x - 1.25, box.min.y + 0.15, center.z - 1.25);
+    }
+  }, [parts.wellChamberShell]);
+
   // Pre-compile WebGL GPU shaders for all skinned/translucent ghost rigs on startup (behind loading/char select)
   useEffect(() => {
     if (hasPrecompiledRef.current) return;
@@ -1730,17 +1799,20 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     const balWrapper = mayBalconyWrapperRef.current;
     const balEnraged = mayBalconyEnragedGroupRef.current;
     const balNormal = mayBalconyNormalGroupRef.current;
+    const wellMayGroup = wellMayGroupRef.current;
 
     const prevDoorVis = mayDoorGroup?.visible ?? false;
     const prevWrapperVis = balWrapper?.visible ?? false;
     const prevEnragedVis = balEnraged?.visible ?? true;
     const prevNormalVis = balNormal?.visible ?? false;
+    const prevWellMayVis = wellMayGroup?.visible ?? false;
     const prevNormalOpacities = mayNormalRig.mats.map((e) => e.mat.opacity);
 
     if (mayDoorGroup) mayDoorGroup.visible = true;
     if (balWrapper) balWrapper.visible = true;
     if (balEnraged) balEnraged.visible = true;
     if (balNormal) balNormal.visible = true;
+    if (wellMayGroup) wellMayGroup.visible = true;
     for (const entry of mayNormalRig.mats) {
       if (entry.mat.opacity <= 0) entry.mat.opacity = 0.5;
     }
@@ -1753,6 +1825,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     if (balWrapper) balWrapper.visible = prevWrapperVis;
     if (balEnraged) balEnraged.visible = prevEnragedVis;
     if (balNormal) balNormal.visible = prevNormalVis;
+    if (wellMayGroup) wellMayGroup.visible = prevWellMayVis;
     mayNormalRig.mats.forEach((entry, idx) => {
       entry.mat.opacity = prevNormalOpacities[idx] ?? 0;
     });
@@ -2143,7 +2216,25 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         if (!wellRopeRigged) {
           return { id: targetId, label: '[E] Inspect Stone Well (Need Pulley/Rope)', icon: 'eye' };
         }
-        return { id: targetId, label: '[E] Stone Well (Pulley & Rope Rigged)', icon: 'eye' };
+        return { id: targetId, label: '[F] Descend Into Well', icon: 'door_open' };
+
+      case 'well_cassette_recorder':
+        if (wellCassettePlayingRef.current) {
+          return { id: targetId, label: '[E] Cassette Playing (1998 Ballad)', icon: 'eye' };
+        }
+        if (wellCassetteInserted) {
+          return { id: targetId, label: '[F] Press Play', icon: 'hammer' };
+        }
+        if (inventory.includes('cassette_tape_may')) {
+          return { id: targetId, label: '[F] Insert Cassette Tape', icon: 'hammer' };
+        }
+        return { id: targetId, label: '[E] Inspect Vintage Cassette Recorder', icon: 'eye' };
+
+      case 'well_grate_door':
+      case 'well_grate_padlock':
+        return wellGrateUnlocked
+          ? { id: targetId, label: '[C] Crawl Into Drainage Tunnel', icon: 'door_open' }
+          : { id: targetId, label: '[E] Inspect Padlocked Iron Grate', icon: 'lock' };
 
       case 'courtyard_well_vines':
       case 'Well_Choking_Vines':
@@ -2157,7 +2248,9 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         return { id: targetId, label: '[E] Inspect Choking Vines', icon: 'eye' };
 
       case 'Well_Pulley_Rope':
-        return { id: targetId, label: '[E] Mounted Pulley & Climbing Rope', icon: 'eye' };
+        return wellRopeRigged
+          ? { id: targetId, label: '[F] Descend Into Well', icon: 'door_open' }
+          : { id: targetId, label: '[E] Mounted Pulley & Climbing Rope', icon: 'eye' };
 
       case 'courtyard_well_pillar':
         if (!wellRootsSevered) {
@@ -3777,6 +3870,75 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           return;
         }
         if (
+          (target === 'courtyard_stone_well' || target === 'Well_Pulley_Rope') &&
+          wellRopeRigged
+        ) {
+          void (async () => {
+            sound.playGateRattle();
+            setTimeout(() => sound.playWaterDrop(), 220);
+            onWellDescentFade?.(true);
+            await PrologBridge.queryOnce('descend_into_well.');
+            setTimeout(() => {
+              inWellChamberRef.current = true;
+              if (playerBodyRef.current) {
+                const sp = wellBottomSpawnRef.current;
+                playerBodyRef.current.setTranslation({ x: sp.x, y: sp.y, z: sp.z }, true);
+                playerBodyRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
+              }
+              onWellDescentFade?.(false);
+              onThoughtSubtitle(
+                '— ရေတွင်းနက်အောက်ခြေ အုတ်ခန်းကျဉ်းထဲသို့ ဆင်းသက်ရောက်ရှိလာပြီ... အလယ်ကျောက်ပြားပေါ်တွင် ကက်ဆက်ဟောင်းတစ်လုံး ရှိနေသည်။ —'
+              );
+            }, 680);
+          })();
+          return;
+        }
+        if (
+          target === 'well_cassette_recorder' &&
+          !wellCassettePlayingRef.current &&
+          !wellCassetteInsertedRef.current &&
+          inventory.includes('cassette_tape_may')
+        ) {
+          void (async () => {
+            sound.playKeyClick();
+            await PrologBridge.insertCassette();
+            removeInventoryItem('cassette_tape_may');
+            setHeldItem(null);
+            wellCassetteInsertedRef.current = true;
+            setWellCassetteInserted(true);
+            onThoughtSubtitle(
+              '— တိပ်ခွေကို ကက်ဆက်အိမ်ထဲသို့ ထည့်သွင်းပိတ်လိုက်ပြီ... Play ခလုတ်ကို နှိပ်ရန် [F] ကို ထပ်နှိပ်ပါ။ —'
+            );
+          })();
+          return;
+        }
+        if (
+          target === 'well_cassette_recorder' &&
+          wellCassetteInsertedRef.current &&
+          !wellCassettePlayingRef.current
+        ) {
+          void (async () => {
+            sound.playKeyClick();
+            if (parts.wellCassettePlayBtn) {
+              parts.wellCassettePlayBtn.position.y -= 0.008;
+            }
+            await PrologBridge.playCassette();
+            wellCassettePlayingRef.current = true;
+            wellFinaleElapsedRef.current = 0;
+            sound.stopRainAmbient();
+            sound.stopDistantRainAmbience();
+            sound.stopFluorescentHum();
+            sound.playRadioBallad();
+            if (wellMayGroupRef.current) {
+              wellMayGroupRef.current.visible = true;
+            }
+            onThoughtSubtitle(
+              '— Play ခလုတ်နှိပ်လိုက်သည်နှင့် ၁၉၉၈ ခုနှစ် သီချင်းသံလေး ရေတွင်းနံရံတစ်လျှောက် ပဲ့တင်ထပ်လာသည်... —'
+            );
+          })();
+          return;
+        }
+        if (
           (target === 'courtyard_well_pillar' || target === 'courtyard_stone_well') &&
           (activeHeldItem === 'coiled_nylon_rope' ||
             activeHeldItem === 'nylon_rope' ||
@@ -4337,8 +4499,9 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         const inStairwellFootprint =
           pos.x >= -26.25 && pos.x <= -22.25 && pos.z >= -10.15 && pos.z <= -4.95;
         const inCourtyardFootprint =
+          !inWellChamberRef.current &&
           pos.x >= -36.5 && pos.x <= -9.0 && pos.z <= -9.9 && pos.z >= -39.0;
-        const minAllowedY = inCourtyardFootprint ? -4.85 : -2.6;
+        const minAllowedY = inWellChamberRef.current ? -9.8 : inCourtyardFootprint ? -4.85 : -2.6;
         if ((inStairwellFootprint && pos.y < -1.82) || pos.y < minAllowedY) {
           const safeY = inStairwellFootprint
             ? resolveStairwellSafetyY(pos.x, pos.z, pos.y)
@@ -4951,6 +5114,55 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     const gFlicker2 = 2.45 + Math.sin(elapsed * 16.5 + 1.1) * 0.20 + (Math.sin(elapsed * 2.7 + 0.8) > 0.94 ? -0.4 : 0);
     if (garageLight1Ref.current) garageLight1Ref.current.intensity = Math.max(1.2, gFlicker1);
     if (garageLight2Ref.current) garageLight2Ref.current.intensity = Math.max(1.2, gFlicker2);
+
+    // Well Bottom Chamber: Spinning Cassette Reels, May Peace Manifestation & Grate Release -> Tunnel Ending
+    if (wellCassettePlayingRef.current) {
+      wellFinaleElapsedRef.current += delta;
+      const ft = wellFinaleElapsedRef.current;
+
+      if (parts.wellCassetteReels) {
+        parts.wellCassetteReels.rotation.y += delta * 4.5;
+      }
+      const fadeIn = Math.min(1, ft / 1.6);
+      for (const entry of wellMayRig.mats) {
+        entry.mat.opacity = entry.baseOpacity * fadeIn;
+      }
+      if (wellMayLightRef.current) {
+        wellMayLightRef.current.intensity = 1.65 * fadeIn;
+      }
+
+      if (ft >= 2.8 && !wellGrateUnlockedRef.current) {
+        wellGrateUnlockedRef.current = true;
+        setWellGrateUnlocked(true);
+        sound.playPhaseComplete();
+        setTimeout(() => sound.playKeyUnlock(), 150);
+        if (!wellWhisperedRef.current) {
+          wellWhisperedRef.current = true;
+          onThoughtSubtitle('— မေ — "ကျေးဇူးတင်ပါတယ်... သွားတော့..." (Go...) —');
+        }
+      }
+    }
+    if (wellGrateDoorBodyRef.current) {
+      const targetGrateAngle = wellGrateUnlockedRef.current ? 1.45 : 0;
+      wellGrateAngleRef.current = THREE.MathUtils.lerp(
+        wellGrateAngleRef.current,
+        targetGrateAngle,
+        1 - Math.exp(-3.5 * delta)
+      );
+      tempQuat.setFromAxisAngle(upAxis, wellGrateAngleRef.current);
+      wellGrateDoorBodyRef.current.setNextKinematicRotation(tempQuat);
+    }
+    if (body && wellGrateUnlockedRef.current && !endingTriggeredRef.current) {
+      const bp = body.translation();
+      if (bp.y <= -6.2 && bp.x >= -10.8 && bp.z <= -19.5 && bp.z >= -22.5) {
+        endingTriggeredRef.current = true;
+        sound.crossfadeToPrologueWarmth(3.2);
+        onEndingWarmFade?.(true);
+        setTimeout(() => {
+          onChapter3FinaleComplete?.();
+        }, 3500);
+      }
+    }
 
     // 6a. Erratically flickering corridor fluorescent tube (X = -8.0, Y = 2.75, Z = -3.8)
     const fWave =
@@ -6073,6 +6285,45 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           {parts.courtyardStreetlamps && <primitive object={parts.courtyardStreetlamps} />}
           {parts.courtyardStreetVista && <primitive object={parts.courtyardStreetVista} />}
           {parts.courtyardStreetLampsGlow && <primitive object={parts.courtyardStreetLampsGlow} />}
+          {/* Subterranean Well Bottom Chamber (`well_interior_deep.jpg`) */}
+          <RigidBody type="fixed" colliders="trimesh">
+            {parts.wellChamberShell && <primitive object={parts.wellChamberShell} />}
+          </RigidBody>
+          {parts.wellMoonlightShaft && <primitive object={parts.wellMoonlightShaft} />}
+          {parts.wellCassetteRecorder && <primitive object={parts.wellCassetteRecorder} />}
+          {parts.wellCassettePlayBtn && <primitive object={parts.wellCassettePlayBtn} />}
+          {parts.wellCassetteReels && <primitive object={parts.wellCassetteReels} />}
+          {parts.wellGratePadlock && !wellGrateUnlocked && (
+            <primitive object={parts.wellGratePadlock} />
+          )}
+          {parts.wellGrateDoor && (
+            <RigidBody
+              ref={wellGrateDoorBodyRef}
+              type="kinematicPosition"
+              colliders={false}
+              position={[-12.55, -8.2, -20.42]}
+            >
+              <CuboidCollider
+                args={[0.04, 0.68, 0.58]}
+                position={[0, 0.68, -0.58]}
+                sensor={wellGrateUnlocked}
+              />
+              <primitive object={parts.wellGrateDoor} />
+            </RigidBody>
+          )}
+          <group ref={wellMayGroupRef} position={[-16.45, -8.2, -20.55]} rotation={[0, 1.15, 0]} visible={false}>
+            <primitive object={wellMayRig.scene} />
+            <pointLight
+              ref={wellMayLightRef}
+              position={[0.25, 1.45, -0.25]}
+              color="#f5d28a"
+              intensity={0}
+              distance={5.5}
+              decay={1.45}
+            />
+          </group>
+          <pointLight position={[-15.6, -5.8, -21.0]} color="#9ec9e6" intensity={2.2} distance={8.0} decay={1.35} />
+          <pointLight position={[-7.9, -7.5, -21.0]} color="#ffdfa8" intensity={1.45} distance={8.0} decay={1.35} />
           {parts.courtyardProps && <primitive object={parts.courtyardProps} />}
           {parts.garagePipesAndTubes && <primitive object={parts.garagePipesAndTubes} />}
           <group ref={garageValveWheelRef} position={[-20.62, -2.98, -26.8]}>

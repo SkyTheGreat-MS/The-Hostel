@@ -26,6 +26,7 @@ export interface Hostel3DViewportProps {
   onOpenRadioTuner?: () => void;
   onBalconyMayResolved?: () => void;
   onStairwellDescentToChapter3?: () => void;
+  onChapter3FinaleComplete?: () => void;
 }
 
 const renderPromptIcon = (icon: PromptIconType) => {
@@ -68,8 +69,11 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
   onOpenRadioTuner,
   onBalconyMayResolved,
   onStairwellDescentToChapter3,
+  onChapter3FinaleComplete,
 }) => {
   const { mind, maxMind, hasMagneticCompass, inventory } = useGameProgress();
+  const [wellTransitionDark, setWellTransitionDark] = useState(false);
+  const [endingWarmFade, setEndingWarmFade] = useState(false);
   const [target, setTarget] = useState<CrosshairTargetInfo | null>(null);
   const [isHiding, setIsHiding] = useState(false);
   const [isPointerLocked, setIsPointerLocked] = useState(false);
@@ -182,9 +186,24 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
             onOpenRadioTuner={onOpenRadioTuner}
             onBalconyMayResolved={onBalconyMayResolved}
             onStairwellDescentToChapter3={onStairwellDescentToChapter3}
+            onWellDescentFade={setWellTransitionDark}
+            onEndingWarmFade={setEndingWarmFade}
+            onChapter3FinaleComplete={onChapter3FinaleComplete}
           />
         </Canvas>
       </Suspense>
+
+      {/* Well Rope Descent Dark Transition */}
+      <div
+        className="pointer-events-none absolute inset-0 z-[26] bg-black transition-opacity duration-700 ease-in-out"
+        style={{ opacity: wellTransitionDark ? 1 : 0 }}
+      />
+
+      {/* Chapter 3 Ending Warm Nostalgic Fade-Out */}
+      <div
+        className="pointer-events-none absolute inset-0 z-[28] bg-[#faf2dc] transition-opacity duration-[3500ms] ease-in-out"
+        style={{ opacity: endingWarmFade ? 1 : 0 }}
+      />
 
       {/* Wake-up Fade-in from Darkness (Chapter 1 Room 4B Bedside Arrival) */}
       {currentChapter === 1 && (

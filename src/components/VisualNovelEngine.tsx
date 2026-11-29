@@ -2736,6 +2736,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
               setCurrentScene('hostel_outer_grounds_main');
               sound.playRainOutdoor();
             }}
+            onChapter3FinaleComplete={handleFinishChapterThree}
             onChapter1CaretakerClimaxComplete={() => {
               if (typeof document !== 'undefined' && document.pointerLockElement) {
                 document.exitPointerLock?.();
