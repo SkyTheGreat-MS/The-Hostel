@@ -26,6 +26,13 @@ class AudioEngine {
   private radioBallad: HTMLAudioElement | null = null;
   private mayCassetteAudio: HTMLAudioElement | null = null;
 
+  constructor() {
+    const corridorJumpscare = this.getManagedAudio('/assets/Sounds/jumpscare_may_corridor.mp3', false);
+    if (corridorJumpscare) {
+      this.managedOneShots.set('may-jumpscare', corridorJumpscare);
+    }
+  }
+
   private playAsset(src: string, options: { loop?: boolean; volume?: number } = {}) {
     if (this.isMuted || typeof Audio === 'undefined') return null;
     // Unbundled /assets/audio/* SFX/BGM tracks use the Web Audio API synthesizer below to prevent 404 console spam.
@@ -47,6 +54,8 @@ class AudioEngine {
       const audio = new Audio(src);
       audio.loop = loop;
       audio.muted = this.isMuted;
+      audio.preload = 'auto';
+      audio.load();
       return audio;
     } catch {
       return null;
