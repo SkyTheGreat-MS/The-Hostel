@@ -1,6 +1,12 @@
 // Web Audio API Procedural Synthesizer for 1998 Myanmar Hostel Atmosphere
 
 class AudioEngine {
+  private ambientBedAudio: Partial<Record<'corridor' | 'subterranean' | 'ethereal', HTMLAudioElement>> = {};
+  private activeAmbientBed: 'none' | 'corridor' | 'subterranean' | 'ethereal' = 'none';
+  private hauntTensionAudio: HTMLAudioElement | null = null;
+  private managedOneShots = new Map<string, HTMLAudioElement>();
+  private audioFadeFrames = new Map<HTMLAudioElement, number>();
+  private rainAmbientAudio: HTMLAudioElement | null = null;
   private ctx: AudioContext | null = null;
   private isMuted: boolean = false;
   private ambientGain: GainNode | null = null;
@@ -33,6 +39,128 @@ class AudioEngine {
     } catch {
       return null;
     }
+  }
+
+  private getManagedAudio(src: string, loop: boolean): HTMLAudioElement | null {
+    if (typeof Audio === 'undefined') return null;
+    try {
+      const audio = new Audio(src);
+      audio.loop = loop;
+      audio.muted = this.isMuted;
+      return audio;
+    } catch {
+      return null;
+    }
+  }
+
+  private fadeManagedAudio(audio: HTMLAudioElement, target: number, onComplete?: () => void) {
+    const oldFrame = this.audioFadeFrames.get(audio);
+    if (oldFrame !== undefined && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(oldFrame);
+    const from = audio.volume;
+    const start = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const durationMs = 1200;
+    const step = (now: number) => {
+      const progress = Math.min(1, (now - start) / durationMs);
+      audio.volume = from + (target - from) * progress;
+      if (progress < 1 && typeof requestAnimationFrame === 'function') {
+        this.audioFadeFrames.set(audio, requestAnimationFrame(step));
+      } else {
+        this.audioFadeFrames.delete(audio);
+        onComplete?.();
+      }
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      this.audioFadeFrames.set(audio, requestAnimationFrame(step));
+    } else {
+      audio.volume = target;
+      onComplete?.();
+    }
+  }
+
+  private playManagedOneShot(key: string, src: string, volume: number) {
+    if (this.isMuted) return;
+    let audio = this.managedOneShots.get(key);
+    if (!audio) {
+      audio = this.getManagedAudio(src, false) ?? undefined;
+      if (!audio) return;
+      this.managedOneShots.set(key, audio);
+    }
+    try {
+      audio.pause();
+      audio.currentTime = 0;
+      audio.loop = false;
+      audio.volume = volume;
+      audio.muted = this.isMuted;
+      void audio.play().catch(() => undefined);
+    } catch {}
+  }
+
+  public setAmbientBed(bed: 'none' | 'corridor' | 'subterranean' | 'ethereal') {
+    if (bed === this.activeAmbientBed) return;
+    const paths = {
+      corridor: ['/assets/Sounds/drone_corridor.mp3', 0.26],
+      subterranean: ['/assets/Sounds/drone_subterranean.mp3', 0.32],
+      ethereal: ['/assets/Sounds/pad_ethereal.mp3', 0.30],
+    } as const;
+    const previous = this.activeAmbientBed;
+    this.activeAmbientBed = bed;
+    if (previous !== 'none') {
+      const outgoing = this.ambientBedAudio[previous];
+      if (outgoing) this.fadeManagedAudio(outgoing, 0, () => { outgoing.pause(); outgoing.currentTime = 0; });
+    }
+    if (bed === 'none') return;
+    let incoming = this.ambientBedAudio[bed];
+    if (!incoming) {
+      const [src] = paths[bed];
+      incoming = this.getManagedAudio(src, true) ?? undefined;
+      if (!incoming) return;
+      this.ambientBedAudio[bed] = incoming;
+    }
+    const [, targetVolume] = paths[bed];
+    incoming.volume = 0;
+    incoming.muted = this.isMuted;
+    void incoming.play().catch(() => undefined);
+    this.fadeManagedAudio(incoming, targetVolume);
+  }
+
+  public setHauntTensionActive(active: boolean) {
+    if (active) {
+      if (!this.hauntTensionAudio) {
+        this.hauntTensionAudio = this.getManagedAudio('/assets/Sounds/swell_haunt.mp3', true);
+      }
+      const audio = this.hauntTensionAudio;
+      if (!audio) return;
+      if (!audio.paused && !this.audioFadeFrames.has(audio)) return;
+      if (audio.paused) audio.volume = 0;
+      audio.muted = this.isMuted;
+      void audio.play().catch(() => undefined);
+      this.fadeManagedAudio(audio, 0.42);
+    } else if (this.hauntTensionAudio && !this.hauntTensionAudio.paused) {
+      const audio = this.hauntTensionAudio;
+      this.fadeManagedAudio(audio, 0, () => { audio.pause(); audio.currentTime = 0; });
+    }
+  }
+
+  public stopAllAmbientBeds() {
+    this.activeAmbientBed = 'none';
+    for (const audio of Object.values(this.ambientBedAudio)) {
+      if (!audio) continue;
+      const frame = this.audioFadeFrames.get(audio);
+      if (frame !== undefined && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+      this.audioFadeFrames.delete(audio);
+      audio.pause();
+      audio.currentTime = 0;
+      audio.volume = 0;
+    }
+    this.setHauntTensionActive(false);
+    this.stopRainAmbient();
+  }
+
+  private syncManagedAudioMute() {
+    for (const audio of Object.values(this.ambientBedAudio)) if (audio) audio.muted = this.isMuted;
+    if (this.hauntTensionAudio) this.hauntTensionAudio.muted = this.isMuted;
+    if (this.rainAmbientAudio) this.rainAmbientAudio.muted = this.isMuted;
+    for (const audio of this.managedOneShots.values()) audio.muted = this.isMuted;
   }
 
   private initCtx() {
@@ -70,6 +198,7 @@ class AudioEngine {
     if (this.mayCassetteAudio) {
       this.mayCassetteAudio.muted = this.isMuted;
     }
+    this.syncManagedAudioMute();
     return this.isMuted;
   }
 
@@ -96,6 +225,7 @@ class AudioEngine {
     if (this.mayCassetteAudio) {
       this.mayCassetteAudio.muted = this.isMuted;
     }
+    this.syncManagedAudioMute();
     return this.isMuted;
   }
 
@@ -177,10 +307,34 @@ class AudioEngine {
   }
 
   public startRainAmbient() {
-    this.playSeanceRainLoop();
+    if (!this.rainAmbientAudio) {
+      this.rainAmbientAudio = this.getManagedAudio('/assets/Sounds/rain_thunder_courtyard.mp3', true);
+    }
+    const audio = this.rainAmbientAudio;
+    if (!audio) return;
+    if (!audio.paused) {
+      if (this.audioFadeFrames.has(audio)) this.fadeManagedAudio(audio, 0.42);
+      return;
+    }
+    audio.volume = 0;
+    audio.muted = this.isMuted;
+    void audio.play().catch(() => undefined);
+    this.fadeManagedAudio(audio, 0.42);
   }
 
   public stopRainAmbient() {
+    const audio = this.rainAmbientAudio;
+    if (audio && !audio.paused) {
+      this.fadeManagedAudio(audio, 0, () => {
+        audio.pause();
+        audio.currentTime = 0;
+      });
+    } else if (audio && this.audioFadeFrames.has(audio)) {
+      const frame = this.audioFadeFrames.get(audio);
+      if (frame !== undefined && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+      this.audioFadeFrames.delete(audio);
+      audio.volume = 0;
+    }
     if (this.rainGain && this.ctx) {
       try {
         this.rainGain.gain.setValueAtTime(0, this.ctx.currentTime);
@@ -604,23 +758,7 @@ class AudioEngine {
   }
 
   public playDramaticSting() {
-    if (this.isMuted) return;
-    this.initCtx();
-    if (!this.ctx) return;
-
-    try {
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(110, this.ctx.currentTime);
-      osc.frequency.linearRampToValueAtTime(55, this.ctx.currentTime + 0.8);
-      gain.gain.setValueAtTime(0.09, this.ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 0.9);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start();
-      osc.stop(this.ctx.currentTime + 0.9);
-    } catch {}
+    this.playManagedOneShot('dramatic-sting', '/assets/Sounds/sting_dramatic.mp3', 0.78);
   }
 
   public playDamage() {
@@ -1469,28 +1607,7 @@ class AudioEngine {
   }
 
   public playLockerDoorOpen() {
-    if (this.isMuted) return;
-    this.playAsset('/assets/audio/sfx/locker_door_open.mp3', { volume: 0.5 });
-    this.initCtx();
-    if (!this.ctx) return;
-    try {
-      // Sheet metal locker door swinging open on rusted hinge
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(180, this.ctx.currentTime);
-      osc.frequency.linearRampToValueAtTime(320, this.ctx.currentTime + 0.2);
-      osc.frequency.linearRampToValueAtTime(140, this.ctx.currentTime + 0.5);
-
-      gain.gain.setValueAtTime(0.12, this.ctx.currentTime);
-      gain.gain.linearRampToValueAtTime(0.18, this.ctx.currentTime + 0.25);
-      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.6);
-
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start();
-      osc.stop(this.ctx.currentTime + 0.6);
-    } catch {}
+    this.playManagedOneShot('locker-door', '/assets/Sounds/locker_door.mp3', 0.78);
   }
 
   public playMetallicTumblerClick() {
@@ -1864,67 +1981,7 @@ class AudioEngine {
   }
 
   public playMayJumpscareSting() {
-    if (this.isMuted) return;
-    this.initCtx();
-    if (!this.ctx) return;
-
-    try {
-      const now = this.ctx.currentTime;
-      // 1. Sub-bass impact drop (130Hz -> 28Hz)
-      const subOsc = this.ctx.createOscillator();
-      const subGain = this.ctx.createGain();
-      subOsc.type = 'sawtooth';
-      subOsc.frequency.setValueAtTime(130, now);
-      subOsc.frequency.exponentialRampToValueAtTime(28, now + 0.65);
-      subGain.gain.setValueAtTime(0.38, now);
-      subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.65);
-      subOsc.connect(subGain);
-      subGain.connect(this.ctx.destination);
-      subOsc.start(now);
-      subOsc.stop(now + 0.65);
-
-      // 2. Sharp dissonant horror sting
-      const sting1 = this.ctx.createOscillator();
-      const sting2 = this.ctx.createOscillator();
-      const stingGain = this.ctx.createGain();
-      sting1.type = 'sawtooth';
-      sting2.type = 'triangle';
-      sting1.frequency.setValueAtTime(940, now);
-      sting1.frequency.exponentialRampToValueAtTime(410, now + 0.38);
-      sting2.frequency.setValueAtTime(998, now);
-      sting2.frequency.exponentialRampToValueAtTime(385, now + 0.38);
-      stingGain.gain.setValueAtTime(0.24, now);
-      stingGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
-      sting1.connect(stingGain);
-      sting2.connect(stingGain);
-      stingGain.connect(this.ctx.destination);
-      sting1.start(now);
-      sting2.start(now);
-      sting1.stop(now + 0.42);
-      sting2.stop(now + 0.42);
-
-      // 3. Distorted spectral gasp (filtered noise burst)
-      const bufSize = Math.floor(this.ctx.sampleRate * 0.55);
-      const noiseBuf = this.ctx.createBuffer(1, bufSize, this.ctx.sampleRate);
-      const data = noiseBuf.getChannelData(0);
-      for (let i = 0; i < bufSize; i++) {
-        data[i] = (Math.random() * 2 - 1) * (1 - i / bufSize);
-      }
-      const noiseSrc = this.ctx.createBufferSource();
-      noiseSrc.buffer = noiseBuf;
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(1400, now);
-      filter.frequency.exponentialRampToValueAtTime(420, now + 0.52);
-      filter.Q.value = 3.2;
-      const gasGain = this.ctx.createGain();
-      gasGain.gain.setValueAtTime(0.32, now);
-      gasGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
-      noiseSrc.connect(filter);
-      filter.connect(gasGain);
-      gasGain.connect(this.ctx.destination);
-      noiseSrc.start(now);
-    } catch {}
+    this.playManagedOneShot('may-jumpscare', '/assets/Sounds/jumpscare_may_corridor.mp3', 0.72);
   }
 
   public playPowerCutPop() {
@@ -1950,25 +2007,11 @@ class AudioEngine {
   }
 
   public playDoorSlam() {
-    if (this.isMuted) return;
-    this.initCtx();
-    if (!this.ctx) return;
+    this.playManagedOneShot('door-slam', '/assets/Sounds/door_slam.mp3', 0.85);
+  }
 
-    try {
-      const now = this.ctx.currentTime;
-      // Heavy teak door slam thud
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(115, now);
-      osc.frequency.exponentialRampToValueAtTime(28, now + 0.35);
-      gain.gain.setValueAtTime(0.55, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.38);
-      osc.connect(gain);
-      gain.connect(this.ctx.destination);
-      osc.start(now);
-      osc.stop(now + 0.38);
-    } catch {}
+  public playEnragedRoar() {
+    this.playManagedOneShot('enraged-roar', '/assets/Sounds/roar_enraged.mp3', 0.82);
   }
 
   public playHollowChime() {
@@ -2031,6 +2074,9 @@ class AudioEngine {
   }
 
   public playMayCassetteSong(onEnded?: () => void): HTMLAudioElement | null {
+    this.setAmbientBed('none');
+    this.setHauntTensionActive(false);
+    this.stopRainAmbient();
     if (typeof Audio === 'undefined') return null;
     this.stopMayCassetteSong();
     try {

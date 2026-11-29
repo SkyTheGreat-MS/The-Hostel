@@ -1491,6 +1491,8 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   const wellCassetteInsertedRef = useRef(false);
   const [wellCassetteInserted, setWellCassetteInserted] = useState(false);
   const wellCassettePlayingRef = useRef(false);
+  const ambientBedRef = useRef<'none' | 'corridor' | 'subterranean' | 'ethereal'>('none');
+  const hauntTensionActiveRef = useRef(false);
   const wellGrateUnlockedRef = useRef(false);
   const [wellGrateUnlocked, setWellGrateUnlocked] = useState(false);
   const inWellChamberRef = useRef(false);
@@ -1535,7 +1537,10 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         isBalconyRainPlayingRef.current = false;
       }
       try {
+        sound.stopAllAmbientBeds();
+        sound.setHauntTensionActive(false);
         sound.stopRadioBallad();
+        sound.stopMayCassetteSong();
       } catch {}
     };
   }, []);
@@ -2560,7 +2565,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     if (isInteractionPaused) return;
 
     if (isHiding) {
-      sound.playLockerDoorOpen();
+      sound.playDoorCreak();
       setIsHiding(false);
       setIsWardrobeOpen(false);
       if (playerBodyRef.current) {
@@ -2662,7 +2667,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           Math.max(-1.45, Math.min(-1.0, pos.z))
         );
       }
-      sound.playLockerDoorOpen();
+      sound.playDoorCreak();
       setIsCrouching(false);
       setIsWardrobeOpen(true);
       setIsHiding(true);
@@ -3928,7 +3933,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
             sound.stopRainAmbient();
             sound.stopDistantRainAmbience();
             sound.stopFluorescentHum();
-            sound.playRadioBallad();
+            sound.playMayCassetteSong();
             if (wellMayGroupRef.current) {
               wellMayGroupRef.current.visible = true;
             }
@@ -5594,7 +5599,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         if (ct >= 1.4) {
           caretakerClimaxPhaseRef.current = 'beat3_plead';
           caretakerClimaxElapsedRef.current = 0;
-          sound.playMayJumpscareSting();
+          sound.playEnragedRoar();
         }
       } else if (caretakerClimaxPhaseRef.current === 'beat3_plead') {
         // Beat 3 (2.6s - 3.8s): Slowly raise one hand, then both hands forward with open trembling palms
@@ -5862,6 +5867,40 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       }
     } else if (camera.rotation.z !== 0) {
       camera.rotation.z = 0;
+    }
+
+    const zoneX = camera.position.x;
+    const zoneY = camera.position.y;
+    const zoneZ = camera.position.z;
+    const inWellZone = inWellChamberRef.current || zoneY < -6.25;
+    const inWarehouseZone = !inWellZone && zoneY < -2.35 && zoneX >= -37 && zoneX <= -16 && zoneZ <= -18.5;
+    const inCourtyardZone = !inWellZone && !inWarehouseZone && zoneX <= -9 && zoneZ <= -9.8 && zoneY <= 0.8;
+    const inPrayerRoom = zoneX > 21.5 && zoneZ > -3.0;
+    const desiredAmbientBed = wellCassettePlayingRef.current
+      ? 'none'
+      : inWellZone || inWarehouseZone
+        ? 'subterranean'
+        : (natSummoned && inPrayerRoom) ||
+            mayBalconyPhaseRef.current === 'cross_dissolving' ||
+            mayBalconyPhaseRef.current === 'relieved_thanking'
+          ? 'ethereal'
+          : !inCourtyardZone
+            ? 'corridor'
+            : 'none';
+    if (ambientBedRef.current !== desiredAmbientBed) {
+      ambientBedRef.current = desiredAmbientBed;
+      sound.setAmbientBed(desiredAmbientBed);
+    }
+
+    const caretakerPhase = caretakerClimaxPhaseRef.current;
+    const desiredHauntTension =
+      mayPhaseRef.current === 'peeking' ||
+      caretakerPhase === 'beat1_dark' ||
+      caretakerPhase === 'beat2_clenched' ||
+      caretakerPhase === 'beat3_plead';
+    if (hauntTensionActiveRef.current !== desiredHauntTension) {
+      hauntTensionActiveRef.current = desiredHauntTension;
+      sound.setHauntTensionActive(desiredHauntTension);
     }
   });
 
