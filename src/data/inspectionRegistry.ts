@@ -765,9 +765,29 @@ export const INSPECTION_REGISTRY: Record<string, InspectableEntry> = {
     title: 'သံပန်းပင်မခြံဝင်းဂိတ်',
     subtitle: 'သံကြိုးနှင့် သံချေးတက်သော့ခလောက်',
     icon: 'lock',
-    image: '/assets/scenes/hostel_outer_grounds_rain.jpg',
+    image: '/assets/scenes/compound_iron_gate_inspection.jpg',
     observation:
       'အပြင်ဘက်လမ်းမကြီးဆီသို့ ထွက်သည့် သံပန်းဂိတ်တံခါးကြီး။ ထူထဲသော သံကြိုးနှင့် သံချေးတက်နေသော သော့ခလောက်ကြီးဖြင့် အပြင်မှ တင်းကျပ်စွာ ပိတ်ဆို့ထားသည်။',
+  },
+  courtyard_gate_padlock: {
+    id: 'courtyard_gate_padlock',
+    kind: 'object',
+    title: 'သံကြိုးနှင့် ကြေးဝါသော့ခလောက်',
+    subtitle: 'အပြင်ဘက်မှ တင်းကျပ်စွာ ခတ်ထားသည်',
+    icon: 'lock',
+    image: '/assets/scenes/compound_iron_gate_inspection.jpg',
+    observation:
+      'လေးလံသော စက်မှုသုံးသံကြိုးကြီးများသည် ဂိတ်တံခါးအလယ်တိုင်နှစ်ခုကို ရစ်ပတ်ထားပြီး ဟောင်းနွမ်းနေသော ကြေးဝါသော့ခလောက်ကြီးဖြင့် အပြင်ဘက်မှ သော့ခတ်ထားသည်။',
+  },
+  courtyard_gate_sign: {
+    id: 'courtyard_gate_sign',
+    kind: 'object',
+    title: 'သံကြွေသတိပေးဆိုင်းဘုတ်',
+    subtitle: 'ကျောင်းဝင်းအတွင်း ခွင့်ပြုချက်မရှိဘဲ မဝင်ရ',
+    icon: 'file_text',
+    image: '/assets/scenes/compound_iron_gate_inspection.jpg',
+    observation:
+      'သံချေးတက်အနားသတ်များနှင့် မိုးရေစီးကြောင်းများ ထင်ဟပ်နေသည့် အဖြူရောင်သံကြွေဆိုင်းဘုတ် — "ကျောင်းဝင်းအတွင်း ခွင့်ပြုချက်မရှိဘဲ မဝင်ရ" ဟု ရေးသားထားသည်။',
   },
   courtyard_banyan_tree: {
     id: 'courtyard_banyan_tree',
@@ -829,6 +849,56 @@ export const INSPECTION_REGISTRY: Record<string, InspectableEntry> = {
     observation:
       'မိုးရေစိုရွှဲနေသည့် ရွက်ဖျင်အိတ်ဟောင်းတစ်လုံးနှင့် မြေအောက်ခန်းနံရံဘေးတွင် ပြန့်ကျဲနေသော ၁၉၉၈ ခုနှစ် မှတ်စုစာအုပ်အချို့။',
   },
+  garage_drain_valve: {
+    id: 'garage_drain_valve',
+    kind: 'object',
+    title: 'မြေအောက် ရေနုတ်အဆို့ရှင်ဘီး',
+    subtitle: 'သံချေးတက်နေသော ရေဖောက်ဘီး',
+    icon: 'lock',
+    image: '/assets/scenes/garage_subterranean_rain_submerged.jpg',
+    observation:
+      'ကွန်ကရစ်တိုင်ပေါ်တွင် တပ်ဆင်ထားသည့် သံမဏိရေနုတ်အဆို့ရှင်ဘီး။ အားစိုက်လှည့်ဖွင့်ပါက မြေအောက်ခန်းတွင်း ရေလျှံမှုများကို စီးဆင်းသွားစေနိုင်သည်။',
+  },
+  garage_tool_cage: {
+    id: 'garage_tool_cage',
+    kind: 'object',
+    title: 'သံဇကာ ကိရိယာလှောင်အိမ်',
+    subtitle: 'သံချိန်းကြိုးများ ချိတ်ဆွဲထားသည်',
+    icon: 'lock',
+    image: '/assets/scenes/garage_subterranean_rain.jpg',
+    observation:
+      'ဘယ်ဘက်ခန်းထဲရှိ သံဇကာလှောင်အိမ်။ အတွင်း၌ သံချေးတက်နေသော ချိန်းကြိုးများနှင့် ချိတ်များ တွဲလောင်းချိတ်ဆွဲထားသည်။',
+  },
+  garage_chainlink_gate: {
+    id: 'garage_chainlink_gate',
+    kind: 'object',
+    title: 'သံဇကာ နောက်ဖေးဂိတ်တံခါး',
+    subtitle: 'သော့ခတ်ပိတ်ထားသည်',
+    icon: 'lock',
+    image: '/assets/scenes/garage_subterranean_rain.jpg',
+    observation:
+      'မြေအောက်ဂိုဒေါင် ညာဘက်ထွက်ပေါက်ရှိ သံဇကာဂိတ်တံခါး။ ကြေးဝါသော့ခလောက်ကြီးဖြင့် ပိတ်ထားပြီး အပြင်ဘက် မိုးရွာနေသော နောက်ဖေးလမ်းကြားကို မြင်နေရသည်။',
+  },
+  garage_toppled_lockers: {
+    id: 'garage_toppled_lockers',
+    kind: 'object',
+    title: 'လဲပြိုနေသော သံလော့ကာဟောင်းများ',
+    subtitle: '၁၉၉၀ ပြည့်လွန်နှစ် စွန့်ပစ်လော့ကာပုံ',
+    icon: 'eye',
+    image: '/assets/scenes/garage_subterranean_rain.jpg',
+    observation:
+      'နောက်ဘက်ထောင့်တွင် စုပုံလဲပြိုနေသည့် သံချေးတက် လော့ကာဟောင်းများ။ ရေစိုမှိုတက်နေပြီး အချို့တံခါးများ ပြုတ်ထွက်နေသည်။',
+  },
+  garage_workbench: {
+    id: 'garage_workbench',
+    kind: 'object',
+    title: 'အဆောင်မှူး၏ သစ်သားစားပွဲခုံ',
+    subtitle: 'ကိရိယာတင်ခုံ',
+    icon: 'eye',
+    image: '/assets/scenes/garage_subterranean_rain.jpg',
+    observation:
+      'မြေအောက်ခန်းအတွင်းရှိ ထူထဲသော သစ်သားစားပွဲခုံ။ အပေါ်တွင် ဓားမကြီးနှင့် သံသွန်းစက်သီးကြီးတို့ တင်ထားသည်။',
+  },
 };
 
 export function resolveInspectableEntry(rawId: string): InspectableEntry {
@@ -862,6 +932,8 @@ export function resolveInspectableEntry(rawId: string): InspectableEntry {
     prayer_placed_candles: 'prayer_altar',
     courtyard_rusty_machete: 'rusty_machete',
     courtyard_iron_pulley: 'iron_pulley',
+    Well_Choking_Vines: 'courtyard_well_vines',
+    Well_Pulley_Rope: 'courtyard_well_pillar',
   };
   const mappedId = aliasMap[rawId] || rawId;
 

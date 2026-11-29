@@ -112,6 +112,10 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
     setNoiseAlertMessage(msg || 'NOISE ALERT • SOUND ECHOED OUTSIDE ROOM 4B');
   }, []);
 
+  const handleCompassBearingChange = useCallback((deg: number) => {
+    setCompassBearing(Math.round(deg) % 360);
+  }, []);
+
   useEffect(() => {
     if (!noiseAlertMessage) return;
     const timer = setTimeout(() => setNoiseAlertMessage(null), 3000);
@@ -141,6 +145,7 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
       >
         <Canvas
           shadows
+          dpr={[1, 1.5]}
           camera={{
             fov: 68,
             near: 0.05,
@@ -165,7 +170,7 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
             onPointerLockChange={handlePointerLockChange}
             onThoughtSubtitle={onThoughtSubtitle}
             onCrouchChange={setIsCrouching}
-            onCompassBearingChange={setCompassBearing}
+            onCompassBearingChange={handleCompassBearingChange}
             onNoiseAlert={handleNoiseAlert}
             caretakerDoorUnlocked={caretakerDoorUnlocked}
             onOpenCaretakerKeypad={onOpenCaretakerKeypad}
@@ -268,6 +273,9 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
         {activeHeldItem && <span className="text-[#c7a458]">P Put Back</span>}
         {equippedItem === 'wooden_stick' && (
           <span className="text-[#c7a458]">LMB Swing Plank</span>
+        )}
+        {activeHeldItem === 'rusty_machete' && (
+          <span className="text-[#c7a458]">LMB Slash Dhama</span>
         )}
       </div>
     </div>

@@ -738,6 +738,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
     setChapter3Completed,
     garageDrained,
     setGarageDrained,
+    drainGarage,
     removeItem,
     advanceToChapter,
     removeInventoryItem,

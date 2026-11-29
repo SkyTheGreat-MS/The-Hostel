@@ -13,6 +13,10 @@ export interface GarageValveMiniGameProps {
   /** Phase 1 physical damage dispatcher; falls back to composure while Phase 1 is unmerged. */
   applyDamage?: (amount: number, type: 'physical' | 'mental', source?: string) => void;
   setComposure?: (val: number | ((prev: number) => number)) => void;
+  /** When true, omits full-screen 2D backdrop images so the live 3D garage water remains visible behind. */
+  overlayMode?: boolean;
+  /** Streams live progress percentage (0-100) so the 3D water level can animate in sync. */
+  onProgressChange?: (pct: number) => void;
 }
 
 type ValveCharacterProfile = ReturnType<typeof getCharacterProfile> & { physicalDefense?: number };
@@ -39,6 +43,8 @@ export const GarageValveMiniGame: React.FC<GarageValveMiniGameProps> = ({
   activeCharacterId,
   applyDamage,
   setComposure,
+  overlayMode = false,
+  onProgressChange,
 }) => {
   const [progress, setProgress] = useState<number>(0);
   const [valveAngle, setValveAngle] = useState<number>(0);
@@ -173,6 +179,7 @@ export const GarageValveMiniGame: React.FC<GarageValveMiniGameProps> = ({
     setProgress(nextProgress);
     setValveAngle((prev) => (prev + 18) % 360);
     progressRef.current = nextProgress;
+    onProgressChange?.(nextProgress);
 
     if (nextProgress >= 50) {
       hasReachedHalfRef.current = true;
@@ -227,6 +234,7 @@ export const GarageValveMiniGame: React.FC<GarageValveMiniGameProps> = ({
         const nextProgress = Math.max(0, progressRef.current - decayAmount);
         progressRef.current = nextProgress;
         setProgress(nextProgress);
+        onProgressChange?.(nextProgress);
 
         // Slightly rotate valve backward to visually represent loss of progress
         setValveAngle((prev) => Math.max(0, prev - decayAmount * 2));
@@ -338,50 +346,54 @@ export const GarageValveMiniGame: React.FC<GarageValveMiniGameProps> = ({
           />
         )}
 
-        {/* Backdrop: Dynamic Cross-Fading Garage Images to Show Live Water Level Receding */}
-        <div className="absolute inset-0 bg-black pointer-events-none">
-          {/* 1. Drained Garage Background (Gains opacity as progress increases) */}
-          <img
-            src="/assets/scenes/garage_subterranean_rain.jpg"
-            alt="ရေခန်းခြောက်ထားသော ကားဂိုဒေါင်နောက်ခံ"
-            className="absolute inset-0 w-full h-full object-cover"
-            style={{ opacity: Math.max(0.15, progress / 100) }}
-            onError={(e) => {
-              e.currentTarget.src = 'assets/scenes/garage_subterranean_rain.jpg';
-            }}
-          />
+        {/* Backdrop: Dynamic Cross-Fading Garage Images (2D) OR Translucent Vignette (3D Live Water Mode) */}
+        {overlayMode ? (
+          <div className="absolute inset-0 bg-[#020504]/55 backdrop-blur-[2px] pointer-events-none" />
+        ) : (
+          <div className="absolute inset-0 bg-black pointer-events-none">
+            {/* 1. Drained Garage Background (Gains opacity as progress increases) */}
+            <img
+              src="/assets/scenes/garage_subterranean_rain.jpg"
+              alt="ရေခန်းခြောက်ထားသော ကားဂိုဒေါင်နောက်ခံ"
+              className="absolute inset-0 w-full h-full object-cover"
+              style={{ opacity: Math.max(0.15, progress / 100) }}
+              onError={(e) => {
+                e.currentTarget.src = 'assets/scenes/garage_subterranean_rain.jpg';
+              }}
+            />
 
-          {/* 2. Submerged Garage Background (Fades out as progress increases) */}
-          <img
-            src="/assets/scenes/garage_subterranean_rain_submerged.jpg"
-            alt="ရေမြုပ်နေသော ကားဂိုဒေါင်နောက်ခံ"
-            className="absolute inset-0 w-full h-full object-cover transition-opacity duration-300"
-            style={{ opacity: Math.max(0, 1 - progress / 90) }}
-            onError={(e) => {
-              e.currentTarget.src = 'assets/scenes/garage_subterranean_rain_submerged.jpg';
-            }}
-          />
+            {/* 2. Submerged Garage Background (Fades out as progress increases) */}
+            <img
+              src="/assets/scenes/garage_subterranean_rain_submerged.jpg"
+              alt="ရေမြုပ်နေသော ကားဂိုဒေါင်နောက်ခံ"
+              className="absolute inset-0 w-full h-full object-cover transition-opacity duration-300"
+              style={{ opacity: Math.max(0, 1 - progress / 90) }}
+              onError={(e) => {
+                e.currentTarget.src = 'assets/scenes/garage_subterranean_rain_submerged.jpg';
+              }}
+            />
 
-          {/* 3. Physical Water Overlay (Height drops dynamically with drainage stages) */}
-          <div
-            className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#04120e]/95 via-[#08221b]/80 to-transparent transition-all duration-300 pointer-events-none"
-            style={{
-              height: `${stageInfo.waterHeightPct}%`,
-              opacity: stageInfo.waterHeightPct > 0 ? 0.95 : 0,
-            }}
-          >
-            {/* Water Surface Ripple / Siphon Vortex Line */}
-            {stageInfo.swirlOpacity > 0 && (
-              <div
-                className="absolute top-0 inset-x-0 h-4 bg-gradient-to-r from-transparent via-cyan-400/40 to-transparent animate-pulse"
-                style={{ opacity: stageInfo.swirlOpacity }}
-              />
-            )}
+            {/* 3. Physical Water Overlay (Height drops dynamically with drainage stages) */}
+            <div
+              className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#04120e]/95 via-[#08221b]/80 to-transparent transition-all duration-300 pointer-events-none"
+              style={{
+                height: `${stageInfo.waterHeightPct}%`,
+                opacity: stageInfo.waterHeightPct > 0 ? 0.95 : 0,
+              }}
+            >
+              {/* Water Surface Ripple / Siphon Vortex Line */}
+              {stageInfo.swirlOpacity > 0 && (
+                <div
+                  className="absolute top-0 inset-x-0 h-4 bg-gradient-to-r from-transparent via-cyan-400/40 to-transparent animate-pulse"
+                  style={{ opacity: stageInfo.swirlOpacity }}
+                />
+              )}
+            </div>
+
+            {/* Atmospheric Darkening & Vignette Overlay */}
+            <div className="absolute inset-0 bg-black/75 backdrop-blur-[2px]" />
           </div>
-
-          {/* Atmospheric Darkening & Vignette Overlay */}
-          <div className="absolute inset-0 bg-black/75 backdrop-blur-[2px]" />
-        </div>
+        )}
 
         {/* Step Back / Close Button in Header */}
         <button

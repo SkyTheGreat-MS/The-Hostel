@@ -1,6 +1,166 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { X } from 'lucide-react';
 import { sound } from '../engine/audioEngine';
+
+export interface RadioTunerModalProps {
+  isOpen: boolean;
+  onClose?: () => void;
+  onTuned: () => void;
+  setActiveMonologue?: (message: string | null) => void;
+}
+
+const MIN_FREQ = 88.0;
+const MAX_FREQ = 108.0;
+const LOCK_MIN = 104.1;
+const LOCK_MAX = 104.3;
+
+export const RadioTunerModal: React.FC<RadioTunerModalProps> = ({
+  isOpen,
+  onClose,
+  onTuned,
+  setActiveMonologue,
+}) => {
+  const [frequency, setFrequency] = useState(88.0);
+  const [isLocked, setIsLocked] = useState(false);
+  const lastClickFreq = useRef<number>(Math.floor(88.0));
+  const sliderRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setFrequency(88.0);
+    setIsLocked(false);
+    lastClickFreq.current = 88;
+    sound.playRadioStaticBurst();
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !onClose) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Escape' && !isLocked) {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [isOpen, isLocked, onClose]);
+
+  const handleSliderChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (isLocked) return;
+    const val = parseFloat(e.target.value);
+    setFrequency(val);
+
+    const wholeNum = Math.floor(val);
+    if (wholeNum !== lastClickFreq.current) {
+      lastClickFreq.current = wholeNum;
+      sound.playDialClick();
+      sound.playRadioStaticBurst();
+    }
+  };
+
+  const handleSliderRelease = () => {
+    if (isLocked) return;
+    if (frequency >= LOCK_MIN && frequency <= LOCK_MAX) {
+      setFrequency(104.2);
+      setIsLocked(true);
+      sound.playRadioBallad();
+      setActiveMonologue?.(
+        '— ဆူညံနေသော လှိုင်းသံများ ပျောက်ကွယ်သွားပြီး သာယာငြိမ့်ညောင်းသော ဂစ်တာသံစဉ် ထွက်ပေါ်လာကာ... မိုးသည်းထန်နေသော အမှောင်ထုထဲ ပျံ့လွင့်သွားသည်။ —'
+      );
+      setTimeout(() => {
+        onTuned();
+      }, 1100);
+    }
+  };
+
+  const sliderPercent = ((frequency - MIN_FREQ) / (MAX_FREQ - MIN_FREQ)) * 100;
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.96 }}
+          className="relative w-80 rounded-none bg-[#060b08]/96 p-5 text-center backdrop-blur-md shadow-2xl"
+        >
+          {onClose && !isLocked && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="absolute top-3 right-3 p-1 rounded-none text-[#6ea889] hover:text-[#e0f0e7] cursor-pointer transition-colors"
+              aria-label="Close radio tuner"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+
+          <div className="mb-1 font-mono text-[10px] uppercase tracking-widest text-[#447d60]">
+            FM Band • 88–108 MHz
+          </div>
+
+          {/* Frequency Readout */}
+          <div
+            className={`mb-5 font-mono tabular-nums text-3xl tracking-wider transition-colors duration-300 ${
+              isLocked ? 'text-[#6ea889]' : 'text-[#d9eadf]'
+            }`}
+          >
+            {frequency.toFixed(1)} <span className="text-sm text-[#8fa89b]">MHz</span>
+          </div>
+
+          {/* Analog Slider Track */}
+          <div className="relative mb-3 h-8">
+            <div className="absolute left-0 top-1/2 h-1.5 w-full -translate-y-1/2 rounded-none bg-[#112319]" />
+            <div
+              className="absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-none transition-all duration-75"
+              style={{
+                width: `${sliderPercent}%`,
+                background: isLocked
+                  ? 'linear-gradient(90deg, #29543e, #6ea889)'
+                  : 'linear-gradient(90deg, #193828, #447d60)',
+              }}
+            />
+            {[88, 92, 96, 100, 104, 108].map((tick) => {
+              const pos = ((tick - MIN_FREQ) / (MAX_FREQ - MIN_FREQ)) * 100;
+              return (
+                <div
+                  key={tick}
+                  className="absolute top-1/2 h-3 w-px -translate-y-1/2 bg-[#447d60]/50"
+                  style={{ left: `${pos}%` }}
+                />
+              );
+            })}
+            <input
+              ref={sliderRef}
+              type="range"
+              min={MIN_FREQ}
+              max={MAX_FREQ}
+              step={0.1}
+              value={frequency}
+              onChange={handleSliderChange}
+              onMouseUp={handleSliderRelease}
+              onTouchEnd={handleSliderRelease}
+              disabled={isLocked}
+              className="absolute inset-0 h-full w-full cursor-grab active:cursor-grabbing appearance-none bg-transparent [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:rounded-none [&::-webkit-slider-thumb]:bg-[#6ea889] [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:rounded-none [&::-moz-range-thumb]:bg-[#6ea889]"
+            />
+          </div>
+
+          {/* Band labels */}
+          <div className="flex justify-between px-1 font-mono text-[9px] text-[#447d60]/80 tabular-nums">
+            <span>88</span>
+            <span>92</span>
+            <span>96</span>
+            <span>100</span>
+            <span>104</span>
+            <span>108</span>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};
 
 export interface RadioBenchInspectionViewProps {
   inventory: string[];
@@ -23,18 +183,8 @@ export const RadioBenchInspectionView: React.FC<RadioBenchInspectionViewProps> =
 }) => {
   const [showBatteryPrompt, setShowBatteryPrompt] = useState(false);
   const [isTuning, setIsTuning] = useState(false);
-  const [frequency, setFrequency] = useState(88.0);
   const [hoveredHotspot, setHoveredHotspot] = useState<{ text: string; x: number; y: number } | null>(null);
-  const [isLocked, setIsLocked] = useState(false);
   const staticAudioRef = useRef<HTMLAudioElement | null>(null);
-  const lastClickFreq = useRef<number>(Math.floor(88.0));
-  const sliderRef = useRef<HTMLInputElement>(null);
-
-  const MIN_FREQ = 80.0;
-  const MAX_FREQ = 120.0;
-  const TARGET_FREQ = 104.2;
-  const LOCK_MIN = 104.1;
-  const LOCK_MAX = 104.3;
 
   const startStaticLoop = useCallback(() => {
     sound.playRadioStaticBurst();
@@ -98,43 +248,6 @@ export const RadioBenchInspectionView: React.FC<RadioBenchInspectionViewProps> =
     startStaticLoop();
   };
 
-  const handleSliderChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (isLocked) return;
-    const val = parseFloat(e.target.value);
-    setFrequency(val);
-
-    if (!staticAudioRef.current) startStaticLoop();
-
-    const wholeNum = Math.floor(val);
-    if (wholeNum !== lastClickFreq.current) {
-      lastClickFreq.current = wholeNum;
-      sound.playDialClick();
-    }
-
-    if (staticAudioRef.current) {
-      const inProximity = val >= 102.0 && val <= 106.0;
-      staticAudioRef.current.volume = inProximity ? 0.12 : 0.25;
-    }
-  };
-
-  const handleSliderRelease = () => {
-    if (isLocked) return;
-    if (frequency >= LOCK_MIN && frequency <= LOCK_MAX) {
-      setIsLocked(true);
-      stopStaticLoop();
-      sound.playRadioBallad();
-      setActiveMonologue(
-        '— ဆူညံနေသော လှိုင်းသံများ ပျောက်ကွယ်သွားပြီး သာယာငြိမ့်ညောင်းသော ဂစ်တာသံစဉ် ထွက်ပေါ်လာကာ... မိုးသည်းထန်နေသော အမှောင်ထုထဲ ပျံ့လွင့်သွားသည်။ —'
-      );
-      setTimeout(() => {
-        setIsTuning(false);
-        onTuned();
-      }, 1500);
-    }
-  };
-
-  const sliderPercent = ((frequency - MIN_FREQ) / (MAX_FREQ - MIN_FREQ)) * 100;
-
   const batteryCompartmentTooltip = radioHasBatteries
     ? 'ဓာတ်ခဲထည့်သည့်အပေါက် (ဓာတ်အားပြည့်)'
     : 'ဓာတ်ခဲထည့်သည့်အပေါက်ကို စစ်ဆေးမည်';
@@ -167,10 +280,10 @@ export const RadioBenchInspectionView: React.FC<RadioBenchInspectionViewProps> =
 
           {/* Tuning Dial - Center frequency knob */}
           <ellipse
-            cx="53"   // center x-coordinate
-            cy="40"   // center y-coordinat
+            cx="53"
+            cy="40"
             rx="8"
-            ry="16"   // radius
+            ry="16"
             className="pointer-events-auto cursor-pointer fill-transparent hover:fill-emerald-500/15 stroke-transparent hover:stroke-emerald-400 hover:stroke-[0.8] hover:[stroke-dasharray:2,2] transition-all duration-200"
             onMouseEnter={() => {
               sound.playMenuHover();
@@ -208,74 +321,23 @@ export const RadioBenchInspectionView: React.FC<RadioBenchInspectionViewProps> =
         )}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {isTuning && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.96 }}
-            className="absolute left-1/2 top-1/2 z-40 w-80 -translate-x-1/2 -translate-y-1/2 rounded-none bg-[#08100c]/95 p-5 text-center backdrop-blur-md"
-          >
-            {/* Frequency Readout */}
-            <div className={`mb-5 font-mono tabular-nums text-3xl tracking-wider transition-colors duration-300 ${isLocked ? 'text-emerald-400' : 'text-[#d9eadf]'}`}>
-              {frequency.toFixed(1)} <span className="text-sm text-[#8fa89b]">AM kHz</span>
-            </div>
-
-            {/* Analog Slider Track */}
-            <div className="relative mb-3 h-8">
-              {/* Track background */}
-              <div className="absolute left-0 top-1/2 h-1.5 w-full -translate-y-1/2 rounded-none bg-[#1a2b22]" />
-
-              {/* Filled portion */}
-              <div
-                className="absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-none transition-all duration-75"
-                style={{
-                  width: `${sliderPercent}%`,
-                  background: isLocked
-                    ? 'linear-gradient(90deg, #385443, #4ade80)'
-                    : 'linear-gradient(90deg, #385443, #587867)',
-                }}
-              />
-
-              {/* Tick marks */}
-              {[80, 90, 100, 110, 120].map((tick) => {
-                const pos = ((tick - MIN_FREQ) / (MAX_FREQ - MIN_FREQ)) * 100;
-                return (
-                  <div
-                    key={tick}
-                    className="absolute top-1/2 h-3 w-px -translate-y-1/2 bg-[#4a7a60]/40"
-                    style={{ left: `${pos}%` }}
-                  />
-                );
-              })}
-
-              {/* Native range input (invisible, handles drag) */}
-              <input
-                ref={sliderRef}
-                type="range"
-                min={MIN_FREQ}
-                max={MAX_FREQ}
-                step={0.1}
-                value={frequency}
-                onChange={handleSliderChange}
-                onMouseUp={handleSliderRelease}
-                onTouchEnd={handleSliderRelease}
-                disabled={isLocked}
-                className="absolute inset-0 h-full w-full cursor-grab active:cursor-grabbing appearance-none bg-transparent [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-5 [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:rounded-none [&::-webkit-slider-thumb]:bg-emerald-400 [&::-moz-range-thumb]:h-5 [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:rounded-none [&::-moz-range-thumb]:bg-emerald-400"
-              />
-            </div>
-
-            {/* Band labels */}
-            <div className="flex justify-between px-1 font-mono text-[9px] text-[#4a7a60]/60">
-              <span>80</span>
-              <span>90</span>
-              <span>100</span>
-              <span>110</span>
-              <span>120</span>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {isTuning && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center">
+          <RadioTunerModal
+            isOpen={isTuning}
+            onClose={() => {
+              stopStaticLoop();
+              setIsTuning(false);
+            }}
+            onTuned={() => {
+              stopStaticLoop();
+              setIsTuning(false);
+              onTuned();
+            }}
+            setActiveMonologue={setActiveMonologue}
+          />
+        </div>
+      )}
     </div>
   );
 };

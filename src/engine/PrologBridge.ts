@@ -25,6 +25,8 @@ export interface PrologBridgeState {
   desk4bLooted?: boolean;
   mayResolved?: boolean;
   key14OnFloor?: boolean;
+  radioHasBatteries?: boolean;
+  radioTuned?: boolean;
 }
 
 /**
@@ -86,6 +88,8 @@ class PrologBridgeService {
     desk4bLooted: false,
     mayResolved: false,
     key14OnFloor: false,
+    radioHasBatteries: false,
+    radioTuned: false,
   };
 
   constructor() {
@@ -123,6 +127,8 @@ class PrologBridgeService {
       desk4bLooted: false,
       mayResolved: false,
       key14OnFloor: false,
+      radioHasBatteries: false,
+      radioTuned: false,
     };
   }
 
@@ -172,6 +178,14 @@ class PrologBridgeService {
       if (combined.key14OnFloor) {
         this.state.key14OnFloor = true;
         this.inMemoryFacts.add('floor_has(key_14)');
+      }
+      if (combined.radioHasBatteries) {
+        this.state.radioHasBatteries = true;
+        this.inMemoryFacts.add('radio_has_batteries');
+      }
+      if (combined.radioTuned) {
+        this.state.radioTuned = true;
+        this.inMemoryFacts.add('radio_tuned');
       }
       if (combined.wellRootsSevered) {
         this.state.wellRootsSevered = true;
@@ -766,6 +780,54 @@ class PrologBridgeService {
       this.inMemoryFacts.add('balcony_door_opened');
       try {
         await assertPrologFact('balcony_door_opened');
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'insert_radio_batteries') {
+      this.state.radioHasBatteries = true;
+      this.inMemoryFacts.add('radio_has_batteries');
+      this.inMemoryFacts.delete('player_has(battery_pair)');
+      this.state.inventory = this.state.inventory.filter((i) => i !== 'battery_pair');
+      try {
+        await assertPrologFact('radio_has_batteries');
+        await retractAllProlog('player_has(battery_pair)');
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'tune_radio_1042') {
+      this.state.radioHasBatteries = true;
+      this.state.radioTuned = true;
+      this.inMemoryFacts.add('radio_has_batteries');
+      this.inMemoryFacts.add('radio_tuned');
+      try {
+        await assertPrologFact('radio_has_batteries');
+        await assertPrologFact('radio_tuned');
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'resolve_balcony_may') {
+      this.state.mayResolved = true;
+      this.state.key14OnFloor = false;
+      this.inMemoryFacts.add('may_resolved');
+      this.inMemoryFacts.delete('floor_has(key_14)');
+      this.inMemoryFacts.add('player_has(key_14)');
+      this.inMemoryFacts.delete('player_has(letter_ko_zaw)');
+      this.inMemoryFacts.delete('player_has(clue_letter_4b)');
+      this.state.inventory = this.state.inventory.filter(
+        (i) => i !== 'letter_ko_zaw' && i !== 'clue_letter_4b'
+      );
+      if (!this.state.inventory.includes('key_14')) {
+        this.state.inventory.push('key_14');
+      }
+      try {
+        await assertPrologFact('may_resolved');
+        await assertPrologFact('player_has(key_14)');
+        await retractAllProlog('floor_has(key_14)');
+        await retractAllProlog('player_has(letter_ko_zaw)');
+        await retractAllProlog('player_has(clue_letter_4b)');
       } catch {}
       return true;
     }

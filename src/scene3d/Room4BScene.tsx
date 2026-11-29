@@ -93,14 +93,23 @@ export type InteractiveTargetId =
   | 'dorm_plaque_4za'
   | 'dorm_plaque_4nya'
   | 'courtyard_gate'
+  | 'courtyard_gate_padlock'
+  | 'courtyard_gate_sign'
   | 'courtyard_banyan_tree'
   | 'courtyard_stone_well'
   | 'courtyard_well_vines'
+  | 'Well_Choking_Vines'
+  | 'Well_Pulley_Rope'
   | 'courtyard_well_pillar'
   | 'courtyard_garage_bicycles'
   | 'courtyard_rusty_machete'
   | 'courtyard_iron_pulley'
-  | 'courtyard_props';
+  | 'courtyard_props'
+  | 'garage_drain_valve'
+  | 'garage_tool_cage'
+  | 'garage_chainlink_gate'
+  | 'garage_toppled_lockers'
+  | 'garage_workbench';
 
 export type PromptIconType = 'eye' | 'door_open' | 'lock' | 'file_text' | 'hammer' | 'compass';
 
@@ -209,14 +218,23 @@ const INTERACTIVE_NAMES = new Set<InteractiveTargetId>([
   'dorm_plaque_4za',
   'dorm_plaque_4nya',
   'courtyard_gate',
+  'courtyard_gate_padlock',
+  'courtyard_gate_sign',
   'courtyard_banyan_tree',
   'courtyard_stone_well',
   'courtyard_well_vines',
+  'Well_Choking_Vines',
+  'Well_Pulley_Rope',
   'courtyard_well_pillar',
   'courtyard_garage_bicycles',
   'courtyard_rusty_machete',
   'courtyard_iron_pulley',
   'courtyard_props',
+  'garage_drain_valve',
+  'garage_tool_cage',
+  'garage_chainlink_gate',
+  'garage_toppled_lockers',
+  'garage_workbench',
 ]);
 
 interface DormRoomMetadata {
@@ -332,11 +350,80 @@ const BOX_SLIDE_DISTANCE = 0.45;
 const BOX_SLIDE_DURATION = 0.5;
 const BOX_LID_OPEN_ANGLE = -(105 * Math.PI) / 180;
 const COMPASS_PICKUP_DURATION = 0.4;
-const SWING_WINDUP_DURATION = 0.12;
-const SWING_STRIKE_DURATION = 0.08;
-const SWING_HITSTOP_DURATION = 0.045;
-const SWING_RECOVER_DURATION = 0.25;
-const PLANK_REACH_METERS = 2.0;
+const SWING_WINDUP_DURATION = 0.06;
+const SWING_STRIKE_DURATION = 0.11;
+const SWING_HITSTOP_DURATION = 0.04;
+const SWING_RECOVER_DURATION = 0.22;
+const COMBO_RESET_WINDOW_MS = 1150;
+const PLANK_REACH_METERS = 2.15;
+const MACHETE_REACH_METERS = 2.65;
+const VINE_HITS_REQUIRED = 3;
+const WELL_VINES_CENTER = new THREE.Vector3(-15.6, -0.65, -21.0);
+
+interface MeleePoseAngles {
+  pitch: number;
+  yaw: number;
+  roll: number;
+  x: number;
+  y: number;
+  z: number;
+}
+
+interface MeleeSwingKeyframes {
+  windup: MeleePoseAngles;
+  strike: MeleePoseAngles;
+  camRollKick: number;
+  fovKick: number;
+}
+
+// 3-hit alternating FPS melee combo shared across Wooden Plank & Dhama Machete:
+// 0: Diagonal Top-Right -> Bottom-Left
+// 1: Horizontal Backhand Left -> Right
+// 2: Overhead Vertical Cleave
+const MELEE_COMBO_ARCS: readonly MeleeSwingKeyframes[] = [
+  {
+    windup: { pitch: 20, yaw: -16, roll: -20, x: 0.055, y: 0.065, z: 0.05 },
+    strike: { pitch: -68, yaw: 42, roll: 54, x: -0.22, y: -0.1, z: -0.21 },
+    camRollKick: -0.022,
+    fovKick: -1.5,
+  },
+  {
+    windup: { pitch: -10, yaw: 34, roll: 44, x: -0.16, y: -0.02, z: 0.05 },
+    strike: { pitch: -18, yaw: -46, roll: -56, x: 0.14, y: 0.02, z: -0.22 },
+    camRollKick: 0.024,
+    fovKick: -1.6,
+  },
+  {
+    windup: { pitch: 38, yaw: 4, roll: -6, x: -0.02, y: 0.14, z: 0.06 },
+    strike: { pitch: -82, yaw: 8, roll: 12, x: -0.08, y: -0.15, z: -0.24 },
+    camRollKick: -0.016,
+    fovKick: -2.2,
+  },
+];
+
+const ZERO_MELEE_POSE: Readonly<MeleePoseAngles> = {
+  pitch: 0,
+  yaw: 0,
+  roll: 0,
+  x: 0,
+  y: 0,
+  z: 0,
+};
+
+function lerpMeleePose(
+  out: MeleePoseAngles,
+  from: MeleePoseAngles,
+  to: MeleePoseAngles,
+  alpha: number,
+  angleScale = 1
+): void {
+  out.pitch = THREE.MathUtils.lerp(from.pitch * angleScale, to.pitch * angleScale, alpha);
+  out.yaw = THREE.MathUtils.lerp(from.yaw * angleScale, to.yaw * angleScale, alpha);
+  out.roll = THREE.MathUtils.lerp(from.roll * angleScale, to.roll * angleScale, alpha);
+  out.x = THREE.MathUtils.lerp(from.x, to.x, alpha);
+  out.y = THREE.MathUtils.lerp(from.y, to.y, alpha);
+  out.z = THREE.MathUtils.lerp(from.z, to.z, alpha);
+}
 
 // Spiritual anomaly / objective coordinates in Three.js space for handheld brass compass
 const COMPASS_OBJECTIVES = {
@@ -345,6 +432,41 @@ const COMPASS_OBJECTIVES = {
   bathroomMirrors: new THREE.Vector3(-27.55, 1.5, -6.96),
   downstairsCage: new THREE.Vector3(-23.35, -0.3, -9.86),
 };
+const COMPASS_OBJECTIVE_LIST = [
+  COMPASS_OBJECTIVES.prayerAltar,
+  COMPASS_OBJECTIVES.bathroomMirrors,
+  COMPASS_OBJECTIVES.downstairsCage,
+];
+
+interface CorridorPeekSpot {
+  id: string;
+  pos: [number, number, number];
+  rotY: number;
+  headWorld: [number, number, number];
+}
+
+const CORRIDOR_PEEK_SPOTS: readonly CorridorPeekSpot[] = [
+  { id: 'room4b', pos: [0.36, 0, -2.52], rotY: 0, headWorld: [0.1, 1.44, -2.74] },
+  { id: 'washroom', pos: [-25.98, 0, -4.26], rotY: -Math.PI / 2, headWorld: [-25.72, 1.44, -3.96] },
+  { id: 'stairwell', pos: [-22.74, 0, -5.08], rotY: Math.PI, headWorld: [-23.02, 1.44, -4.86] },
+  { id: 'dorm_4f', pos: [-19.21, 0, -5.08], rotY: Math.PI, headWorld: [-18.92, 1.44, -4.86] },
+  { id: 'dorm_4d', pos: [-11.81, 0, -5.08], rotY: Math.PI, headWorld: [-11.52, 1.44, -4.86] },
+  { id: 'dorm_4a', pos: [-4.41, 0, -5.08], rotY: Math.PI, headWorld: [-4.12, 1.44, -4.86] },
+  { id: 'dorm_4h', pos: [8.11, 0, -2.52], rotY: 0, headWorld: [7.82, 1.44, -2.74] },
+  { id: 'dorm_4j', pos: [15.51, 0, -2.52], rotY: 0, headWorld: [15.22, 1.44, -2.74] },
+  { id: 'caretaker', pos: [18.39, 0, -5.08], rotY: Math.PI, headWorld: [18.68, 1.44, -4.86] },
+  { id: 'lockers', pos: [23.04, 0, -5.08], rotY: Math.PI, headWorld: [23.32, 1.44, -4.86] },
+  { id: 'prayer', pos: [24.46, 0, -2.52], rotY: 0, headWorld: [24.18, 1.44, -2.74] },
+];
+
+function isHierarchyVisible(obj: THREE.Object3D | null): boolean {
+  let curr: THREE.Object3D | null = obj;
+  while (curr) {
+    if (!curr.visible) return false;
+    curr = curr.parent;
+  }
+  return true;
+}
 
 function resolveInteractiveId(obj: THREE.Object3D | null): InteractiveTargetId | null {
   let curr: THREE.Object3D | null = obj;
@@ -503,6 +625,10 @@ const RainField: React.FC = () => {
   );
 };
 
+useGLTF.preload('/models/hostel_floor.glb');
+useGLTF.preload('/models/may_enraged.glb');
+useGLTF.preload('/models/may_normal.glb');
+
 export const Room4BScene: React.FC<Room4BSceneProps> = ({
   isInteractionPaused,
   activeHeldItem: controlledHeldItem,
@@ -586,6 +712,9 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     setWellPulleyRigged,
     wellRopeRigged,
     setWellRopeRigged,
+    garageDrained,
+    setGarageDrained,
+    drainGarage,
     pickupGarageItem,
     doorUnlocked,
     setDoorUnlocked,
@@ -726,6 +855,26 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         } else if (name.startsWith('mat_wet_courtyard_concrete')) {
           std.roughness = 0.14;
           std.metalness = 0.22;
+        } else if (name.startsWith('mat_garage_wire_mesh')) {
+          std.transparent = true;
+          std.alphaTest = 0.35;
+          std.side = THREE.DoubleSide;
+          std.depthWrite = true;
+          std.roughness = 0.52;
+          std.metalness = 0.72;
+        } else if (name.startsWith('mat_garage_tube_lit')) {
+          std.emissive.set('#8ce8b6');
+          std.emissiveIntensity = 1.9;
+        } else if (name.startsWith('mat_garage_drip')) {
+          std.transparent = true;
+          std.opacity = 0.74;
+          std.roughness = 0.06;
+        } else if (name.startsWith('mat_banyan_leaf_cluster')) {
+          std.transparent = true;
+          std.alphaTest = 0.35;
+          std.side = THREE.DoubleSide;
+          std.depthWrite = true;
+          std.roughness = 0.78;
         } else if (std.metalness > 0.65 && !name.startsWith('mat_aged_brass')) {
           std.metalness = 0.55;
         }
@@ -873,6 +1022,19 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           const m = child as THREE.Mesh;
           m.geometry = m.geometry.clone();
           m.geometry.translate(24.17, 1.60, 9.86);
+          m.geometry.computeBoundingBox();
+          m.geometry.computeBoundingSphere();
+          m.frustumCulled = false;
+        }
+      });
+    }
+    const garageDrainValve = getPart('garage_drain_valve');
+    if (garageDrainValve) {
+      garageDrainValve.traverse((child) => {
+        if ((child as THREE.Mesh).isMesh) {
+          const m = child as THREE.Mesh;
+          m.geometry = m.geometry.clone();
+          m.geometry.translate(20.62, 2.98, 26.80);
           m.geometry.computeBoundingBox();
           m.geometry.computeBoundingSphere();
           m.frustumCulled = false;
@@ -1034,16 +1196,29 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       courtyardHostelFacade: getPart('courtyard_hostel_facade'),
       courtyardGarageRamp: getPart('courtyard_garage_ramp'),
       courtyardGarageBicycles: getPart('courtyard_garage_bicycles'),
+      garageWarehouseShell: getPart('garage_warehouse_shell'),
+      garagePipesAndTubes: getPart('garage_pipes_and_tubes'),
+      garageToolCage: getPart('garage_tool_cage'),
+      garageChainlinkGate: getPart('garage_chainlink_gate'),
+      garageWorkbench: getPart('garage_workbench'),
+      garageDrainValve,
+      garageToppledLockers: getPart('garage_toppled_lockers'),
+      garageWetPapers: getPart('garage_wet_papers'),
       courtyardRustyMachete: getPart('courtyard_rusty_machete'),
       courtyardIronPulley: getPart('courtyard_iron_pulley'),
       courtyardFenceWall: getPart('courtyard_fence_wall'),
       courtyardGate: getPart('courtyard_gate'),
+      courtyardGatePadlock: getPart('courtyard_gate_padlock'),
+      courtyardGateSign: getPart('courtyard_gate_sign'),
       courtyardStreetlamps: getPart('courtyard_streetlamps'),
+      courtyardStreetVista: getPart('courtyard_street_vista'),
+      courtyardStreetLampsGlow: getPart('courtyard_street_lamps_glow'),
       courtyardBanyanTree: getPart('courtyard_banyan_tree'),
       courtyardStoneWell: getPart('courtyard_stone_well'),
       courtyardWellPillar: getPart('courtyard_well_pillar'),
-      courtyardWellVines: getPart('courtyard_well_vines'),
-      courtyardWellHangingRope: getPart('courtyard_well_hanging_rope'),
+      courtyardWellVines: getPart('Well_Choking_Vines') || getPart('courtyard_well_vines'),
+      courtyardWellHangingRope:
+        getPart('Well_Pulley_Rope') || getPart('courtyard_well_hanging_rope'),
       courtyardProps: getPart('courtyard_props'),
       courtyardBoundaryCollider,
       // Lockers Room (North-East)
@@ -1141,13 +1316,24 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   const macheteRaiseRef = useRef(0);
   const ropeRaiseRef = useRef(0);
   const pulleyRaiseRef = useRef(0);
-  const macheteSwingTimerRef = useRef(0);
   const bellSwingTimerRef = useRef(0);
   const matchSparkTimerRef = useRef(0);
   const isBalconyRainPlayingRef = useRef(false);
   const stairwellGateBodyRef = useRef<RapierRigidBody | null>(null);
   const stairwellGateAngleRef = useRef(stairwayGateUnlocked ? Math.PI * 0.56 : 0);
   const ch3TransitionTriggeredRef = useRef(currentChapter >= 3);
+  const garageWaterMeshRef = useRef<THREE.Mesh | null>(null);
+  const garageRampWaterMeshRef = useRef<THREE.Mesh | null>(null);
+  const garageWaterMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+  const garageRampWaterMatRef = useRef<THREE.MeshStandardMaterial | null>(null);
+  const garageValveWheelRef = useRef<THREE.Group | null>(null);
+  const garageDrainProgressRef = useRef<number>(garageDrained ? 100 : 0);
+  const garageValveTargetRotRef = useRef<number>(0);
+  const garageValveLastTapRef = useRef<number>(0);
+  const garageDrainCompletingRef = useRef<boolean>(false);
+  const [garageDrainPct, setGarageDrainPct] = useState<number>(garageDrained ? 100 : 0);
+  const garageLight1Ref = useRef<THREE.PointLight | null>(null);
+  const garageLight2Ref = useRef<THREE.PointLight | null>(null);
 
   // Enraged May Doorway-Peeking Encounter Rig & State
   const mayRig = useMemo(() => {
@@ -1157,6 +1343,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
         mesh.frustumCulled = false;
+        mesh.castShadow = false;
         const mList = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         const clonedList = mList.map((m) => {
           const cm = m.clone() as THREE.MeshStandardMaterial;
@@ -1199,6 +1386,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
         mesh.frustumCulled = false;
+        mesh.castShadow = false;
         const mList = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         const clonedList = mList.map((m) => {
           const cm = m.clone() as THREE.MeshStandardMaterial;
@@ -1220,6 +1408,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
         mesh.frustumCulled = false;
+        mesh.castShadow = false;
         const mList = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         const clonedList = mList.map((m) => {
           const cm = m.clone() as THREE.MeshStandardMaterial;
@@ -1248,6 +1437,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     return { scene: cloned, mats };
   }, [mayNormalGltf]);
 
+  const mayBalconyWrapperRef = useRef<THREE.Group | null>(null);
   const mayBalconyEnragedGroupRef = useRef<THREE.Group | null>(null);
   const mayBalconyNormalGroupRef = useRef<THREE.Group | null>(null);
   const mayBalconyLightRef = useRef<THREE.PointLight | null>(null);
@@ -1394,8 +1584,10 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     Boolean(hasWoodenBat || inventory.includes('wooden_bat'))
   );
   const isStickRaised = activeHeldItem === 'wooden_bat';
+  const isMacheteRaised = activeHeldItem === 'rusty_machete';
   const isCompassRaised = activeHeldItem === 'magnetic_compass';
   const isStickEquipped = hasStickInInventory && isStickRaised;
+  const isMacheteEquipped = inventory.includes('rusty_machete') && isMacheteRaised;
   const [isCompassCollected, setIsCompassCollected] = useState<boolean>(() =>
     Boolean(hasMagneticCompass || inventory.includes('magnetic_compass'))
   );
@@ -1455,7 +1647,16 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   const swingElapsedRef = useRef(0);
   const hitstopRemainingRef = useRef(0);
   const swingImpactCheckedRef = useRef(false);
-  const swingPoseRef = useRef({ pitch: 0, yaw: 0, roll: 0, x: 0, y: 0, z: 0 });
+  const swingPoseRef = useRef<MeleePoseAngles>({ pitch: 0, yaw: 0, roll: 0, x: 0, y: 0, z: 0 });
+  const swingComboIndexRef = useRef(0);
+  const activeComboStepRef = useRef(0);
+  const lastSwingTimeRef = useRef(0);
+  const activeMeleeWeaponRef = useRef<'wooden_bat' | 'rusty_machete' | null>(null);
+  const meleeCamRollRef = useRef(0);
+  const meleeCamFovKickRef = useRef(0);
+  const baseCameraFovRef = useRef<number | null>(null);
+  const vineSlashHitsRef = useRef(0);
+  const [vineHitsDone, setVineHitsDone] = useState(0);
   const cameraShakeRef = useRef(0);
   const walkBobPhaseRef = useRef(0);
   const clueReliefClaimedRef = useRef(Boolean(desk4bLooted));
@@ -1511,8 +1712,107 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   const moveVec = useMemo(() => new THREE.Vector3(), []);
   const upAxis = useMemo(() => new THREE.Vector3(0, 1, 0), []);
   const tempQuat = useMemo(() => new THREE.Quaternion(), []);
+  const tempEuler = useMemo(() => new THREE.Euler(0, 0, 0, 'XYZ'), []);
   const tempVec = useMemo(() => new THREE.Vector3(), []);
   const tempDir = useMemo(() => new THREE.Vector3(), []);
+  const interactableMeshesRef = useRef<THREE.Object3D[]>([]);
+  const raycastFrameCounterRef = useRef(0);
+  const lastSentBearingRef = useRef(-1);
+  const mayCandidateSpotsRef = useRef<CorridorPeekSpot[]>([]);
+  const hasPrecompiledRef = useRef(false);
+
+  // Pre-compile WebGL GPU shaders for all skinned/translucent ghost rigs on startup (behind loading/char select)
+  useEffect(() => {
+    if (hasPrecompiledRef.current) return;
+    hasPrecompiledRef.current = true;
+
+    const mayDoorGroup = mayGroupRef.current;
+    const balWrapper = mayBalconyWrapperRef.current;
+    const balEnraged = mayBalconyEnragedGroupRef.current;
+    const balNormal = mayBalconyNormalGroupRef.current;
+
+    const prevDoorVis = mayDoorGroup?.visible ?? false;
+    const prevWrapperVis = balWrapper?.visible ?? false;
+    const prevEnragedVis = balEnraged?.visible ?? true;
+    const prevNormalVis = balNormal?.visible ?? false;
+    const prevNormalOpacities = mayNormalRig.mats.map((e) => e.mat.opacity);
+
+    if (mayDoorGroup) mayDoorGroup.visible = true;
+    if (balWrapper) balWrapper.visible = true;
+    if (balEnraged) balEnraged.visible = true;
+    if (balNormal) balNormal.visible = true;
+    for (const entry of mayNormalRig.mats) {
+      if (entry.mat.opacity <= 0) entry.mat.opacity = 0.5;
+    }
+
+    try {
+      gl.compile(scene, camera);
+    } catch {}
+
+    if (mayDoorGroup) mayDoorGroup.visible = prevDoorVis;
+    if (balWrapper) balWrapper.visible = prevWrapperVis;
+    if (balEnraged) balEnraged.visible = prevEnragedVis;
+    if (balNormal) balNormal.visible = prevNormalVis;
+    mayNormalRig.mats.forEach((entry, idx) => {
+      entry.mat.opacity = prevNormalOpacities[idx] ?? 0;
+    });
+  }, [gl, scene, camera, mayNormalRig]);
+
+  // Explicit flat array of interactive target meshes + lightweight wall/stall occluders for fast non-recursive raycasting
+  useEffect(() => {
+    const meshes: THREE.Object3D[] = [];
+    const seen = new Set<string>();
+    const collectTargetMeshes = (root: THREE.Object3D | null) => {
+      if (!root) return;
+      root.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh && !seen.has(obj.uuid)) {
+          if (resolveInteractiveId(obj) !== null) {
+            seen.add(obj.uuid);
+            meshes.push(obj);
+          }
+        }
+      });
+    };
+    const collectOccluderMeshes = (root: THREE.Object3D | null) => {
+      if (!root) return;
+      root.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh && !seen.has(obj.uuid)) {
+          seen.add(obj.uuid);
+          meshes.push(obj);
+        }
+      });
+    };
+
+    collectTargetMeshes(raycastGroupRef.current);
+    collectTargetMeshes(mayBalconyWrapperRef.current);
+    collectOccluderMeshes(parts.walls);
+    collectOccluderMeshes(parts.corridorWalls);
+    collectOccluderMeshes(parts.bathroomRoom);
+    collectOccluderMeshes(parts.bathroomStalls);
+    collectOccluderMeshes(parts.lockersRoom);
+    collectOccluderMeshes(parts.caretakerRoom);
+    collectOccluderMeshes(parts.prayerRoom);
+    collectOccluderMeshes(parts.floor);
+    interactableMeshesRef.current = meshes;
+  }, [
+    parts,
+    isCompassCollected,
+    hasStickInInventory,
+    hairpinFoundInDesk,
+    hasBobbyPin,
+    hasSmallBrassKey,
+    hasNylonRope,
+    locker14Looted,
+    wellRootsSevered,
+    wellRopeRigged,
+    isWashroomShirtSearched,
+    placedCandlesCount,
+    litCandlesCount,
+    radioHasBatteries,
+    garageDrained,
+    inventory,
+    isBalconyMayRendered,
+  ]);
 
   // Build prompt label & icon for a targeted object
   const buildPromptInfo = (targetId: InteractiveTargetId): CrosshairTargetInfo | null => {
@@ -1819,6 +2119,12 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       case 'courtyard_gate':
         return { id: targetId, label: '[E] Inspect Locked Perimeter Gate', icon: 'lock' };
 
+      case 'courtyard_gate_padlock':
+        return { id: targetId, label: '[E] Inspect Chained Brass Padlock', icon: 'lock' };
+
+      case 'courtyard_gate_sign':
+        return { id: targetId, label: '[E] Read Warning Sign', icon: 'file_text' };
+
       case 'courtyard_banyan_tree':
         return { id: targetId, label: '[E] Inspect Banyan Tree', icon: 'eye' };
 
@@ -1826,28 +2132,44 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         if (!wellRootsSevered) {
           return { id: targetId, label: '[E] Inspect Overgrown Well', icon: 'eye' };
         }
-        if (!wellRopeRigged) {
-          return { id: targetId, label: '[E] Inspect Stone Well (Need Rope)', icon: 'eye' };
+        if (
+          !wellRopeRigged &&
+          (activeHeldItem === 'coiled_nylon_rope' ||
+            activeHeldItem === 'nylon_rope' ||
+            activeHeldItem === 'iron_pulley')
+        ) {
+          return { id: targetId, label: '[F] Attach Pulley & Rope', icon: 'hammer' };
         }
-        return { id: targetId, label: '[E] Stone Well (Rope Rigged)', icon: 'eye' };
+        if (!wellRopeRigged) {
+          return { id: targetId, label: '[E] Inspect Stone Well (Need Pulley/Rope)', icon: 'eye' };
+        }
+        return { id: targetId, label: '[E] Stone Well (Pulley & Rope Rigged)', icon: 'eye' };
 
       case 'courtyard_well_vines':
-        return activeHeldItem === 'rusty_machete'
-          ? { id: targetId, label: '[F] Clear Vines', icon: 'hammer' }
-          : { id: targetId, label: '[E] Inspect Tangled Vines', icon: 'eye' };
+      case 'Well_Choking_Vines':
+        if (activeHeldItem === 'rusty_machete') {
+          return {
+            id: targetId,
+            label: vineHitsDone >= VINE_HITS_REQUIRED - 1 ? 'LMB Final Slash' : 'LMB Slash Vines',
+            icon: 'hammer',
+          };
+        }
+        return { id: targetId, label: '[E] Inspect Choking Vines', icon: 'eye' };
+
+      case 'Well_Pulley_Rope':
+        return { id: targetId, label: '[E] Mounted Pulley & Climbing Rope', icon: 'eye' };
 
       case 'courtyard_well_pillar':
         if (!wellRootsSevered) {
-          return { id: targetId, label: '[E] Inspect Well Crossbeam', icon: 'eye' };
+          return { id: targetId, label: '[E] Inspect Well Crossbeam (Vines Blocking)', icon: 'eye' };
         }
         if (
-          (activeHeldItem === 'coiled_nylon_rope' || activeHeldItem === 'nylon_rope') &&
-          !wellRopeRigged
+          (activeHeldItem === 'coiled_nylon_rope' ||
+            activeHeldItem === 'nylon_rope' ||
+            activeHeldItem === 'iron_pulley') &&
+          !(wellPulleyRigged && wellRopeRigged)
         ) {
-          return { id: targetId, label: '[F] Tie Rope to Pillar', icon: 'hammer' };
-        }
-        if (activeHeldItem === 'iron_pulley' && !wellPulleyRigged) {
-          return { id: targetId, label: '[F] Mount Iron Pulley', icon: 'hammer' };
+          return { id: targetId, label: '[F] Attach Pulley & Rope', icon: 'hammer' };
         }
         return { id: targetId, label: '[E] Inspect Well Crossbeam', icon: 'eye' };
 
@@ -1855,13 +2177,38 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         return { id: targetId, label: '[E] Inspect Underground Garage', icon: 'eye' };
 
       case 'courtyard_rusty_machete':
-        return { id: targetId, label: '[E] Take Rusty Machete', icon: 'hammer' };
+        return garageDrained
+          ? { id: targetId, label: '[E] Take Dhama (Machete)', icon: 'hammer' }
+          : { id: targetId, label: '[E] Inspect Dhama (Flooded)', icon: 'eye' };
 
       case 'courtyard_iron_pulley':
-        return { id: targetId, label: '[E] Take Iron Pulley', icon: 'hammer' };
+        return garageDrained
+          ? { id: targetId, label: '[E] Take Heavy Pulley', icon: 'hammer' }
+          : { id: targetId, label: '[E] Inspect Heavy Pulley (Flooded)', icon: 'eye' };
 
       case 'courtyard_props':
         return { id: targetId, label: '[E] Inspect Soggy Belongings', icon: 'eye' };
+
+      case 'garage_drain_valve':
+        return garageDrained
+          ? { id: targetId, label: '[E] Drainage Valve (Open)', icon: 'lock' }
+          : {
+              id: targetId,
+              label: `[SPACE] Crank Drainage Valve (${garageDrainPct}%)`,
+              icon: 'hammer',
+            };
+
+      case 'garage_tool_cage':
+        return { id: targetId, label: '[E] Inspect Wire-Mesh Tool Cage', icon: 'lock' };
+
+      case 'garage_chainlink_gate':
+        return { id: targetId, label: '[E] Inspect Locked Exit Gate', icon: 'lock' };
+
+      case 'garage_toppled_lockers':
+        return { id: targetId, label: '[E] Inspect Toppled Lockers', icon: 'eye' };
+
+      case 'garage_workbench':
+        return { id: targetId, label: '[E] Inspect Wooden Workbench', icon: 'eye' };
 
       case 'dorm_door_4ga':
       case 'dorm_door_4nga':
@@ -1898,31 +2245,109 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     }
   };
 
-  // Left-click initiates weighted 3-phase plank swing (Wind-up -> Strike + Hit-Stop -> Recovery)
+  // Left-click initiates weighted 3-hit alternating FPS melee combo (Wooden Plank or Dhama Machete)
   const handleSwingPlank = () => {
-    if (isInteractionPaused || isHiding || !isStickEquipped || !isPointerLocked) return;
-    if (swingStateRef.current !== 'idle') return;
+    if (
+      isInteractionPaused ||
+      isHiding ||
+      !isPointerLocked ||
+      (!isStickEquipped && !isMacheteEquipped)
+    ) {
+      return;
+    }
+    const canChainRecover =
+      swingStateRef.current === 'recover' && swingElapsedRef.current >= SWING_RECOVER_DURATION * 0.52;
+    if (swingStateRef.current !== 'idle' && !canChainRecover) return;
+
+    const weapon: 'wooden_bat' | 'rusty_machete' = isMacheteEquipped ? 'rusty_machete' : 'wooden_bat';
+    const now = performance.now();
+    if (
+      now - lastSwingTimeRef.current > COMBO_RESET_WINDOW_MS ||
+      activeMeleeWeaponRef.current !== weapon
+    ) {
+      swingComboIndexRef.current = 0;
+    }
+
+    const comboStep = swingComboIndexRef.current % MELEE_COMBO_ARCS.length;
+    activeComboStepRef.current = comboStep;
+    swingComboIndexRef.current = (comboStep + 1) % MELEE_COMBO_ARCS.length;
+    lastSwingTimeRef.current = now;
+    activeMeleeWeaponRef.current = weapon;
 
     swingStateRef.current = 'windup';
     swingElapsedRef.current = 0;
     swingImpactCheckedRef.current = false;
   };
 
-  // Resolves plank strike impact during Phase 2 against room4b_door or world geometry within 2.0m
+  // Resolves melee strike impact at peak arc against doors, courtyard well vines, or world geometry
   const performPlankStrikeImpact = async () => {
     const profile = getCharacterProfile(selectedMC);
+    const weapon =
+      activeMeleeWeaponRef.current ?? (isMacheteEquipped ? 'rusty_machete' : 'wooden_bat');
+    const reachMeters = weapon === 'rusty_machete' ? MACHETE_REACH_METERS : PLANK_REACH_METERS;
     let hitDistance = Infinity;
     let hitId: InteractiveTargetId | null = null;
 
-    if (raycastGroupRef.current) {
+    if (interactableMeshesRef.current.length > 0) {
       const prevFar = raycaster.far;
-      raycaster.far = PLANK_REACH_METERS;
+      raycaster.far = reachMeters;
       raycaster.setFromCamera(ndcCenter, camera);
-      const hits = raycaster.intersectObjects(raycastGroupRef.current.children, true);
+      const hits = raycaster.intersectObjects(interactableMeshesRef.current, false);
       raycaster.far = prevFar;
-      if (hits.length > 0 && hits[0].distance <= PLANK_REACH_METERS) {
-        hitDistance = hits[0].distance;
-        hitId = resolveInteractiveId(hits[0].object);
+      for (let i = 0; i < hits.length; i++) {
+        const h = hits[i];
+        if (h.distance > reachMeters) break;
+        if (!isHierarchyVisible(h.object)) continue;
+        hitDistance = h.distance;
+        hitId = resolveInteractiveId(h.object);
+        break;
+      }
+    }
+
+    // Generous proximity + view-cone check for thin choking vine meshes around the stone well
+    if (weapon === 'rusty_machete' && !wellRootsSevered) {
+      camera.getWorldPosition(tempVec);
+      camera.getWorldDirection(tempDir);
+      const toVinesX = WELL_VINES_CENTER.x - tempVec.x;
+      const toVinesY = WELL_VINES_CENTER.y - tempVec.y;
+      const toVinesZ = WELL_VINES_CENTER.z - tempVec.z;
+      const vineDist = Math.hypot(toVinesX, toVinesY, toVinesZ);
+      const facingDot =
+        vineDist > 0.001
+          ? (toVinesX * tempDir.x + toVinesY * tempDir.y + toVinesZ * tempDir.z) / vineDist
+          : 1;
+      const targetedVines =
+        hitId === 'Well_Choking_Vines' ||
+        hitId === 'courtyard_well_vines' ||
+        currentTargetRef.current === 'Well_Choking_Vines' ||
+        currentTargetRef.current === 'courtyard_well_vines';
+      if (targetedVines || (vineDist <= reachMeters + 0.65 && facingDot >= 0.45)) {
+        swingStateRef.current = 'hitstop';
+        hitstopRemainingRef.current = SWING_HITSTOP_DURATION;
+        cameraShakeRef.current = 0.038;
+
+        const nextHits = Math.min(VINE_HITS_REQUIRED, vineSlashHitsRef.current + 1);
+        vineSlashHitsRef.current = nextHits;
+        setVineHitsDone(nextHits);
+        const isFinalSever = nextHits >= VINE_HITS_REQUIRED;
+        sound.playVineSever();
+
+        const slashCost = Math.max(1, Math.round(2 * (profile.physicalDefense ?? 1.0)));
+        const nextHp = Math.max(Math.round(maxHp * 0.15), hpAccumulatorRef.current - slashCost);
+        sprintSpentRef.current += Math.max(0, hpAccumulatorRef.current - nextHp);
+        hpAccumulatorRef.current = nextHp;
+        setHp(Math.round(nextHp));
+
+        if (isFinalSever) {
+          await PrologBridge.cutBanyanRoots();
+          setWellRootsSevered(true);
+          onThoughtSubtitle(MONOLOGUE_LINES.COURTYARD_WELL_VINES_SEVERED);
+        } else if (nextHits === 1) {
+          onThoughtSubtitle(
+            '— သံချေးတက်ဓားမကြီးဖြင့် ညောင်နွယ်မြစ်များကို စတင်ခုတ်ဖြတ်လိုက်သည်! နောက်ထပ် ခုတ်ချက်များဖြင့် အပြီးတိုင် ဖြတ်တောက်ပါ။ —'
+          );
+        }
+        return;
       }
     }
 
@@ -1935,25 +2360,25 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           { x: tempVec.x, y: tempVec.y, z: tempVec.z },
           { x: tempDir.x, y: tempDir.y, z: tempDir.z }
         ),
-        PLANK_REACH_METERS,
+        reachMeters,
         true,
         undefined,
         undefined,
         undefined,
         playerBodyRef.current
       );
-      if (hit !== null && hit.timeOfImpact <= PLANK_REACH_METERS) {
+      if (hit !== null && hit.timeOfImpact <= reachMeters) {
         hitDistance = hit.timeOfImpact;
       }
     }
 
-    if (hitDistance <= PLANK_REACH_METERS) {
-      // Freeze plank rotation for 45ms (hit-stop) and apply sharp camera micro-shake
+    if (hitDistance <= reachMeters) {
+      // Freeze melee arc briefly (hit-stop) and apply sharp camera micro-shake
       swingStateRef.current = 'hitstop';
       hitstopRemainingRef.current = SWING_HITSTOP_DURATION;
-      cameraShakeRef.current = 0.036;
+      cameraShakeRef.current = weapon === 'rusty_machete' ? 0.028 : 0.036;
 
-      if (hitId === 'room4b_door' && !doorUnlocked) {
+      if (weapon === 'wooden_bat' && hitId === 'room4b_door' && !doorUnlocked) {
         sound.playWoodChop();
         setTimeout(() => sound.playDamage(), 80);
         setTimeout(() => sound.playDramaticSting(), 180);
@@ -1972,7 +2397,11 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         return;
       }
 
-      sound.playWoodChop();
+      if (weapon === 'rusty_machete') {
+        sound.playWoodTap();
+      } else {
+        sound.playWoodChop();
+      }
       const swingCost = Math.max(1, Math.round(3 * (profile.physicalDefense ?? 1.0)));
       const nextHp = Math.max(Math.round(maxHp * 0.15), hpAccumulatorRef.current - swingCost);
       sprintSpentRef.current += Math.max(0, hpAccumulatorRef.current - nextHp);
@@ -1981,13 +2410,12 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       return;
     }
 
-    // Air swing: light stamina drain and wood whoosh/tap
+    // Air swing: light stamina drain (whoosh already fired on strike entry)
     const swingCost = Math.max(1, Math.round(2 * (profile.physicalDefense ?? 1.0)));
     const nextHp = Math.max(Math.round(maxHp * 0.15), hpAccumulatorRef.current - swingCost);
     sprintSpentRef.current += Math.max(0, hpAccumulatorRef.current - nextHp);
     hpAccumulatorRef.current = nextHp;
     setHp(Math.round(nextHp));
-    sound.playWoodTap();
   };
 
   const performPlankStrikeImpactRef = useRef(performPlankStrikeImpact);
@@ -2833,6 +3261,25 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       return;
     }
 
+    if (targetId === 'courtyard_gate_padlock') {
+      sound.playGateRattle();
+      setTimeout(() => sound.playLockJiggle(), 110);
+      await PrologBridge.setLocation('hostel_outer_grounds');
+      onThoughtSubtitle(
+        '— လေးလံသော စက်မှုသုံးသံကြိုးကြီးများသည် တံခါးတိုင်နှစ်ခုကို ရစ်ပတ်ထားပြီး ကြေးဝါသော့ခလောက်ကြီးဖြင့် အပြင်ဘက်မှ တင်းကျပ်စွာ သော့ခတ်ထားသည်။ —'
+      );
+      return;
+    }
+
+    if (targetId === 'courtyard_gate_sign') {
+      sound.playPaperRustle();
+      await PrologBridge.setLocation('hostel_outer_grounds');
+      onThoughtSubtitle(
+        '— သံချေးတက် အဖြူရောင်သံကြွေဆိုင်းဘုတ် — "ကျောင်းဝင်းအတွင်း ခွင့်ပြုချက်မရှိဘဲ မဝင်ရ"။ —'
+      );
+      return;
+    }
+
     if (targetId === 'courtyard_banyan_tree') {
       sound.playWoodTap();
       await PrologBridge.setLocation('banyan_wellhead');
@@ -2842,12 +3289,12 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       return;
     }
 
-    if (targetId === 'courtyard_well_vines') {
+    if (targetId === 'courtyard_well_vines' || targetId === 'Well_Choking_Vines') {
       sound.playPaperRustle();
       await PrologBridge.setLocation('banyan_wellhead');
       if (inventory.includes('rusty_machete')) {
         onThoughtSubtitle(
-          '— [TAB] အိတ်ထဲမှ သံချေးတက်ဓားမကြီးကို ကိုင်၍ [F] ဖြင့် ညောင်နွယ်မြစ်များကို ခုတ်ပိုင်းရှင်းလင်းပါ။ —'
+          '— [TAB] အိတ်ထဲမှ သံချေးတက်ဓားမကြီးကို ကိုင်၍ [Left Click / LMB] ဖြင့် ညောင်နွယ်မြစ်များကို ခုတ်ပိုင်းရှင်းလင်းပါ။ —'
         );
       } else {
         onThoughtSubtitle(MONOLOGUE_LINES.COURTYARD_WELL_VINES_BLOCKED);
@@ -2855,7 +3302,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       return;
     }
 
-    if (targetId === 'courtyard_well_pillar') {
+    if (targetId === 'courtyard_well_pillar' || targetId === 'Well_Pulley_Rope') {
       sound.playWoodTap();
       await PrologBridge.setLocation('banyan_wellhead');
       if (!wellRootsSevered) {
@@ -2899,7 +3346,13 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
     if (targetId === 'courtyard_rusty_machete') {
       await PrologBridge.setLocation('garage_subterranean');
-      await PrologBridge.queryOnce('assertz(garage_drained).');
+      if (!garageDrained) {
+        sound.playWaterDrop();
+        onThoughtSubtitle(
+          '— မြေအောက်ခန်းအတွင်း ရေလျှံနေသဖြင့် ဓားမကြီးကို ဘေးကင်းစွာ ယူ၍မရသေးပါ။ တိုင်ပေါ်ရှိ ရေနုတ်အဆို့ရှင် (Valve) ကို ဦးစွာ လှည့်ဖွင့်၍ ရေဖောက်ချပါ။ —'
+        );
+        return;
+      }
       if (pickupGarageItem) {
         await pickupGarageItem('rusty_machete');
       } else {
@@ -2916,7 +3369,13 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
     if (targetId === 'courtyard_iron_pulley') {
       await PrologBridge.setLocation('garage_subterranean');
-      await PrologBridge.queryOnce('assertz(garage_drained).');
+      if (!garageDrained) {
+        sound.playWaterDrop();
+        onThoughtSubtitle(
+          '— ရေလျှံနေသဖြင့် သံသွန်းစက်သီးကြီးကို ဘေးကင်းစွာ ယူ၍မရသေးပါ။ ရေနုတ်အဆို့ရှင် (Valve) ကို ဦးစွာ လှည့်ဖွင့်၍ ရေဖောက်ချပါ။ —'
+        );
+        return;
+      }
       if (pickupGarageItem) {
         await pickupGarageItem('iron_pulley');
       } else {
@@ -2926,6 +3385,59 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       sound.playItemCollect();
       onThoughtSubtitle(
         '— [သံသွန်းစက်သီးကြီး] ကို ကောက်ယူသိမ်းဆည်းလိုက်သည်။ —'
+      );
+      return;
+    }
+
+    if (targetId === 'garage_drain_valve') {
+      await PrologBridge.setLocation('garage_subterranean');
+      if (garageDrained) {
+        sound.playMetalCreak();
+        onThoughtSubtitle(
+          '— လေးလံသော ရေနုတ်အဆို့ရှင်ဘီးကို အဆုံးထိ ဖွင့်ထားပြီးဖြစ်သည်။ မြေအောက်ခန်းအတွင်းမှ ရေဆိုးများ စီးဆင်းခန်းခြောက်သွားပြီ။ —'
+        );
+        return;
+      }
+      sound.playMetalCreak();
+      onThoughtSubtitle(
+        '— သံချေးတက်နေသော ရေနုတ်အဆို့ရှင်ဘီး။ ၎င်းကို ချိန်၍ [SPACE] ကို ဆက်တိုက်နှိပ်ပြီး ရေဖောက်ချပါ။ (Tap [SPACE] repeatedly while looking at valve) —'
+      );
+      return;
+    }
+
+    if (targetId === 'garage_tool_cage') {
+      sound.playGateRattle();
+      await PrologBridge.setLocation('garage_subterranean');
+      onThoughtSubtitle(
+        '— သံဇကာ ကိရိယာလှောင်အိမ်... အတွင်း၌ သံချေးတက် ချိန်းကြိုးများနှင့် ချိတ်များ တွဲလောင်းချိတ်ဆွဲထားသည်။ —'
+      );
+      return;
+    }
+
+    if (targetId === 'garage_chainlink_gate') {
+      sound.playGateRattle();
+      setTimeout(() => sound.playLockJiggle(), 100);
+      await PrologBridge.setLocation('garage_subterranean');
+      onThoughtSubtitle(
+        '— မြေအောက်ဂိုဒေါင် နောက်ဖေးသံဇကာဂိတ်ကို ကြေးဝါသော့ခလောက်ကြီးဖြင့် ပိတ်ထားသည်။ အပြင်ဘက် မိုးရေထဲက နောက်ဖေးလမ်းကြားကိုသာ မြင်နေရသည်။ —'
+      );
+      return;
+    }
+
+    if (targetId === 'garage_toppled_lockers') {
+      sound.playMetalCreak();
+      onThoughtSubtitle(
+        '— ၁၉၉၀ ပြည့်လွန်နှစ်များက အသုံးပြုခဲ့သည့် သံလော့ကာဟောင်းများ မြေအောက်ခန်းထောင့်တွင် စုပုံလဲပြိုနေသည်။ —'
+      );
+      return;
+    }
+
+    if (targetId === 'garage_workbench') {
+      sound.playWoodTap();
+      onThoughtSubtitle(
+        garageDrained
+          ? '— အဆောင်မှူး၏ သစ်သားစားပွဲခုံ... အပေါ်တွင် ဓားမကြီးနှင့် သံသွန်းစက်သီးကြီး တင်ထားသည်။ —'
+          : '— ရေလျှံနေသော သစ်သားစားပွဲခုံ... အောက်ခြေတိုင်များ ရေမြုပ်နေပြီး စားပွဲပေါ်တွင် ဓားမနှင့် စက်သီး တင်ထားသည်။ —'
       );
       return;
     }
@@ -3265,50 +3777,25 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           return;
         }
         if (
-          target === 'courtyard_well_vines' &&
-          activeHeldItem === 'rusty_machete' &&
-          !wellRootsSevered
-        ) {
-          void (async () => {
-            macheteSwingTimerRef.current = 0.45;
-            sound.playWoodChop();
-            await PrologBridge.cutBanyanRoots();
-            setWellRootsSevered(true);
-            onThoughtSubtitle(MONOLOGUE_LINES.COURTYARD_WELL_VINES_SEVERED);
-          })();
-          return;
-        }
-        if (
-          target === 'courtyard_well_pillar' &&
-          (activeHeldItem === 'coiled_nylon_rope' || activeHeldItem === 'nylon_rope') &&
+          (target === 'courtyard_well_pillar' || target === 'courtyard_stone_well') &&
+          (activeHeldItem === 'coiled_nylon_rope' ||
+            activeHeldItem === 'nylon_rope' ||
+            activeHeldItem === 'iron_pulley') &&
           wellRootsSevered &&
-          !wellRopeRigged
-        ) {
-          void (async () => {
-            sound.playItemCollect();
-            await PrologBridge.rigWellRope();
-            setWellRopeRigged(true);
-            removeInventoryItem(activeHeldItem);
-            setHeldItem(null);
-            onThoughtSubtitle(MONOLOGUE_LINES.COURTYARD_WELL_ROPE_RIGGED);
-          })();
-          return;
-        }
-        if (
-          target === 'courtyard_well_pillar' &&
-          activeHeldItem === 'iron_pulley' &&
-          wellRootsSevered &&
-          !wellPulleyRigged
+          !(wellPulleyRigged && wellRopeRigged)
         ) {
           void (async () => {
             sound.playGateRattle();
+            setTimeout(() => sound.playItemCollect(), 110);
             await PrologBridge.mountWellPulley();
+            await PrologBridge.rigWellRope();
             setWellPulleyRigged(true);
+            setWellRopeRigged(true);
             removeInventoryItem('iron_pulley');
+            removeInventoryItem('coiled_nylon_rope');
+            removeInventoryItem('nylon_rope');
             setHeldItem(null);
-            onThoughtSubtitle(
-              '— သံသွန်းစက်သီးကြီးကို ရေတွင်းထုပ်တန်းသံကွင်းတွင် ခိုင်ခံ့စွာ ချိတ်ဆွဲတပ်ဆင်လိုက်ပြီ။ —'
-            );
+            onThoughtSubtitle(MONOLOGUE_LINES.COURTYARD_WELL_ROPE_RIGGED);
           })();
           return;
         }
@@ -3392,6 +3879,39 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       if (code === 'Space') {
         e.preventDefault();
         if (!e.repeat && !isHiding) {
+          if (
+            currentTargetRef.current === 'garage_drain_valve' &&
+            !garageDrained &&
+            !garageDrainCompletingRef.current
+          ) {
+            const nextPct = Math.min(100, garageDrainProgressRef.current + 8.0);
+            garageDrainProgressRef.current = nextPct;
+            garageValveLastTapRef.current = performance.now();
+            garageValveTargetRotRef.current += 0.65;
+            sound.playMetallicTumblerClick();
+            if (Math.random() < 0.35) {
+              sound.playMetalCreak();
+            }
+            setGarageDrainPct(Math.round(nextPct));
+            if (nextPct >= 100) {
+              garageDrainCompletingRef.current = true;
+              sound.playWaterDrainRush();
+              setTimeout(() => sound.playMetalGateSlide(), 140);
+              setTimeout(() => sound.playPhaseComplete(), 380);
+              void (async () => {
+                if (drainGarage) {
+                  await drainGarage();
+                } else {
+                  await PrologBridge.drainGarage();
+                  setGarageDrained(true);
+                }
+                onThoughtSubtitle(
+                  '— သံချေးတက်နေသော ရေနုတ်အဆို့ရှင်ဘီးကြီး အဆုံးထိ ပွင့်သွားပြီ! မြေအောက်ခန်းအတွင်းမှ ရေဆိုးများ စီးဆင်းခန်းခြောက်သွားသဖြင့် စားပွဲပေါ်ရှိ ဓားမနှင့် စက်သီးတို့ ပေါ်ထွက်လာပြီ! —'
+                );
+              })();
+            }
+            return;
+          }
           jumpRequestedRef.current = true;
         }
       }
@@ -3434,8 +3954,10 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     locker14Unlocked,
     stairwayGateUnlocked,
     wellRootsSevered,
+    vineHitsDone,
     wellPulleyRigged,
     wellRopeRigged,
+    garageDrained,
     onThoughtSubtitle,
   ]);
 
@@ -3476,8 +3998,11 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     locker32Unlocked,
     stairwayGateUnlocked,
     wellRootsSevered,
+    vineHitsDone,
     wellPulleyRigged,
     wellRopeRigged,
+    garageDrained,
+    garageDrainPct,
     inventory,
     activeHeldItem,
   ]);
@@ -3780,7 +4305,16 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           Boolean(keys['ShiftLeft'] || keys['ShiftRight']) && !isCrouching && isMoving;
         const canSprint = wantsSprint && hpAccumulatorRef.current > minExhaustionHp;
 
-        const speed = isCrouching ? CROUCH_SPEED : canSprint ? SPRINT_SPEED : WALK_SPEED;
+        const baseSpeed = isCrouching ? CROUCH_SPEED : canSprint ? SPRINT_SPEED : WALK_SPEED;
+        const curPosForWade = body.translation();
+        const wadingInGarageFlood =
+          !garageDrained &&
+          curPosForWade.x >= -36.0 &&
+          curPosForWade.x <= -20.0 &&
+          curPosForWade.z <= -19.0 &&
+          curPosForWade.z >= -35.6 &&
+          curPosForWade.y < -3.05;
+        const speed = wadingInGarageFlood ? baseSpeed * 0.62 : baseSpeed;
 
         camera.getWorldDirection(forwardVec);
         forwardVec.y = 0;
@@ -3799,12 +4333,12 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         const curVel = body.linvel();
         let pos = body.translation();
 
-        // Safety floor catch beneath stairwell, courtyard, underground garage & upper bounds
+        // Safety floor catch beneath stairwell, courtyard, underground warehouse & upper bounds
         const inStairwellFootprint =
           pos.x >= -26.25 && pos.x <= -22.25 && pos.z >= -10.15 && pos.z <= -4.95;
         const inCourtyardFootprint =
-          pos.x >= -33.0 && pos.x <= -9.0 && pos.z <= -9.9 && pos.z >= -39.0;
-        const minAllowedY = inCourtyardFootprint ? -3.85 : -2.6;
+          pos.x >= -36.5 && pos.x <= -9.0 && pos.z <= -9.9 && pos.z >= -39.0;
+        const minAllowedY = inCourtyardFootprint ? -4.85 : -2.6;
         if ((inStairwellFootprint && pos.y < -1.82) || pos.y < minAllowedY) {
           const safeY = inStairwellFootprint
             ? resolveStairwellSafetyY(pos.x, pos.z, pos.y)
@@ -4030,20 +4564,21 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       }
     }
 
-    // 6. Balanced Night-Vision Ambient/Hemisphere Fill + Subtle Wide-Radius Personal Eyesight Fill
+    // 6. Balanced Night-Vision Ambient/Hemisphere Fill + Courtyard Moonlight Boost
+    const isOutdoorsCourtyard = camera.position.z <= -9.8 && camera.position.y <= 0.8 && camera.position.x <= -9.0;
     if (hemiLightRef.current) {
-      hemiLightRef.current.intensity = 0.52 + mpRatio * 0.28;
+      hemiLightRef.current.intensity = (isOutdoorsCourtyard ? 0.92 : 0.52) + mpRatio * 0.28;
     }
     if (ambientLightRef.current) {
-      ambientLightRef.current.intensity = 0.28 + mpRatio * 0.14;
+      ambientLightRef.current.intensity = (isOutdoorsCourtyard ? 0.56 : 0.28) + mpRatio * 0.14;
     }
     if (personalFillRef.current) {
       camera.getWorldPosition(tempVec);
       personalFillRef.current.position.copy(tempVec);
-      personalFillRef.current.intensity = 0.72 + mpRatio * 0.34;
+      personalFillRef.current.intensity = (isOutdoorsCourtyard ? 0.95 : 0.72) + mpRatio * 0.34;
     }
     if (fogRef.current) {
-      fogRef.current.far = 26.0 + mpRatio * 16.0;
+      fogRef.current.far = (isOutdoorsCourtyard ? 34.0 : 26.0) + mpRatio * 16.0;
     }
     if (candleLightRef.current) {
       candleLightRef.current.intensity =
@@ -4205,9 +4740,71 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       }
     }
 
-    if (macheteSwingTimerRef.current > 0) {
-      macheteSwingTimerRef.current = Math.max(0, macheteSwingTimerRef.current - delta);
+    // Shared 3-Hit Alternating FPS Melee Combo State Machine (Wooden Plank & Dhama Machete)
+    if (swingStateRef.current !== 'idle') {
+      const pose = swingPoseRef.current;
+      const deg = Math.PI / 180;
+      const arc = MELEE_COMBO_ARCS[activeComboStepRef.current % MELEE_COMBO_ARCS.length];
+
+      if (swingStateRef.current === 'windup') {
+        swingElapsedRef.current += delta;
+        const t = Math.min(1, swingElapsedRef.current / SWING_WINDUP_DURATION);
+        const ease = t * t * (3 - 2 * t);
+        lerpMeleePose(pose, ZERO_MELEE_POSE, arc.windup, ease, deg);
+        if (t >= 1) {
+          swingStateRef.current = 'strike';
+          swingElapsedRef.current = 0;
+          swingImpactCheckedRef.current = false;
+          meleeCamRollRef.current = arc.camRollKick;
+          meleeCamFovKickRef.current = arc.fovKick;
+          if (activeMeleeWeaponRef.current === 'rusty_machete') {
+            sound.playBladeSlashWhoosh();
+          } else {
+            sound.playPlankWhoosh();
+          }
+        }
+      } else if (swingStateRef.current === 'strike') {
+        swingElapsedRef.current += delta;
+        const t = Math.min(1, swingElapsedRef.current / SWING_STRIKE_DURATION);
+        // Explosive cubic ease-out strike arc
+        const ease = 1 - Math.pow(1 - t, 3);
+        lerpMeleePose(pose, arc.windup, arc.strike, ease, deg);
+
+        if (t >= 0.62 && !swingImpactCheckedRef.current) {
+          swingImpactCheckedRef.current = true;
+          void performPlankStrikeImpactRef.current();
+        }
+        if (swingStateRef.current === 'strike' && t >= 1) {
+          swingStateRef.current = 'recover';
+          swingElapsedRef.current = 0;
+        }
+      } else if (swingStateRef.current === 'hitstop') {
+        hitstopRemainingRef.current -= delta;
+        if (hitstopRemainingRef.current <= 0) {
+          swingStateRef.current = 'recover';
+          swingElapsedRef.current = 0;
+        }
+      } else if (swingStateRef.current === 'recover') {
+        swingElapsedRef.current += delta;
+        const damp = 1 - Math.exp(-15 * delta);
+        pose.pitch = THREE.MathUtils.lerp(pose.pitch, 0, damp);
+        pose.yaw = THREE.MathUtils.lerp(pose.yaw, 0, damp);
+        pose.roll = THREE.MathUtils.lerp(pose.roll, 0, damp);
+        pose.x = THREE.MathUtils.lerp(pose.x, 0, damp);
+        pose.y = THREE.MathUtils.lerp(pose.y, 0, damp);
+        pose.z = THREE.MathUtils.lerp(pose.z, 0, damp);
+        if (swingElapsedRef.current >= SWING_RECOVER_DURATION) {
+          pose.pitch = 0;
+          pose.yaw = 0;
+          pose.roll = 0;
+          pose.x = 0;
+          pose.y = 0;
+          pose.z = 0;
+          swingStateRef.current = 'idle';
+        }
+      }
     }
+
     macheteRaiseRef.current = THREE.MathUtils.lerp(
       macheteRaiseRef.current,
       activeHeldItem === 'rusty_machete' && !isHiding ? 1 : 0,
@@ -4217,17 +4814,20 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       const r = macheteRaiseRef.current;
       heldMacheteGroupRef.current.visible = r > 0.02;
       if (r > 0.02) {
-        const chop =
-          macheteSwingTimerRef.current > 0
-            ? Math.sin((1 - macheteSwingTimerRef.current / 0.45) * Math.PI) * 1.15
-            : 0;
+        const mPose =
+          activeMeleeWeaponRef.current === 'rusty_machete'
+            ? swingPoseRef.current
+            : ZERO_MELEE_POSE;
         heldMacheteGroupRef.current.position.copy(camera.position);
         heldMacheteGroupRef.current.quaternion.copy(camera.quaternion);
-        heldMacheteGroupRef.current.translateX(0.25 + camBobX);
-        heldMacheteGroupRef.current.translateY(THREE.MathUtils.lerp(-0.52, -0.20, r) + camBreathY - camBobY);
-        heldMacheteGroupRef.current.translateZ(-0.42);
-        heldMacheteGroupRef.current.rotateX(THREE.MathUtils.lerp(0.95, 0.18, r) - chop);
-        heldMacheteGroupRef.current.rotateZ(0.18 - chop * 0.35);
+        heldMacheteGroupRef.current.translateX(0.26 + camBobX + mPose.x);
+        heldMacheteGroupRef.current.translateY(
+          THREE.MathUtils.lerp(-0.52, -0.22, r) + camBreathY - camBobY + mPose.y
+        );
+        heldMacheteGroupRef.current.translateZ(-0.42 + mPose.z);
+        heldMacheteGroupRef.current.rotateX(THREE.MathUtils.lerp(0.95, -0.18, r) + mPose.pitch);
+        heldMacheteGroupRef.current.rotateY(0.06 + mPose.yaw);
+        heldMacheteGroupRef.current.rotateZ(0.18 + mPose.roll);
       }
     }
 
@@ -4273,7 +4873,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     if (body) {
       const bp = body.translation();
       const onBalcony = bp.x >= 26.25 && bp.z <= -0.5 && bp.z >= -7.1;
-      const inOuterGrounds = bp.x >= -33.0 && bp.x <= -9.0 && bp.z <= -10.2 && bp.y <= -1.0;
+      const inOuterGrounds = bp.x >= -36.5 && bp.x <= -9.0 && bp.z <= -10.2 && bp.y <= -1.0;
 
       if (
         !ch3TransitionTriggeredRef.current &&
@@ -4302,6 +4902,55 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         } catch {}
       }
     }
+
+    // In-world 3D Valve Cranking regression/rotation & Live Flood Water Drainage (Submerged -3.14m -> Shallow Puddles -4.242m)
+    if (!garageDrained && !garageDrainCompletingRef.current && garageDrainProgressRef.current > 0) {
+      if (performance.now() - garageValveLastTapRef.current > 650) {
+        const regressed = Math.max(0, garageDrainProgressRef.current - 5.5 * delta);
+        garageDrainProgressRef.current = regressed;
+        garageValveTargetRotRef.current -= 0.18 * delta;
+        const rounded = Math.round(regressed);
+        if (rounded !== garageDrainPct) {
+          setGarageDrainPct(rounded);
+        }
+      }
+    }
+    if (garageValveWheelRef.current) {
+      garageValveWheelRef.current.rotation.x = THREE.MathUtils.lerp(
+        garageValveWheelRef.current.rotation.x,
+        garageValveTargetRotRef.current,
+        1 - Math.exp(-14 * delta)
+      );
+    }
+    if (garageWaterMeshRef.current && garageWaterMatRef.current) {
+      const drainPct = garageDrained ? 100 : garageDrainProgressRef.current;
+      const tNorm = Math.max(0, Math.min(1, drainPct / 100));
+      const targetY =
+        THREE.MathUtils.lerp(-3.14, -4.242, tNorm) +
+        (tNorm < 0.99 ? Math.sin(elapsed * 2.2) * 0.008 : 0.0);
+      const nextY = THREE.MathUtils.lerp(
+        garageWaterMeshRef.current.position.y,
+        targetY,
+        1 - Math.exp(-7.5 * delta)
+      );
+      garageWaterMeshRef.current.position.y = nextY;
+      if (garageRampWaterMeshRef.current) {
+        garageRampWaterMeshRef.current.position.y = nextY;
+      }
+      const targetOpacity = THREE.MathUtils.lerp(0.80, 0.34, tNorm);
+      garageWaterMatRef.current.opacity = THREE.MathUtils.lerp(
+        garageWaterMatRef.current.opacity,
+        targetOpacity,
+        1 - Math.exp(-7.5 * delta)
+      );
+      if (garageRampWaterMatRef.current) {
+        garageRampWaterMatRef.current.opacity = garageWaterMatRef.current.opacity;
+      }
+    }
+    const gFlicker1 = 2.55 + Math.sin(elapsed * 21.0) * 0.22 + (Math.sin(elapsed * 3.9) > 0.92 ? -0.45 : 0);
+    const gFlicker2 = 2.45 + Math.sin(elapsed * 16.5 + 1.1) * 0.20 + (Math.sin(elapsed * 2.7 + 0.8) > 0.94 ? -0.4 : 0);
+    if (garageLight1Ref.current) garageLight1Ref.current.intensity = Math.max(1.2, gFlicker1);
+    if (garageLight2Ref.current) garageLight2Ref.current.intensity = Math.max(1.2, gFlicker2);
 
     // 6a. Erratically flickering corridor fluorescent tube (X = -8.0, Y = 2.75, Z = -3.8)
     const fWave =
@@ -4392,7 +5041,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       flashlightRef.current.angle = 0.60 + mpRatio * 0.08;
     }
 
-    // 7b. Weighted 3-Phase First-Person Plank Viewmodel Animation (Wind-up -> Strike+HitStop -> Recovery)
+    // 7b. First-Person Wooden Plank Viewmodel Transform (reads shared melee combo pose)
     if (heldStickGroupRef.current) {
       const stickTarget = hasStickInInventory && isStickRaised && !isHiding ? 1 : 0;
       stickRaiseProgressRef.current = THREE.MathUtils.lerp(
@@ -4404,69 +5053,10 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       heldStickGroupRef.current.visible = stickRaise > 0.02;
 
       if (stickRaise > 0.02) {
-        const pose = swingPoseRef.current;
-        const deg = Math.PI / 180;
-
-        if (swingStateRef.current === 'windup') {
-          swingElapsedRef.current += delta;
-          const t = Math.min(1, swingElapsedRef.current / SWING_WINDUP_DURATION);
-          const ease = 1 - Math.pow(1 - t, 3);
-          pose.pitch = THREE.MathUtils.lerp(0, 15 * deg, ease);
-          pose.roll = THREE.MathUtils.lerp(0, -10 * deg, ease);
-          pose.yaw = THREE.MathUtils.lerp(0, -6 * deg, ease);
-          pose.x = THREE.MathUtils.lerp(0, 0.035, ease);
-          pose.y = THREE.MathUtils.lerp(0, 0.04, ease);
-          pose.z = THREE.MathUtils.lerp(0, 0.055, ease);
-          if (t >= 1) {
-            swingStateRef.current = 'strike';
-            swingElapsedRef.current = 0;
-            swingImpactCheckedRef.current = false;
-          }
-        } else if (swingStateRef.current === 'strike') {
-          swingElapsedRef.current += delta;
-          const t = Math.min(1, swingElapsedRef.current / SWING_STRIKE_DURATION);
-          const ease = t * t * (3 - 2 * t);
-          pose.pitch = THREE.MathUtils.lerp(15 * deg, -65 * deg, ease);
-          pose.yaw = THREE.MathUtils.lerp(-6 * deg, 25 * deg, ease);
-          pose.roll = THREE.MathUtils.lerp(-10 * deg, 16 * deg, ease);
-          pose.x = THREE.MathUtils.lerp(0.035, -0.11, ease);
-          pose.y = THREE.MathUtils.lerp(0.04, -0.05, ease);
-          pose.z = THREE.MathUtils.lerp(0.055, -0.17, ease);
-
-          if (t >= 0.65 && !swingImpactCheckedRef.current) {
-            swingImpactCheckedRef.current = true;
-            void performPlankStrikeImpactRef.current();
-          }
-          if (swingStateRef.current === 'strike' && t >= 1) {
-            swingStateRef.current = 'recover';
-            swingElapsedRef.current = 0;
-          }
-        } else if (swingStateRef.current === 'hitstop') {
-          hitstopRemainingRef.current -= delta;
-          if (hitstopRemainingRef.current <= 0) {
-            swingStateRef.current = 'recover';
-            swingElapsedRef.current = 0;
-          }
-        } else if (swingStateRef.current === 'recover') {
-          swingElapsedRef.current += delta;
-          const damp = 1 - Math.exp(-14 * delta);
-          pose.pitch = THREE.MathUtils.lerp(pose.pitch, 0, damp);
-          pose.yaw = THREE.MathUtils.lerp(pose.yaw, 0, damp);
-          pose.roll = THREE.MathUtils.lerp(pose.roll, 0, damp);
-          pose.x = THREE.MathUtils.lerp(pose.x, 0, damp);
-          pose.y = THREE.MathUtils.lerp(pose.y, 0, damp);
-          pose.z = THREE.MathUtils.lerp(pose.z, 0, damp);
-          if (swingElapsedRef.current >= SWING_RECOVER_DURATION) {
-            pose.pitch = 0;
-            pose.yaw = 0;
-            pose.roll = 0;
-            pose.x = 0;
-            pose.y = 0;
-            pose.z = 0;
-            swingStateRef.current = 'idle';
-          }
-        }
-
+        const pose =
+          activeMeleeWeaponRef.current === 'wooden_bat'
+            ? swingPoseRef.current
+            : ZERO_MELEE_POSE;
         const breathY = Math.sin(elapsed * 2.1) * 0.004;
         const walkX = Math.cos(walkBobPhaseRef.current * 0.5) * 0.007;
         const walkY = Math.abs(Math.sin(walkBobPhaseRef.current)) * 0.008;
@@ -4514,13 +5104,9 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           // Select nearest active spiritual anomaly / objective
           let targetObj = COMPASS_OBJECTIVES.room4bDoor;
           if (doorUnlocked) {
-            const candidates = [
-              COMPASS_OBJECTIVES.prayerAltar,
-              COMPASS_OBJECTIVES.bathroomMirrors,
-              COMPASS_OBJECTIVES.downstairsCage,
-            ];
             let bestDistSq = Infinity;
-            for (const c of candidates) {
+            for (let i = 0; i < COMPASS_OBJECTIVE_LIST.length; i++) {
+              const c = COMPASS_OBJECTIVE_LIST[i];
               const dSq =
                 (c.x - camera.position.x) * (c.x - camera.position.x) +
                 (c.z - camera.position.z) * (c.z - camera.position.z);
@@ -4621,28 +5207,31 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         ) {
           mayNextRollAtRef.current = elapsed + 2.5;
           if (Math.random() < 0.35) {
-            const allSpots = [
-              { id: 'room4b', open: isDoorOpen, pos: [0.36, 0, -2.52] as [number, number, number], rotY: 0, headWorld: [0.10, 1.44, -2.74] as [number, number, number] },
-              { id: 'washroom', open: true, pos: [-25.98, 0, -4.26] as [number, number, number], rotY: -Math.PI / 2, headWorld: [-25.72, 1.44, -3.96] as [number, number, number] },
-              { id: 'stairwell', open: true, pos: [-22.74, 0, -5.08] as [number, number, number], rotY: Math.PI, headWorld: [-23.02, 1.44, -4.86] as [number, number, number] },
-              { id: 'dorm_4f', open: true, pos: [-19.21, 0, -5.08] as [number, number, number], rotY: Math.PI, headWorld: [-18.92, 1.44, -4.86] as [number, number, number] },
-              { id: 'dorm_4d', open: true, pos: [-11.81, 0, -5.08] as [number, number, number], rotY: Math.PI, headWorld: [-11.52, 1.44, -4.86] as [number, number, number] },
-              { id: 'dorm_4a', open: true, pos: [-4.41, 0, -5.08] as [number, number, number], rotY: Math.PI, headWorld: [-4.12, 1.44, -4.86] as [number, number, number] },
-              { id: 'dorm_4h', open: true, pos: [8.11, 0, -2.52] as [number, number, number], rotY: 0, headWorld: [7.82, 1.44, -2.74] as [number, number, number] },
-              { id: 'dorm_4j', open: true, pos: [15.51, 0, -2.52] as [number, number, number], rotY: 0, headWorld: [15.22, 1.44, -2.74] as [number, number, number] },
-              { id: 'caretaker', open: caretakerDoorOpen, pos: [18.39, 0, -5.08] as [number, number, number], rotY: Math.PI, headWorld: [18.68, 1.44, -4.86] as [number, number, number] },
-              { id: 'lockers', open: true, pos: [23.04, 0, -5.08] as [number, number, number], rotY: Math.PI, headWorld: [23.32, 1.44, -4.86] as [number, number, number] },
-              { id: 'prayer', open: true, pos: [24.46, 0, -2.52] as [number, number, number], rotY: 0, headWorld: [24.18, 1.44, -2.74] as [number, number, number] },
-            ];
             camera.getWorldDirection(tempDir);
             // Strict out-of-sight spawn check: doorway must be >= 13m away AND outside camera FOV frustum
-            const candidates = allSpots.filter((s) => {
-              if (!s.open || s.id === lastMaySpotIdRef.current) return false;
-              const d = Math.hypot(camera.position.x - s.headWorld[0], camera.position.z - s.headWorld[2]);
-              if (d < 13.0) return false;
-              tempVec.set(s.headWorld[0] - camera.position.x, 0, s.headWorld[2] - camera.position.z).normalize();
-              return tempDir.dot(tempVec) < 0.35;
-            });
+            const candidates = mayCandidateSpotsRef.current;
+            candidates.length = 0;
+            for (let i = 0; i < CORRIDOR_PEEK_SPOTS.length; i++) {
+              const s = CORRIDOR_PEEK_SPOTS[i];
+              const isOpen =
+                s.id === 'room4b'
+                  ? isDoorOpen
+                  : s.id === 'caretaker'
+                    ? caretakerDoorOpen
+                    : true;
+              if (!isOpen || s.id === lastMaySpotIdRef.current) continue;
+              const d = Math.hypot(
+                camera.position.x - s.headWorld[0],
+                camera.position.z - s.headWorld[2]
+              );
+              if (d < 13.0) continue;
+              tempVec
+                .set(s.headWorld[0] - camera.position.x, 0, s.headWorld[2] - camera.position.z)
+                .normalize();
+              if (tempDir.dot(tempVec) < 0.35) {
+                candidates.push(s);
+              }
+            }
             if (candidates.length > 0) {
               const chosen = candidates[Math.floor(Math.random() * candidates.length)];
               maySpotRef.current = chosen;
@@ -4736,7 +5325,8 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         const bone = mayRig.scene.getObjectByName(bName);
         const rq = mayRig.restQuats[bName];
         if (bone && rq) {
-          tempQuat.setFromEuler(new THREE.Euler(rx, ry, rz, 'XYZ'));
+          tempEuler.set(rx, ry, rz, 'XYZ');
+          tempQuat.setFromEuler(tempEuler);
           bone.quaternion.copy(rq).multiply(tempQuat);
         }
       };
@@ -4961,17 +5551,21 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       }
     }
 
-    // 8. Update HUD Compass Bearing
-    if (isCompassCollected && onCompassBearingChange && elapsed - lastBearingTimeRef.current > 0.07) {
+    // 8. Update HUD Compass Bearing (only on quantized degree change to prevent redundant React re-renders)
+    if (isCompassCollected && onCompassBearingChange && elapsed - lastBearingTimeRef.current > 0.1) {
       lastBearingTimeRef.current = elapsed;
       camera.getWorldDirection(tempDir);
       const rad = Math.atan2(tempDir.x, -tempDir.z);
-      const deg = ((rad * 180) / Math.PI + 360) % 360;
-      onCompassBearingChange(deg);
+      const roundedDeg = Math.round(((rad * 180) / Math.PI + 360) % 360) % 360;
+      if (roundedDeg !== lastSentBearingRef.current) {
+        lastSentBearingRef.current = roundedDeg;
+        onCompassBearingChange(roundedDeg);
+      }
     }
 
-    // 9. Center Crosshair Raycasting (2.3m reach) throttled to ~20Hz
-    if (elapsed - lastRayTimeRef.current >= 0.05) {
+    // 9. Center Crosshair Raycasting (~15-20Hz / every 3rd frame) against explicit interactive + occluder meshes
+    raycastFrameCounterRef.current = (raycastFrameCounterRef.current + 1) % 3;
+    if (raycastFrameCounterRef.current === 0 && elapsed - lastRayTimeRef.current >= 0.05) {
       lastRayTimeRef.current = elapsed;
       if (isInteractionPaused || isHiding) {
         if (currentTargetRef.current !== null || lastPromptLabelRef.current !== null) {
@@ -4979,10 +5573,16 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           lastPromptLabelRef.current = null;
           onTargetChange(null);
         }
-      } else if (raycastGroupRef.current) {
+      } else if (interactableMeshesRef.current.length > 0) {
         raycaster.setFromCamera(ndcCenter, camera);
-        const hits = raycaster.intersectObjects(raycastGroupRef.current.children, true);
-        const firstHit = hits[0];
+        const hits = raycaster.intersectObjects(interactableMeshesRef.current, false);
+        let firstHit: THREE.Intersection | undefined;
+        for (let i = 0; i < hits.length; i++) {
+          if (isHierarchyVisible(hits[i].object)) {
+            firstHit = hits[i];
+            break;
+          }
+        }
         const candidateId = firstHit ? resolveInteractiveId(firstHit.object) : null;
         const maxDist =
           candidateId === 'washroom_overhead_rope' ||
@@ -5013,8 +5613,36 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       -Math.PI / 2 + 0.05,
       Math.PI / 2 - 0.05
     );
+    // Decay melee swing camera roll & FOV kick smoothly back to 0
+    if (Math.abs(meleeCamRollRef.current) > 0.0002) {
+      meleeCamRollRef.current *= Math.exp(-16 * delta);
+      if (Math.abs(meleeCamRollRef.current) <= 0.0002) {
+        meleeCamRollRef.current = 0;
+      }
+    } else {
+      meleeCamRollRef.current = 0;
+    }
+
+    if (camera instanceof THREE.PerspectiveCamera) {
+      if (baseCameraFovRef.current === null) {
+        baseCameraFovRef.current = camera.fov;
+      }
+      if (Math.abs(meleeCamFovKickRef.current) > 0.02) {
+        meleeCamFovKickRef.current *= Math.exp(-18 * delta);
+      } else {
+        meleeCamFovKickRef.current = 0;
+      }
+      const targetFov = baseCameraFovRef.current + meleeCamFovKickRef.current;
+      if (Math.abs(camera.fov - targetFov) > 0.005) {
+        camera.fov = targetFov;
+        camera.updateProjectionMatrix();
+      }
+    }
+
     if (hasActiveScriptedRoll) {
       camera.rotation.z = desiredRoll;
+    } else if (Math.abs(meleeCamRollRef.current) > 0.0002) {
+      camera.rotation.z = THREE.MathUtils.clamp(meleeCamRollRef.current, -0.04, 0.04);
     } else if (Math.abs(camera.rotation.z) > 0.0005) {
       camera.rotation.z = THREE.MathUtils.lerp(camera.rotation.z, 0, 1 - Math.exp(-18 * delta));
       if (Math.abs(camera.rotation.z) <= 0.0005) {
@@ -5090,13 +5718,23 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       <pointLight ref={candleLightRef} position={[1.84, 0.94, 0.04]} color="#ffa742" intensity={0.85} distance={4.2} decay={1.6} />
       {/* Shifted Exterior Balcony Moonlight Spill (+18m East) */}
       <pointLight position={[28.8, 3.3, -3.8]} color="#619986" intensity={1.65} distance={14} decay={1.25} />
-      {/* Chapter 3 Outer Hostel Grounds Lighting: Exit Vestibule, 3 Streetlamps, Moonlit Banyan & Garage Bulb */}
-      <pointLight position={[-23.38, 0.92, -10.35]} color="#f0bc74" intensity={1.35} distance={8.5} decay={1.45} />
-      <pointLight position={[-25.15, 1.62, -29.2]} color="#ffd084" intensity={3.3} distance={19.0} decay={1.35} />
-      <pointLight position={[-13.65, 1.42, -14.6]} color="#ffd084" intensity={3.0} distance={17.0} decay={1.35} />
-      <pointLight position={[-20.55, 2.15, -37.2]} color="#f2c474" intensity={2.2} distance={18.0} decay={1.4} />
-      <pointLight position={[-15.6, 2.2, -21.0]} color="#6ea5ba" intensity={1.55} distance={14.0} decay={1.32} />
-      <pointLight position={[-24.8, -1.55, -24.5]} color="#d69c52" intensity={1.35} distance={10.0} decay={1.4} />
+      {/* Chapter 3 Outer Hostel Grounds Lighting: Exit Vestibule, Brightened Streetlamps, Moonlight & Warehouse Fluorescents */}
+      <pointLight position={[-23.38, 0.92, -10.35]} color="#f0bc74" intensity={1.85} distance={10.5} decay={1.35} />
+      <pointLight position={[-25.15, 1.85, -29.2]} color="#ffd591" intensity={5.8} distance={26.0} decay={1.2} />
+      <pointLight position={[-13.65, 1.65, -14.6]} color="#ffd591" intensity={5.4} distance={25.0} decay={1.2} />
+      <pointLight position={[-20.55, 2.25, -37.2]} color="#f2c474" intensity={3.8} distance={24.0} decay={1.25} />
+      <pointLight position={[-24.0, 2.35, -43.8]} color="#f0b65a" intensity={3.6} distance={22.0} decay={1.32} />
+      <pointLight position={[-18.8, 2.35, -48.5]} color="#e8a74a" intensity={3.2} distance={22.0} decay={1.35} />
+      <pointLight position={[-24.0, 2.35, -53.2]} color="#d8923a" intensity={2.6} distance={22.0} decay={1.4} />
+      <pointLight position={[-21.0, 6.8, -22.0]} color="#76aca2" intensity={2.45} distance={38.0} decay={1.08} />
+      <pointLight position={[-25.0, -0.5, -16.8]} color="#7ab2a0" intensity={2.2} distance={15.0} decay={1.25} />
+      <pointLight position={[-15.6, 2.0, -21.0]} color="#82bdc9" intensity={2.6} distance={17.0} decay={1.22} />
+      <pointLight position={[-25.0, -2.55, -24.5]} color="#96e6ba" intensity={2.1} distance={13.0} decay={1.25} />
+      <pointLight ref={garageLight1Ref} position={[-27.0, -2.18, -29.0]} color="#9eeec4" intensity={2.55} distance={16.0} decay={1.25} />
+      <pointLight ref={garageLight2Ref} position={[-22.3, -2.18, -29.8]} color="#9eeec4" intensity={2.45} distance={16.0} decay={1.25} />
+      <pointLight position={[-32.8, -2.22, -30.2]} color="#94e2b4" intensity={1.85} distance={13.5} decay={1.28} />
+      <pointLight position={[-27.5, -2.55, -28.0]} color="#78bfa0" intensity={1.65} distance={19.0} decay={1.2} />
+      <pointLight position={[-17.2, -2.4, -30.1]} color="#8bb5a6" intensity={1.65} distance={14.0} decay={1.25} />
 
       {/* Lightweight Rain Streaks outside Downstairs Steel Cage & Balcony */}
       <RainField />
@@ -5163,7 +5801,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
       {/* First-Person Right-Hand Black Beeswax Candle Viewmodel */}
       <group ref={heldCandleGroupRef} visible={false}>
-        <mesh castShadow>
+        <mesh>
           <cylinderGeometry args={[0.016, 0.018, 0.16, 10]} />
           <meshStandardMaterial color="#161618" roughness={0.45} />
         </mesh>
@@ -5175,7 +5813,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
       {/* First-Person Right-Hand Three Stars Matchbox Viewmodel */}
       <group ref={heldMatchboxGroupRef} visible={false}>
-        <mesh castShadow>
+        <mesh>
           <boxGeometry args={[0.056, 0.018, 0.038]} />
           <meshStandardMaterial color="#8f241f" roughness={0.78} />
         </mesh>
@@ -5191,11 +5829,11 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
       {/* First-Person Right-Hand Bronze Prayer Bell Viewmodel */}
       <group ref={heldBellGroupRef} visible={false}>
-        <mesh position={[0, -0.025, 0]} castShadow>
+        <mesh position={[0, -0.025, 0]}>
           <cylinderGeometry args={[0.022, 0.048, 0.075, 16]} />
           <meshStandardMaterial color="#9c7a34" metalness={0.85} roughness={0.32} />
         </mesh>
-        <mesh position={[0, 0.045, 0]} castShadow>
+        <mesh position={[0, 0.045, 0]}>
           <cylinderGeometry args={[0.01, 0.014, 0.07, 12]} />
           <meshStandardMaterial color="#755926" metalness={0.82} roughness={0.38} />
         </mesh>
@@ -5203,7 +5841,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
       {/* First-Person Right-Hand D-Cell Battery Pair Viewmodel */}
       <group ref={heldBatteryGroupRef} visible={false}>
-        <mesh position={[-0.018, 0, 0]} castShadow>
+        <mesh position={[-0.018, 0, 0]}>
           <cylinderGeometry args={[0.015, 0.015, 0.068, 12]} />
           <meshStandardMaterial color="#235747" metalness={0.35} roughness={0.42} />
         </mesh>
@@ -5211,7 +5849,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           <cylinderGeometry args={[0.006, 0.006, 0.006, 10]} />
           <meshStandardMaterial color="#b88e3d" metalness={0.85} roughness={0.35} />
         </mesh>
-        <mesh position={[0.018, 0, 0]} castShadow>
+        <mesh position={[0.018, 0, 0]}>
           <cylinderGeometry args={[0.015, 0.015, 0.068, 12]} />
           <meshStandardMaterial color="#235747" metalness={0.35} roughness={0.42} />
         </mesh>
@@ -5223,7 +5861,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
       {/* First-Person Right-Hand Folded Letter (Ko Zaw's Note) Viewmodel */}
       <group ref={heldLetterGroupRef} visible={false}>
-        <mesh castShadow>
+        <mesh>
           <boxGeometry args={[0.115, 0.004, 0.145]} />
           <meshStandardMaterial color="#c8b991" roughness={0.88} />
         </mesh>
@@ -5243,11 +5881,11 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
       {/* First-Person Right-Hand Locker 14 Key Viewmodel */}
       <group ref={heldKey14GroupRef} visible={false}>
-        <mesh position={[0, 0, 0.032]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <mesh position={[0, 0, 0.032]} rotation={[Math.PI / 2, 0, 0]}>
           <cylinderGeometry args={[0.018, 0.018, 0.005, 14]} />
           <meshStandardMaterial color="#b58d3d" metalness={0.85} roughness={0.35} />
         </mesh>
-        <mesh position={[0, 0, -0.018]} castShadow>
+        <mesh position={[0, 0, -0.018]}>
           <boxGeometry args={[0.006, 0.004, 0.065]} />
           <meshStandardMaterial color="#b58d3d" metalness={0.85} roughness={0.35} />
         </mesh>
@@ -5263,15 +5901,15 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
       {/* First-Person Right-Hand Stairwell Gate Iron Key Viewmodel */}
       <group ref={heldGateKeyGroupRef} visible={false}>
-        <mesh position={[0, 0, 0.045]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <mesh position={[0, 0, 0.045]} rotation={[Math.PI / 2, 0, 0]}>
           <torusGeometry args={[0.022, 0.005, 8, 16]} />
           <meshStandardMaterial color="#3c4042" metalness={0.82} roughness={0.55} />
         </mesh>
-        <mesh position={[0, 0, -0.02]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+        <mesh position={[0, 0, -0.02]} rotation={[Math.PI / 2, 0, 0]}>
           <cylinderGeometry args={[0.005, 0.005, 0.095, 10]} />
           <meshStandardMaterial color="#3c4042" metalness={0.82} roughness={0.55} />
         </mesh>
-        <mesh position={[0.012, 0, -0.056]} castShadow>
+        <mesh position={[0.012, 0, -0.056]}>
           <boxGeometry args={[0.022, 0.005, 0.02]} />
           <meshStandardMaterial color="#593a27" metalness={0.65} roughness={0.68} />
         </mesh>
@@ -5279,11 +5917,11 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
       {/* First-Person Right-Hand Rusty Machete Viewmodel */}
       <group ref={heldMacheteGroupRef} visible={false}>
-        <mesh position={[0, 0.04, 0]} castShadow>
+        <mesh position={[0, 0.04, 0]}>
           <boxGeometry args={[0.008, 0.14, 0.032]} />
           <meshStandardMaterial color="#362419" roughness={0.88} />
         </mesh>
-        <mesh position={[0, 0.25, -0.006]} castShadow>
+        <mesh position={[0, 0.25, -0.006]}>
           <boxGeometry args={[0.005, 0.34, 0.052]} />
           <meshStandardMaterial color="#5c534a" metalness={0.78} roughness={0.62} />
         </mesh>
@@ -5295,11 +5933,11 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
       {/* First-Person Right-Hand Coiled Nylon Rope Viewmodel */}
       <group ref={heldRopeGroupRef} visible={false}>
-        <mesh rotation={[0.25, 0, 0]} castShadow>
+        <mesh rotation={[0.25, 0, 0]}>
           <torusGeometry args={[0.055, 0.016, 10, 18]} />
           <meshStandardMaterial color="#8f7a53" roughness={0.9} />
         </mesh>
-        <mesh position={[0.01, -0.012, 0.008]} rotation={[0.25, 0.3, 0]} castShadow>
+        <mesh position={[0.01, -0.012, 0.008]} rotation={[0.25, 0.3, 0]}>
           <torusGeometry args={[0.05, 0.014, 10, 18]} />
           <meshStandardMaterial color="#7d6946" roughness={0.92} />
         </mesh>
@@ -5307,11 +5945,11 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
       {/* First-Person Right-Hand Iron Pulley Viewmodel */}
       <group ref={heldPulleyGroupRef} visible={false}>
-        <mesh rotation={[0, Math.PI / 2, 0]} castShadow>
+        <mesh rotation={[0, Math.PI / 2, 0]}>
           <cylinderGeometry args={[0.045, 0.045, 0.024, 16]} />
           <meshStandardMaterial color="#2b3032" metalness={0.85} roughness={0.52} />
         </mesh>
-        <mesh position={[0, 0.055, 0]} castShadow>
+        <mesh position={[0, 0.055, 0]}>
           <boxGeometry args={[0.018, 0.045, 0.022]} />
           <meshStandardMaterial color="#4a3829" metalness={0.7} roughness={0.65} />
         </mesh>
@@ -5378,8 +6016,15 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
             {parts.courtyardHostelFacade && <primitive object={parts.courtyardHostelFacade} />}
             {parts.courtyardGarageRamp && <primitive object={parts.courtyardGarageRamp} />}
             {parts.courtyardGarageBicycles && <primitive object={parts.courtyardGarageBicycles} />}
+            {parts.garageWarehouseShell && <primitive object={parts.garageWarehouseShell} />}
+            {parts.garageToolCage && <primitive object={parts.garageToolCage} />}
+            {parts.garageChainlinkGate && <primitive object={parts.garageChainlinkGate} />}
+            {parts.garageWorkbench && <primitive object={parts.garageWorkbench} />}
+            {parts.garageToppledLockers && <primitive object={parts.garageToppledLockers} />}
             {parts.courtyardFenceWall && <primitive object={parts.courtyardFenceWall} />}
             {parts.courtyardGate && <primitive object={parts.courtyardGate} />}
+            {parts.courtyardGatePadlock && <primitive object={parts.courtyardGatePadlock} />}
+            {parts.courtyardGateSign && <primitive object={parts.courtyardGateSign} />}
             {parts.courtyardBanyanTree && <primitive object={parts.courtyardBanyanTree} />}
             {parts.courtyardStoneWell && <primitive object={parts.courtyardStoneWell} />}
             {parts.courtyardWellPillar && <primitive object={parts.courtyardWellPillar} />}
@@ -5424,9 +6069,56 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
             </RigidBody>
           )}
 
-          {/* Outer Courtyard Streetlamps, Props, Interactive Garage Tools, Well Vines & Hanging Rope */}
+          {/* Outer Courtyard Streetlamps, Beyond-Gate Street Vista, Props & Well Elements */}
           {parts.courtyardStreetlamps && <primitive object={parts.courtyardStreetlamps} />}
+          {parts.courtyardStreetVista && <primitive object={parts.courtyardStreetVista} />}
+          {parts.courtyardStreetLampsGlow && <primitive object={parts.courtyardStreetLampsGlow} />}
           {parts.courtyardProps && <primitive object={parts.courtyardProps} />}
+          {parts.garagePipesAndTubes && <primitive object={parts.garagePipesAndTubes} />}
+          <group ref={garageValveWheelRef} position={[-20.62, -2.98, -26.8]}>
+            {parts.garageDrainValve && <primitive object={parts.garageDrainValve} />}
+          </group>
+          {parts.garageWetPapers && <primitive object={parts.garageWetPapers} />}
+          {/* Animated Murky Teal-Green Flood Water Plane (Submerged -3.14m above workbench -> Shallow Puddles -4.242m) */}
+          <mesh
+            ref={garageWaterMeshRef}
+            position={[-28.0, garageDrained ? -4.242 : -3.14, -29.3]}
+            rotation={[-Math.PI / 2, 0, 0]}
+            receiveShadow
+          >
+            <planeGeometry args={[15.5, 12.1]} />
+            <meshStandardMaterial
+              ref={garageWaterMatRef}
+              color="#163b33"
+              emissive="#081d18"
+              emissiveIntensity={0.38}
+              roughness={0.07}
+              metalness={0.42}
+              transparent
+              opacity={garageDrained ? 0.34 : 0.80}
+              depthWrite={false}
+            />
+          </mesh>
+          {/* Seamless Flood Water Extension Meeting the Sunken Concrete Entrance Ramp Slope */}
+          <mesh
+            ref={garageRampWaterMeshRef}
+            position={[-25.0, garageDrained ? -4.242 : -3.14, -20.55]}
+            rotation={[-Math.PI / 2, 0, 0]}
+            receiveShadow
+          >
+            <planeGeometry args={[2.68, 5.4]} />
+            <meshStandardMaterial
+              ref={garageRampWaterMatRef}
+              color="#163b33"
+              emissive="#081d18"
+              emissiveIntensity={0.38}
+              roughness={0.07}
+              metalness={0.42}
+              transparent
+              opacity={garageDrained ? 0.34 : 0.80}
+              depthWrite={false}
+            />
+          </mesh>
           {parts.courtyardRustyMachete && !inventory.includes('rusty_machete') && (
             <primitive object={parts.courtyardRustyMachete} />
           )}
@@ -5724,7 +6416,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
             />
           </group>
 
-          {/* Balcony Covered Structure, Vintage Bench Radio, Bulkhead Lamp & 4-Stage Spectral May */}
+          {/* Balcony Covered Structure, Vintage Bench Radio, Bulkhead Lamp & Permanently Mounted Spectral May */}
           {parts.balconyTinRoof && <primitive object={parts.balconyTinRoof} />}
           {parts.balconyEaveDrips && <primitive object={parts.balconyEaveDrips} />}
           {parts.balconyWiresAndLamp && <primitive object={parts.balconyWiresAndLamp} />}
@@ -5741,29 +6433,32 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
             distance={8.5}
             decay={1.45}
           />
-          {isBalconyMayRendered && (
-            <group name="balcony_may" position={[29.55, 0.0, -4.35]}>
-              <group ref={mayBalconyEnragedGroupRef}>
-                <primitive object={balconyEnragedRig.scene} />
-              </group>
-              <group ref={mayBalconyNormalGroupRef} visible={false}>
-                <primitive object={mayNormalRig.scene} />
-              </group>
-              {/* Dedicated generous invisible raycast capsule for reliable crosshair targeting */}
-              <mesh position={[0, 0.95, 0]}>
-                <cylinderGeometry args={[0.32, 0.32, 1.82, 8]} />
-                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-              </mesh>
-              <pointLight
-                ref={mayBalconyLightRef}
-                position={[-0.45, 1.48, 0.25]}
-                color="#98cde0"
-                intensity={1.45}
-                distance={4.2}
-                decay={1.5}
-              />
+          <group
+            ref={mayBalconyWrapperRef}
+            name="balcony_may"
+            position={[29.55, 0.0, -4.35]}
+            visible={isBalconyMayRendered}
+          >
+            <group ref={mayBalconyEnragedGroupRef}>
+              <primitive object={balconyEnragedRig.scene} />
             </group>
-          )}
+            <group ref={mayBalconyNormalGroupRef} visible={false}>
+              <primitive object={mayNormalRig.scene} />
+            </group>
+            {/* Dedicated generous invisible raycast capsule for reliable crosshair targeting */}
+            <mesh position={[0, 0.95, 0]}>
+              <cylinderGeometry args={[0.32, 0.32, 1.82, 8]} />
+              <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+            </mesh>
+            <pointLight
+              ref={mayBalconyLightRef}
+              position={[-0.45, 1.48, 0.25]}
+              color="#98cde0"
+              intensity={isBalconyMayRendered ? 1.45 : 0}
+              distance={4.2}
+              decay={1.5}
+            />
+          </group>
 
           {/* Hinged Room 4B Single Exit Door (North Wall, Left Hinge at [-0.45, 0, -2.5]) */}
           {parts.door && (
@@ -5853,10 +6548,6 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     </>
   );
 };
-
-useGLTF.preload('/models/hostel_floor.glb');
-useGLTF.preload('/models/may_enraged.glb');
-useGLTF.preload('/models/may_normal.glb');
 
 export const Hostel3DScene = Room4BScene;
 export default Room4BScene;
