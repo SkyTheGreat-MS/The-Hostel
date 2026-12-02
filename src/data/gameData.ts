@@ -65,7 +65,7 @@ export const ITEMS: Record<string, Item> = {
     name: 'ကျွန်းပျဉ်တုံးကြီး',
     shortLabel: 'ပျဉ်',
     type: 'tool',
-    icon: '/assets/items/wooden_bat.png',
+    icon: '/assets/scenes/room_4b_wardrobe_bat.jpg',
     description: 'ဗီရိုဘေးမှ တွေ့ရှိခဲ့သော ၁.၁ မီတာရှည် မာကျောသည့် ကျွန်းပျဉ်ပြားတုံးကြီး။',
   },
   magnetic_compass: {

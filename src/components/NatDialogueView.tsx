@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { sound } from '../engine/audioEngine';
 import {
@@ -52,6 +52,7 @@ export interface NatDialogueViewProps {
   caseNotes?: CaseNoteItem[];
   onSelectTarget?: (targetId: string, type: 'item' | 'clue') => void;
   activeResponse?: string;
+  is3DOverlay?: boolean;
 }
 
 export type NatDialogueProps = NatDialogueViewProps;
@@ -168,6 +169,7 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
   caseNotes,
   onSelectTarget,
   activeResponse,
+  is3DOverlay = false,
 }) => {
   const [openingStep, setOpeningStep] = useState<number>(0);
   const [isOpeningComplete, setIsOpeningComplete] = useState<boolean>(initialOpeningComplete);
@@ -176,6 +178,8 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
   );
   const [activeTab, setActiveTab] = useState<'inventory' | 'clues'>('inventory');
   const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
+  const [selectedIndex, setSelectedIndex] = useState<number>(0);
+  const itemButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [activeResponseText, setActiveResponseText] = useState<string>(
     activeResponse || '၁၉၉၈ ခုနှစ်ရဲ့ မေ့ပျောက်ခံ ခန်းမတွေမှာ လျှောက်လှမ်းနေကြတဲ့ သေတတ်သူတို့... ဒီနတ်စင်ရှေ့ကို မင်းတို့ ဘာတွေ ယူဆောင်လာခဲ့သလဲ။'
   );
@@ -263,10 +267,11 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
     }
   };
 
-  // Active list computed for current tab
+  // Active list computed for current tab (deduplicate stacked inventory items)
   const activeList = React.useMemo(() => {
     if (activeTab === 'inventory') {
-      return inventory.map((itemId) => {
+      const uniqueIds = Array.from(new Set(inventory));
+      return uniqueIds.map((itemId) => {
         const itemDef = (ITEM_DATABASE as Record<string, any>)[itemId];
         const label = itemDef?.shortLabel || itemDef?.name || itemId;
         return {
@@ -368,18 +373,67 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
     }
   };
 
-  // Keyboard navigation: Enter / Space advances opening; keys 1-9 select active list items
+  // Keep selectedIndex within bounds when switching tabs or list changes
+  useEffect(() => {
+    setSelectedIndex(0);
+  }, [activeTab, activeList.length]);
+
+  useEffect(() => {
+    itemButtonRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' });
+  }, [selectedIndex]);
+
+  // Keyboard navigation: W/S or Up/Down navigates questions, A/D or Left/Right/Tab switches tabs, Enter/Space asks/advances, Esc closes
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        if (!isOpeningComplete) {
+      const key = e.key;
+      const lower = key.toLowerCase();
+
+      if (key === 'Escape') {
+        e.preventDefault();
+        handleEndAudience();
+        return;
+      }
+
+      if (!isOpeningComplete) {
+        if (key === 'Enter' || key === ' ') {
           e.preventDefault();
           handleAdvanceOpening();
         }
-      } else if (isOpeningComplete && e.key >= '1' && e.key <= '9') {
-        const index = parseInt(e.key, 10) - 1;
+        return;
+      }
+
+      if (key === 'ArrowUp' || lower === 'w') {
+        e.preventDefault();
+        if (activeList.length > 0) {
+          setSelectedIndex((prev) => (prev - 1 + activeList.length) % activeList.length);
+        }
+      } else if (key === 'ArrowDown' || lower === 's') {
+        e.preventDefault();
+        if (activeList.length > 0) {
+          setSelectedIndex((prev) => (prev + 1) % activeList.length);
+        }
+      } else if (
+        key === 'ArrowLeft' ||
+        key === 'ArrowRight' ||
+        lower === 'a' ||
+        lower === 'd' ||
+        key === 'Tab'
+      ) {
+        e.preventDefault();
+        try {
+          sound.playMenuSelect();
+        } catch {}
+        setActiveTab((prev) => (prev === 'inventory' ? 'clues' : 'inventory'));
+      } else if (key === 'Enter' || key === ' ') {
+        e.preventDefault();
+        if (activeList[selectedIndex]) {
+          handlePresentTarget(activeList[selectedIndex].id, activeTab);
+        }
+      } else if (key >= '1' && key <= '9') {
+        const index = parseInt(key, 10) - 1;
         if (activeList[index]) {
           e.preventDefault();
+          setSelectedIndex(index);
           handlePresentTarget(activeList[index].id, activeTab);
         }
       }
@@ -387,7 +441,7 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpeningComplete, openingStep, activeTab, activeList, askedTopics]);
+  }, [isOpeningComplete, openingStep, activeTab, activeList, askedTopics, selectedIndex]);
 
   // Conclude audience with the Nat
   const handleEndAudience = () => {
@@ -401,8 +455,10 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
 
   return (
     <div className="fixed inset-0 z-30 select-none animate-fade-in overflow-hidden pointer-events-none">
-      {/* Ambient Dimming Overlay */}
-      <div className="fixed inset-0 z-20 bg-black/20 backdrop-blur-[1px] pointer-events-none transition-opacity duration-700" />
+      {/* Ambient Dimming Overlay (2D mode only) */}
+      {!is3DOverlay && (
+        <div className="fixed inset-0 z-20 bg-black/20 backdrop-blur-[1px] pointer-events-none transition-opacity duration-700" />
+      )}
 
       {/* Glitch & Static Overlay for Forbidden Silence / Taboo */}
       {isScreenGlitching && (
@@ -430,8 +486,9 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
         }
       `}</style>
 
-      {/* Character Staging — Same Ground Plane, Leveled, Standing in Room */}
-      <div className="fixed inset-x-0 bottom-0 top-14 z-30 pointer-events-none flex justify-between items-end px-8 md:px-16">
+      {/* Character Staging — 2D mode only (3D mode shows the live 3D Nat & shrine directly) */}
+      {!is3DOverlay && (
+        <div className="fixed inset-x-0 bottom-0 top-14 z-30 pointer-events-none flex justify-between items-end px-8 md:px-16">
         {/* Left: Player Character (Selected Character) — No label box */}
         <div
           className={`relative mb-40 pointer-events-auto transition-all duration-700 ease-out ${
@@ -475,6 +532,7 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
           </div>
         </div>
       </div>
+      )}
 
       {/* Bottom Zone: Interrogation Dialogue Box */}
       {!isOpeningComplete ? (
@@ -482,7 +540,11 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
         <div className="fixed bottom-4 inset-x-0 z-40 px-4 flex justify-center pointer-events-none">
           <div
             onClick={handleAdvanceOpening}
-            className="w-full max-w-4xl bg-[#020504]/96 rounded-none p-5 backdrop-blur-md pointer-events-auto flex flex-col justify-between min-h-[140px] cursor-pointer group"
+            className={`w-full rounded-none p-4 md:p-5 pointer-events-auto flex flex-col justify-between cursor-pointer group ${
+              is3DOverlay
+                ? 'max-w-3xl bg-[#020504]/75 backdrop-blur-sm border border-[#6ea889]/25 min-h-[120px]'
+                : 'max-w-4xl bg-[#020504]/96 backdrop-blur-md min-h-[140px]'
+            }`}
           >
             {/* Header: Speaker & Step */}
             <div className="flex items-center justify-between pb-2 mb-2">
@@ -525,8 +587,14 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
       ) : (
         /* Cross-Examination Presentation & Response Box */
         <div className="fixed bottom-4 inset-x-0 z-40 px-4 flex justify-center pointer-events-none">
-          <div className="w-full max-w-4xl bg-[#020504]/96 rounded-none p-5 backdrop-blur-md pointer-events-auto flex flex-col justify-between min-h-[220px]">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div
+            className={`w-full rounded-none pointer-events-auto flex flex-col justify-between ${
+              is3DOverlay
+                ? 'max-w-3xl bg-[#020504]/75 backdrop-blur-sm border border-[#6ea889]/25 p-4 min-h-[190px]'
+                : 'max-w-4xl bg-[#020504]/96 backdrop-blur-md p-5 min-h-[220px]'
+            }`}
+          >
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Left Column: Two-Tab Presentation Selector */}
               <div className="flex flex-col h-full">
                 {/* Header */}
@@ -534,11 +602,11 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
                   <div className="flex items-center gap-2">
                     <span className="w-2 h-2 rounded-none bg-[#4a7a60] animate-pulse" />
                     <span className="font-mono text-xs tracking-wider text-[#78b394] uppercase font-semibold">
-                      Cross-Examination
+                      Inquire
                     </span>
                   </div>
-                  <span className="font-mono text-[10px] text-[#4e6b5c] tabular-nums">
-                    {askedTopics.length} Presented • Keys [1-9]
+                  <span className="font-mono text-[10px] text-[#6a8f7b] tabular-nums">
+                    W/S Select • A/D Tab • Enter Ask
                   </span>
                 </div>
 
@@ -587,22 +655,44 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
                         : '[No case notes or clues discovered yet to inquire about]'}
                     </div>
                   ) : (
-                    activeList.map((entry) => (
-                      <button
-                        key={entry.id}
-                        type="button"
-                        onClick={() => handlePresentTarget(entry.id, activeTab)}
-                        className="w-full text-left p-2.5 rounded-none bg-[#0b140f] hover:bg-[#101c15] text-xs font-burmese text-[#b1d4c2] flex items-center justify-between transition-all cursor-pointer group active:scale-[0.99] leading-[1.75]"
-                      >
-                        <span className="group-hover:text-[#e0f0e7] transition-colors flex items-center">
-                          <ChevronRight className="w-3.5 h-3.5 mr-1 text-[#6ea889] shrink-0" />
-                          <span>{activeTab === 'inventory' ? `ပစ္စည်းမေးမည်: ${entry.shortLabel}` : `မှတ်စုမေးမည်: ${entry.title}`}</span>
-                        </span>
-                        <span className="text-[10px] font-mono tabular-nums text-[#ba2929] group-hover:text-[#fca5a5] transition-colors">
-                          -0.8%
-                        </span>
-                      </button>
-                    ))
+                    activeList.map((entry, idx) => {
+                      const isRowSelected = idx === selectedIndex;
+                      return (
+                        <button
+                          key={entry.id}
+                          ref={(el) => {
+                            itemButtonRefs.current[idx] = el;
+                          }}
+                          type="button"
+                          onMouseEnter={() => setSelectedIndex(idx)}
+                          onClick={() => {
+                            setSelectedIndex(idx);
+                            handlePresentTarget(entry.id, activeTab);
+                          }}
+                          className={`w-full text-left p-2 rounded-none text-xs font-burmese flex items-center justify-between transition-all cursor-pointer group active:scale-[0.99] leading-[1.75] ${
+                            isRowSelected
+                              ? 'bg-[#15261c]/95 ring-1 ring-[#6ea889]/70 text-[#e0f0e7]'
+                              : 'bg-[#0b140f]/80 hover:bg-[#101c15] text-[#b1d4c2]'
+                          }`}
+                        >
+                          <span className="group-hover:text-[#e0f0e7] transition-colors flex items-center">
+                            <ChevronRight
+                              className={`w-3.5 h-3.5 mr-1 shrink-0 ${
+                                isRowSelected ? 'text-[#8fd4ae]' : 'text-[#6ea889]'
+                              }`}
+                            />
+                            <span>
+                              {activeTab === 'inventory'
+                                ? `ပစ္စည်းမေးမည်: ${entry.shortLabel}`
+                                : `မှတ်စုမေးမည်: ${entry.title}`}
+                            </span>
+                          </span>
+                          <span className="text-[10px] font-mono tabular-nums text-[#ba2929] group-hover:text-[#fca5a5] transition-colors">
+                            -0.8%
+                          </span>
+                        </button>
+                      );
+                    })
                   )}
                 </div>
               </div>
@@ -641,7 +731,7 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
                     onClick={handleEndAudience}
                     className="px-4 py-1.5 rounded-none bg-[#18261f] hover:bg-[#23382c] text-xs font-mono text-[#a3c2b2] hover:text-white uppercase tracking-wider transition-all cursor-pointer active:scale-95"
                   >
-                    Conclude Audience [Enter ↵]
+                    Close [Esc]
                   </button>
                 </div>
               </div>

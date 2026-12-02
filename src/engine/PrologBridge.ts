@@ -634,6 +634,18 @@ class PrologBridgeService {
       return this.inMemoryFacts.has('nat_summoned');
     }
 
+    if (trimmed === 'conclude_nat_audience') {
+      this.inMemoryFacts.add('nat_audience_concluded');
+      try {
+        await assertPrologFact('nat_audience_concluded');
+      } catch {}
+      return true;
+    }
+
+    if (trimmed === 'nat_audience_concluded') {
+      return this.inMemoryFacts.has('nat_audience_concluded');
+    }
+
     if (trimmed === 'read_caretaker_ledger') {
       this.inMemoryFacts.add('clue_discovered(caretaker_ledger_1998)');
       try {
@@ -956,12 +968,17 @@ class PrologBridgeService {
 
     // 9. mount_well_pulley / well_pulley_rigged
     if (trimmed === 'mount_well_pulley') {
+      const hasPulley =
+        this.state.inventory.includes('iron_pulley') ||
+        this.inMemoryFacts.has('player_has(iron_pulley)');
+      if (!hasPulley) return false;
       this.state.wellPulleyRigged = true;
       this.inMemoryFacts.add('well_pulley_rigged');
       this.state.inventory = this.state.inventory.filter((i) => i !== 'iron_pulley');
       this.inMemoryFacts.delete('player_has(iron_pulley)');
       try {
         await assertPrologFact('well_pulley_rigged');
+        await retractAllProlog('player_has(iron_pulley)');
       } catch {}
       return true;
     }
@@ -971,6 +988,12 @@ class PrologBridgeService {
 
     // 10. rig_well_rope / well_rope_rigged
     if (trimmed === 'rig_well_rope') {
+      const hasRope =
+        this.state.inventory.includes('coiled_nylon_rope') ||
+        this.state.inventory.includes('nylon_rope') ||
+        this.inMemoryFacts.has('player_has(coiled_nylon_rope)') ||
+        this.inMemoryFacts.has('player_has(nylon_rope)');
+      if (!hasRope) return false;
       this.state.wellRopeRigged = true;
       this.inMemoryFacts.add('well_rope_rigged');
       this.state.inventory = this.state.inventory.filter(
@@ -980,6 +1003,8 @@ class PrologBridgeService {
       this.inMemoryFacts.delete('player_has(nylon_rope)');
       try {
         await assertPrologFact('well_rope_rigged');
+        await retractAllProlog('player_has(coiled_nylon_rope)');
+        await retractAllProlog('player_has(nylon_rope)');
       } catch {}
       return true;
     }

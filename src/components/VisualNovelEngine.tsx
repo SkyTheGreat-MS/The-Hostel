@@ -16,6 +16,7 @@ import {
   loadChapterOneProgress,
   clearChapterOneProgress,
   lockChapterOneAndSave,
+  advanceToChapterThreeAndSave,
   loadActiveGameProgress,
   ACTIVE_SAVE_KEY,
   useGameStore,
@@ -75,6 +76,7 @@ import { LockersOverviewView } from './LockersOverviewView';
 import { Locker10InspectionView } from './Locker10InspectionView';
 import { Locker14InteriorView } from './Locker14InteriorView';
 import { PrayerAltarView } from './PrayerAltarView';
+import { NatDialogueView } from './NatDialogueView';
 import { CaretakerOfficeView } from './CaretakerOfficeView';
 import { BalconySceneView } from './BalconySceneView';
 import { RadioBenchInspectionView, RadioTunerModal } from './RadioBenchInspectionView';
@@ -95,6 +97,7 @@ import { CaretakerLockModal, CaretakerKeypadModal } from './CaretakerKeypadModal
 import { ThoughtLine } from '../ui/common/ThoughtLine';
 import { RouteCard } from '../ui/common/RouteCard';
 import { getCharacterProfile } from '../data/characterData';
+import { getCharacterFearBustSrc } from '../ui/common/InkPortrait';
 import { Hostel3DViewport } from '../scene3d/Hostel3DViewport';
 export { ThoughtLine } from '../ui/common/ThoughtLine';
 export { RouteCard } from '../ui/common/RouteCard';
@@ -732,6 +735,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
     stairwayGateUnlocked,
     setStairwayGateUnlocked,
     chapter2Completed,
+    setChapter2Completed,
     chapter3Unlocked,
     setChapter3Unlocked,
     chapter3Completed,
@@ -2216,9 +2220,11 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
     setCurrentChapter(3);
 
     // 2. Set authoritative scene & location
+    setPhase(3);
     setStairwayGateUnlocked(true);
     setChapter3Unlocked(true);
     setPhase3Location('hostel_outer_grounds');
+    setCurrentScene('hostel_outer_grounds_main');
 
     // 3. Sync Prolog engine
     try {
@@ -2693,6 +2699,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
               is3DRadioTunerOpen ||
               isChapterTransitionOpen ||
               isChapter3TransitionOpen ||
+              isNatDialogueActive ||
               isGameOver
             }
             activeHeldItem={active3DHeldItem}
@@ -2726,17 +2733,49 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
               setActive3DHeldItem(null);
             }}
             onStairwellDescentToChapter3={() => {
+              if (typeof document !== 'undefined' && document.pointerLockElement) {
+                document.exitPointerLock?.();
+              }
+              const resolve = selectedCharacter.resolveMultiplier ?? 1.0;
+              const savedState = advanceToChapterThreeAndSave(
+                selectedCharacter.id,
+                composure,
+                inventory,
+                timeLeft,
+                resolve,
+                {
+                  stairwayGateUnlocked: true,
+                  discoveredClues,
+                  hasMatchesCount,
+                  hasBlackCandlesCount,
+                  hasBronzeBell,
+                }
+              );
+              setComposure(savedState.composure);
+              setTimeLeft(savedState.timerSeconds);
               advanceToChapter(3);
               completeChapter(2);
+              setChapter2Completed(true);
               setCurrentChapter(3);
               setPhase(3);
               setStairwayGateUnlocked(true);
               setChapter3Unlocked(true);
               setPhase3Location('hostel_outer_grounds');
               setCurrentScene('hostel_outer_grounds_main');
-              sound.playRainOutdoor();
+              try {
+                sound.playPhaseComplete();
+              } catch {}
+              setShowChapterTransitionModal(true);
             }}
             onChapter3FinaleComplete={handleFinishChapterThree}
+            natSummoned={natSummoned}
+            natAudienceConcluded={natAudienceConcluded}
+            onOpenNatDialogue={() => {
+              if (typeof document !== 'undefined' && document.pointerLockElement) {
+                document.exitPointerLock?.();
+              }
+              setIsNatDialogueActive(true);
+            }}
             onChapter1CaretakerClimaxComplete={() => {
               if (typeof document !== 'undefined' && document.pointerLockElement) {
                 document.exitPointerLock?.();
@@ -4548,6 +4587,35 @@ onTuned={() => {
               </div>
             </motion.div>
           </div>
+        )}
+      </AnimatePresence>
+
+      {/* 8.35. 3D Guardian Nat Questions Overlay */}
+      <AnimatePresence>
+        {is3DViewActive && isNatDialogueActive && (
+          <NatDialogueView
+            is3DOverlay
+            composure={composure}
+            setComposure={setComposure}
+            applyDamage={applyDamage}
+            inventory={inventory}
+            characterName={getCharacterProfile(selectedCharacter.id).name}
+            characterPortrait={getCharacterFearBustSrc(selectedCharacter.id)}
+            onConcludeAudience={() => {
+              setHasConsultedNat(true);
+              setNatAudienceConcluded(true);
+              setIsNatDialogueActive(false);
+              try {
+                document.querySelector('canvas')?.requestPointerLock?.();
+              } catch {}
+            }}
+            addDiscoveredClue={addDiscoveredClue}
+            discoveredClues={discoveredClues}
+            unlockedClues={discoveredClues}
+            initialOpeningComplete={Boolean(hasConsultedNat || natAudienceConcluded)}
+            askedTopics={askedNatTopics}
+            setAskedTopics={setAskedNatTopics}
+          />
         )}
       </AnimatePresence>
 

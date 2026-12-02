@@ -316,7 +316,21 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const [activeInspectSubScene, setActiveInspectSubScene] = useState<Room4BSubScene>('main');
   const [selectedInventoryItem, setSelectedInventoryItem] = useState<string | null>(null);
-  const [blackCandlesCount, setBlackCandlesCount] = useState<number>(0);
+  const [blackCandlesCount, setBlackCandlesCount] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (typeof parsed.blackCandlesCount === 'number') return parsed.blackCandlesCount;
+      }
+      const active = localStorage.getItem('spirits_labyrinth_active_save');
+      if (active) {
+        const parsedAct = JSON.parse(active);
+        if (typeof parsedAct.hasBlackCandlesCount === 'number') return parsedAct.hasBlackCandlesCount;
+      }
+    } catch {}
+    return 0;
+  });
   const [is3DMode, setIs3DModeState] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('spirits_labyrinth_3d_mode');
@@ -913,6 +927,7 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
           maxMind,
           discoveredClues,
           inventory,
+          blackCandlesCount,
           deskMugMoved,
           desk4bLooted,
           mayResolved,
@@ -955,6 +970,7 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
     composure,
     discoveredClues,
     inventory,
+    blackCandlesCount,
     deskMugMoved,
     desk4bLooted,
     mayResolved,
@@ -1020,6 +1036,7 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setChapter1TimeSeconds(0);
     setDiscoveredClues([]);
     setInventory([]);
+    setBlackCandlesCount(0);
     setActiveInspectSubScene('main');
     setSelectedInventoryItem(null);
     setDeskMugMoved(false);
@@ -1079,6 +1096,7 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setChapter1TimeSeconds(0);
     setDiscoveredClues([]);
     setInventory([]);
+    setBlackCandlesCount(0);
     setActiveInspectSubScene('main');
     setSelectedInventoryItem(null);
     setDeskMugMoved(false);

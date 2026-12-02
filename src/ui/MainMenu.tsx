@@ -267,6 +267,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
               onClick={handleAudioToggle}
               className="text-stone-400 hover:text-amber-400 transition-colors p-1"
               title={isMuted ? 'Unmute Audio (Procedural 1998 Drone)' : 'Mute Audio'}
+              aria-label={isMuted ? 'Unmute Audio' : 'Mute Audio'}
             >
               {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4 text-amber-400" />}
             </button>

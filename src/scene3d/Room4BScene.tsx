@@ -81,6 +81,7 @@ export type InteractiveTargetId =
   | 'prayer_candle_2'
   | 'prayer_candle_3'
   | 'balcony_door'
+  | 'prayer_nat'
   | 'balcony_radio'
   | 'balcony_may'
   | 'dorm_door_4ga'
@@ -148,6 +149,9 @@ export interface Room4BSceneProps {
   onWellDescentFade?: (dark: boolean) => void;
   onEndingWarmFade?: (warm: boolean) => void;
   onChapter3FinaleComplete?: () => void;
+  natSummoned?: boolean;
+  natAudienceConcluded?: boolean;
+  onOpenNatDialogue?: () => void;
 }
 
 const INTERACTIVE_NAMES = new Set<InteractiveTargetId>([
@@ -244,6 +248,7 @@ const INTERACTIVE_NAMES = new Set<InteractiveTargetId>([
   'garage_chainlink_gate',
   'garage_toppled_lockers',
   'garage_workbench',
+  'prayer_nat',
 ]);
 
 interface DormRoomMetadata {
@@ -637,6 +642,7 @@ const RainField: React.FC = () => {
 useGLTF.preload('/models/hostel_floor.glb');
 useGLTF.preload('/models/may_enraged.glb');
 useGLTF.preload('/models/may_normal.glb');
+useGLTF.preload('/models/nat_shaded.glb');
 
 export const Room4BScene: React.FC<Room4BSceneProps> = ({
   isInteractionPaused,
@@ -664,10 +670,14 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   onWellDescentFade,
   onEndingWarmFade,
   onChapter3FinaleComplete,
+  natSummoned: natSummonedProp = false,
+  natAudienceConcluded = false,
+  onOpenNatDialogue,
 }) => {
   const gltf = useGLTF('/models/hostel_floor.glb');
   const mayGltf = useGLTF('/models/may_enraged.glb');
   const mayNormalGltf = useGLTF('/models/may_normal.glb');
+  const natGltf = useGLTF('/models/nat_shaded.glb');
   const { camera, scene, gl } = useThree();
 
   useEffect(() => {
@@ -1572,6 +1582,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   const hasKeyDiscoveryRef = useRef(false);
   const mayJumpscareElapsedRef = useRef(0);
   const flashlightDipTimerRef = useRef(0);
+  const flashlightOnRef = useRef(true);
   const wakeUpElapsedRef = useRef(0);
   const compassNeedleRef = useRef<THREE.Group | null>(null);
 
@@ -1603,6 +1614,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   const [caretakerDoorOpen, setCaretakerDoorOpen] = useState(false);
   const [caretakerCandle1Taken, setCaretakerCandle1Taken] = useState(false);
   const [caretakerCandle2Taken, setCaretakerCandle2Taken] = useState(false);
+  const [locker09CandleTaken, setLocker09CandleTaken] = useState(false);
   const [placedCandlesCount, setPlacedCandlesCount] = useState(0);
   const [litCandlesCount, setLitCandlesCount] = useState(0);
   const [natSummoned, setNatSummoned] = useState(false);
@@ -1927,7 +1939,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           id: targetId,
           label: isSittingOnStool
             ? '[E / WASD / SPACE] Stand Up'
-            : '[E] Sit on Stool • [F] Slide Stool',
+            : '[E] Sit on Stool • [E] Slide Stool',
           icon: 'eye',
         };
 
@@ -1961,7 +1973,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         if (isCompassRaised) {
           return {
             id: targetId,
-            label: '[E] Close & Push Box Back • [F] Place Compass Back',
+            label: '[E] Close & Push Box Back • [E] Place Compass Back',
             icon: 'compass',
           };
         }
@@ -1976,7 +1988,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           return { id: targetId, label: '[E] Stairwell Gate (Unlocked)', icon: 'door_open' };
         }
         return activeHeldItem === 'key_stairway_gate'
-          ? { id: targetId, label: '[F] Unlock Stairwell Gate', icon: 'lock' }
+          ? { id: targetId, label: '[E] Unlock Stairwell Gate', icon: 'lock' }
           : { id: targetId, label: '[E] Locked Stairwell Gate', icon: 'lock' };
 
       case 'bathroom_mirrors':
@@ -2046,7 +2058,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       case 'locker_padlock_14':
         if (!locker14Unlocked) {
           return activeHeldItem === 'key_14'
-            ? { id: targetId, label: '[F] Unlock Locker 14', icon: 'lock' }
+            ? { id: targetId, label: '[E] Unlock Locker 14', icon: 'lock' }
             : { id: targetId, label: '[E] Locked Locker 14', icon: 'lock' };
         }
         return {
@@ -2130,8 +2142,15 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
       case 'prayer_altar':
       case 'prayer_offering_table':
+        if (natSummoned || natSummonedProp) {
+          return {
+            id: 'prayer_nat',
+            label: natAudienceConcluded ? '[E] Speak with Guardian Nat' : '[E] Ask Guardian Nat',
+            icon: 'eye',
+          };
+        }
         return activeHeldItem === 'bronze_prayer_bell'
-          ? { id: targetId, label: '[F] Ring Brass Bell', icon: 'eye' }
+          ? { id: targetId, label: '[E] Ring Brass Bell', icon: 'eye' }
           : { id: targetId, label: '[E] Inspect Prayer Altar', icon: 'eye' };
 
       case 'prayer_stone_tablet':
@@ -2144,19 +2163,19 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         if (activeHeldItem === 'black_beeswax_candle' && blackCandlesCount > 0 && placedCandlesCount < 3) {
           return {
             id: targetId,
-            label: `[F] Place Candle (${placedCandlesCount}/3)`,
+            label: `[E] Place Candle (${placedCandlesCount}/3)`,
             icon: 'eye',
           };
         }
         if (activeHeldItem === 'matchbox_three_stars' && litCandlesCount < placedCandlesCount) {
           return {
             id: targetId,
-            label: `[F] Light Candle (${litCandlesCount}/3)`,
+            label: `[E] Light Candle (${litCandlesCount}/3)`,
             icon: 'eye',
           };
         }
         if (activeHeldItem === 'bronze_prayer_bell') {
-          return { id: targetId, label: '[F] Ring Brass Bell', icon: 'eye' };
+          return { id: targetId, label: '[E] Ring Brass Bell', icon: 'eye' };
         }
         return {
           id: targetId,
@@ -2165,16 +2184,29 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         };
 
       case 'balcony_door':
+        if (currentChapter < 2) {
+          return { id: targetId, label: 'Balcony Door (Locked — Finish Chapter 1)', icon: 'lock' };
+        }
+        if (!natAudienceConcluded) {
+          return { id: targetId, label: 'Balcony Door (Sealed by Guardian Nat)', icon: 'lock' };
+        }
         return {
           id: targetId,
           label: isBalconyDoorOpen ? '[E] Close Door' : '[E] Open Door',
           icon: 'door_open',
         };
 
+      case 'prayer_nat':
+        return {
+          id: targetId,
+          label: natAudienceConcluded ? '[E] Guardian Nat (Blessed)' : '[E] Speak with Guardian Nat',
+          icon: 'eye',
+        };
+
       case 'balcony_radio':
         if (!radioHasBatteries) {
           return activeHeldItem === 'battery_pair'
-            ? { id: targetId, label: '[F] Insert Battery', icon: 'eye' }
+            ? { id: targetId, label: '[E] Insert Battery', icon: 'eye' }
             : { id: targetId, label: '[E] Inspect Vintage Radio', icon: 'eye' };
         }
         if (!radioTuned) {
@@ -2187,7 +2219,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           return null;
         }
         if (activeHeldItem === 'letter_ko_zaw' || activeHeldItem === 'clue_letter_4b') {
-          return { id: targetId, label: "[F] Give May's Letter", icon: 'file_text' };
+          return { id: targetId, label: "[E] Give May's Letter", icon: 'file_text' };
         }
         if (inventory.includes('letter_ko_zaw') || inventory.includes('clue_letter_4b')) {
           return { id: targetId, label: "[E] Give May's Letter", icon: 'file_text' };
@@ -2216,22 +2248,22 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
             activeHeldItem === 'nylon_rope' ||
             activeHeldItem === 'iron_pulley')
         ) {
-          return { id: targetId, label: '[F] Attach Pulley & Rope', icon: 'hammer' };
+          return { id: targetId, label: '[E] Attach Pulley & Rope', icon: 'hammer' };
         }
         if (!wellRopeRigged) {
           return { id: targetId, label: '[E] Inspect Stone Well (Need Pulley/Rope)', icon: 'eye' };
         }
-        return { id: targetId, label: '[F] Descend Into Well', icon: 'door_open' };
+        return { id: targetId, label: '[E] Descend Into Well', icon: 'door_open' };
 
       case 'well_cassette_recorder':
         if (wellCassettePlayingRef.current) {
           return { id: targetId, label: '[E] Cassette Playing (1998 Ballad)', icon: 'eye' };
         }
         if (wellCassetteInserted) {
-          return { id: targetId, label: '[F] Press Play', icon: 'hammer' };
+          return { id: targetId, label: '[E] Press Play', icon: 'hammer' };
         }
         if (inventory.includes('cassette_tape_may')) {
-          return { id: targetId, label: '[F] Insert Cassette Tape', icon: 'hammer' };
+          return { id: targetId, label: '[E] Insert Cassette Tape', icon: 'hammer' };
         }
         return { id: targetId, label: '[E] Inspect Vintage Cassette Recorder', icon: 'eye' };
 
@@ -2254,7 +2286,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
       case 'Well_Pulley_Rope':
         return wellRopeRigged
-          ? { id: targetId, label: '[F] Descend Into Well', icon: 'door_open' }
+          ? { id: targetId, label: '[E] Descend Into Well', icon: 'door_open' }
           : { id: targetId, label: '[E] Mounted Pulley & Climbing Rope', icon: 'eye' };
 
       case 'courtyard_well_pillar':
@@ -2267,7 +2299,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
             activeHeldItem === 'iron_pulley') &&
           !(wellPulleyRigged && wellRopeRigged)
         ) {
-          return { id: targetId, label: '[F] Attach Pulley & Rope', icon: 'hammer' };
+          return { id: targetId, label: '[E] Attach Pulley & Rope', icon: 'hammer' };
         }
         return { id: targetId, label: '[E] Inspect Well Crossbeam', icon: 'eye' };
 
@@ -2984,6 +3016,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
     if (targetId === 'locker_09_candle') {
       const taken = await PrologBridge.queryOnce('take_locker_09_candle.');
+      setLocker09CandleTaken(true);
       addInventoryItem('black_beeswax_candle');
       setBlackCandlesCount((c) => Math.min(3, c + 1));
       sound.playItemPickup();
@@ -3262,7 +3295,24 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       return;
     }
 
+    if (targetId === 'prayer_nat') {
+      if (onOpenNatDialogue) {
+        onOpenNatDialogue();
+      }
+      return;
+    }
+
     if (targetId === 'balcony_door') {
+      if (currentChapter < 2) {
+        sound.playDoorPush();
+        onThoughtSubtitle('— ဝရံတာတံခါးက သော့ခတ်ထားဆဲပဲ။ အခန်း (၁) ရဲ့ စုံစမ်းမှုကို အရင်ပြီးအောင်လုပ်ရမယ်။ —');
+        return;
+      }
+      if (!natAudienceConcluded) {
+        sound.playDoorPush();
+        onThoughtSubtitle('— ဘုရားစင်ရှေ့က နတ်မင်းကြီးနဲ့ စကားမပြောရသေးဘဲ ဝရံတာတံခါးကို ဖွင့်လို့မရဘူး။ —');
+        return;
+      }
       sound.playDoorCreak();
       const opening = !isBalconyDoorOpen;
       setIsBalconyDoorOpen(opening);
@@ -3327,12 +3377,18 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       await PrologBridge.setLocation('prayer_altar');
       sound.playHollowChime();
       onThoughtSubtitle(
-        `— သံချွန် ၃ ချောင်းပါ ကြေးဝါခွက် (${placedCandlesCount}/3 စိုက်ထူပြီး၊ ${litCandlesCount}/3 မီးထွန်းပြီး)။ Tab မှ ဖယောင်းတိုင် သို့မဟုတ် မီးခြစ်ကို ကိုင်၍ [F] ဖြင့် ပြုလုပ်ပါ။ —`
+        `— သံချွန် ၃ ချောင်းပါ ကြေးဝါခွက် (${placedCandlesCount}/3 စိုက်ထူပြီး၊ ${litCandlesCount}/3 မီးထွန်းပြီး)။ Tab မှ ဖယောင်းတိုင် သို့မဟုတ် မီးခြစ်ကို ကိုင်၍ [E] ဖြင့် ပြုလုပ်ပါ။ —`
       );
       return;
     }
 
     if (targetId === 'prayer_altar' || targetId === 'prayer_offering_table') {
+      if (natSummoned || natSummonedProp) {
+        if (onOpenNatDialogue) {
+          onOpenNatDialogue();
+        }
+        return;
+      }
       const ready = await PrologBridge.queryOnce('can_perform_altar_rite.');
       await PrologBridge.setLocation('prayer_altar');
       if (ready) {
@@ -3830,15 +3886,18 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         });
       }
 
-      if (code === 'KeyE' && !e.repeat) {
-        void handleInteractRef.current();
+      if (code === 'KeyF' && !e.repeat) {
+        flashlightOnRef.current = !flashlightOnRef.current;
+        sound.playKeyClick();
+        return;
       }
 
       if (code === 'KeyI' && !e.repeat && !isHiding) {
         void handleInspectRef.current();
       }
 
-      if (code === 'KeyF' && !e.repeat && !isHiding) {
+      if (code === 'KeyE' && !e.repeat) {
+        if (!isHiding) {
         const target = currentTargetRef.current;
         if (
           (target === 'locker_door_14' || target === 'locker_padlock_14') &&
@@ -3898,6 +3957,22 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           })();
           return;
         }
+        if ((target as string) === 'courtyard_well_rope' && inWellChamberRef.current) {
+          void (async () => {
+            sound.playGateRattle();
+            onWellDescentFade?.(true);
+            setTimeout(() => {
+              inWellChamberRef.current = false;
+              if (playerBodyRef.current) {
+                playerBodyRef.current.setTranslation({ x: -24.5, y: -3.2, z: -26.2 }, true);
+                playerBodyRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
+              }
+              onWellDescentFade?.(false);
+              onThoughtSubtitle('— ရေတွင်းကြိုးကို တွယ်တက်ပြီး အပြင်ဘက် ခြံဝင်းထဲသို့ ပြန်တက်လာခဲ့ပြီ။ —');
+            }, 680);
+          })();
+          return;
+        }
         if (
           target === 'well_cassette_recorder' &&
           !wellCassettePlayingRef.current &&
@@ -3912,7 +3987,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
             wellCassetteInsertedRef.current = true;
             setWellCassetteInserted(true);
             onThoughtSubtitle(
-              '— တိပ်ခွေကို ကက်ဆက်အိမ်ထဲသို့ ထည့်သွင်းပိတ်လိုက်ပြီ... Play ခလုတ်ကို နှိပ်ရန် [F] ကို ထပ်နှိပ်ပါ။ —'
+              '— တိပ်ခွေကို ကက်ဆက်အိမ်ထဲသို့ ထည့်သွင်းပိတ်လိုက်ပြီ... Play ခလုတ်ကို နှိပ်ရန် [E] ကို ထပ်နှိပ်ပါ။ —'
             );
           })();
           return;
@@ -4025,7 +4100,10 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
               '— ရှေးဟောင်းကြေးဝါ သံလိုက်အိမ်မြှောင်ကို သစ်သားသေတ္တာထဲသို့ ပြန်ထည့်ထားလိုက်သည်။ —'
             );
           })();
+          return;
         }
+        }
+        void handleInteractRef.current();
       }
 
       if (code === 'KeyP' && !e.repeat && !isHiding) {
@@ -4743,7 +4821,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     if (personalFillRef.current) {
       camera.getWorldPosition(tempVec);
       personalFillRef.current.position.copy(tempVec);
-      personalFillRef.current.intensity = (isOutdoorsCourtyard ? 0.95 : 0.72) + mpRatio * 0.34;
+      personalFillRef.current.intensity = (isOutdoorsCourtyard ? 0.48 : 0.35) + mpRatio * 0.2;
     }
     if (fogRef.current) {
       fogRef.current.far = (isOutdoorsCourtyard ? 34.0 : 26.0) + mpRatio * 16.0;
@@ -5046,7 +5124,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       if (
         !ch3TransitionTriggeredRef.current &&
         stairwayGateUnlocked &&
-        currentChapter < 3 &&
+        currentChapter === 2 &&
         bp.x >= -25.4 &&
         bp.x <= -21.2 &&
         bp.y <= -1.2 &&
@@ -5253,7 +5331,9 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       }
       const dipMult = flashlightDipTimerRef.current > 0 ? 0.12 : 1.0;
       flashlightRef.current.intensity =
-        Math.max(0.85, 1.42 + mpRatio * 0.28 + slowWave + glitchDip) * dipMult;
+        (flashlightOnRef.current ? 1 : 0) *
+        Math.max(0.85, 1.42 + mpRatio * 0.28 + slowWave + glitchDip) *
+        dipMult;
       flashlightRef.current.penumbra = 0.95;
       flashlightRef.current.angle = 0.60 + mpRatio * 0.08;
     }
@@ -5394,22 +5474,22 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       if (mayPhaseRef.current === 'jumpscare') {
         mayJumpscareElapsedRef.current += delta;
         const jt = mayJumpscareElapsedRef.current;
-        if (jt < 0.25) {
-          const shakeAmp = (1 - jt / 0.25) * 0.025;
+        if (jt < 0.55) {
+          const shakeAmp = (1 - jt / 0.55) * 0.025;
           hasActiveScriptedRoll = true;
           desiredRoll = Math.sin(jt * 65.0) * shakeAmp;
         }
-        if (jt >= 0.45 && jt < 0.5 && mayRig.duckAction && !mayRig.duckAction.isRunning()) {
+        if (jt >= 0.45 && jt < 0.85 && mayRig.duckAction && !mayRig.duckAction.isRunning()) {
           mayRig.peekAction?.fadeOut(0.08);
           mayRig.duckAction.reset().play();
         }
-        if (jt >= 0.45) {
-          const fadeT = Math.min(1, (jt - 0.45) / 0.35);
+        if (jt >= 0.95) {
+          const fadeT = Math.min(1, (jt - 0.95) / 0.55);
           for (const entry of mayRig.mats) {
             entry.mat.opacity = entry.baseOpacity * (1 - fadeT);
           }
         }
-        if (jt >= 0.8) {
+        if (jt >= 1.65) {
           mayPhaseRef.current = 'hidden';
           mayGroupRef.current.visible = false;
           mayCooldownUntilRef.current = elapsed + 45.0 + Math.random() * 15.0;
@@ -6021,6 +6101,18 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         />
       )}
 
+      {/* 3D Guardian Nat Manifestation above Prayer Altar */}
+      {(natSummoned || natSummonedProp) && (
+        <group position={[24.0, 0.65, -0.05]} rotation={[0, Math.PI, 0]} name="prayer_nat">
+          <primitive object={natGltf.scene} scale={1.15} />
+          <pointLight color="#f0c869" intensity={1.8} distance={4.5} decay={2} position={[0, 1.1, 0.4]} />
+          <mesh position={[0, 0.9, 0]} name="prayer_nat">
+            <boxGeometry args={[1.1, 2.0, 1.1]} />
+            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+          </mesh>
+        </group>
+      )}
+
       {/* Equipped First-Person Teak Plank Viewmodel (Stowable with H / 1) */}
       {hasStickInInventory && !isHiding && (
         <group ref={heldStickGroupRef} visible={false}>
@@ -6463,8 +6555,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           {parts.lockerPadlock32 && !locker32Unlocked && (
             <primitive object={parts.lockerPadlock32} />
           )}
-          {parts.locker09Candle &&
-            !inventory.includes('black_beeswax_candle') && (
+          {parts.locker09Candle && !locker09CandleTaken && (
               <primitive object={parts.locker09Candle} />
             )}
           {parts.locker09Matchbox &&

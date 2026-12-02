@@ -288,7 +288,7 @@ export const CaseNotesModal: React.FC<CaseNotesModalProps> = ({
 
   const hpStatus = getHpStatus(hpPct);
   const mindStatus = getMindStatus(mindPct);
-  const totalSlots = 8;
+  const totalSlots = Object.keys(MASTER_CLUES).length;
   const filledSlots = discoveredClueIds.length;
 
   return (

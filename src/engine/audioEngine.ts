@@ -24,6 +24,8 @@ class AudioEngine {
   private isFluorescentHumRunning: boolean = false;
   private fluorescentHumTargetVol: number = 0;
   private radioBallad: HTMLAudioElement | null = null;
+  private radioBalladTimer: ReturnType<typeof setInterval> | null = null;
+  private radioBalladGain: GainNode | null = null;
   private mayCassetteAudio: HTMLAudioElement | null = null;
 
   constructor() {
@@ -559,10 +561,69 @@ class AudioEngine {
 
   public playRadioBallad() {
     this.stopRadioBallad();
-    this.radioBallad = this.playAsset('/assets/audio/bgm/ballad_1998.mp3', { loop: true, volume: 0.5 });
+    if (this.isMuted) return;
+    this.initCtx();
+    if (!this.ctx) return;
+
+    const masterGain = this.ctx.createGain();
+    masterGain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+    masterGain.connect(this.ctx.destination);
+    this.radioBalladGain = masterGain;
+
+    const chords = [
+      [220.0, 261.63, 329.63, 440.0],
+      [174.61, 220.0, 261.63, 349.23],
+      [130.81, 164.81, 196.0, 261.63],
+      [196.0, 246.94, 293.66, 392.0],
+    ];
+    let step = 0;
+
+    const pluck = () => {
+      if (!this.ctx || !this.radioBalladGain || this.isMuted) return;
+      const chord = chords[Math.floor(step / 4) % chords.length];
+      const freq = chord[step % 4];
+      step++;
+      try {
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const filter = this.ctx.createBiquadFilter();
+        const noteGain = this.ctx.createGain();
+
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1400, now);
+        filter.frequency.exponentialRampToValueAtTime(320, now + 0.55);
+
+        noteGain.gain.setValueAtTime(0.001, now);
+        noteGain.gain.linearRampToValueAtTime(0.35, now + 0.015);
+        noteGain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+
+        osc.connect(filter);
+        filter.connect(noteGain);
+        noteGain.connect(this.radioBalladGain);
+
+        osc.start(now);
+        osc.stop(now + 0.7);
+      } catch {}
+    };
+
+    pluck();
+    this.radioBalladTimer = setInterval(pluck, 340);
   }
 
   public stopRadioBallad() {
+    if (this.radioBalladTimer) {
+      clearInterval(this.radioBalladTimer);
+      this.radioBalladTimer = null;
+    }
+    if (this.radioBalladGain) {
+      try {
+        this.radioBalladGain.disconnect();
+      } catch {}
+      this.radioBalladGain = null;
+    }
     if (!this.radioBallad) return;
     try {
       this.radioBallad.pause();
@@ -575,6 +636,11 @@ class AudioEngine {
     this.stopRainAmbient();
     this.stopDistantRainAmbience();
     this.stopFluorescentHum();
+    if (this.radioBalladGain && this.ctx) {
+      try {
+        this.radioBalladGain.gain.linearRampToValueAtTime(0.14, this.ctx.currentTime + 1.5);
+      } catch {}
+    }
     if (this.radioBallad) {
       try {
         this.radioBallad.volume = Math.min(1, Math.max(0.65, this.radioBallad.volume + 0.15));
@@ -617,6 +683,9 @@ class AudioEngine {
     this.stopAmbient();
     this.stopRainAmbient();
     this.stopDistantRainAmbience();
+    this.stopFluorescentHum();
+    this.stopRadioBallad();
+    this.stopMayCassetteSong();
   }
 
   public stopAmbient() {
@@ -1307,6 +1376,7 @@ class AudioEngine {
 
   public playRainOutdoor() {
     this.playMonsoonOutdoorAmbience();
+    this.startRainAmbient();
   }
 
   public playGateRattle() {

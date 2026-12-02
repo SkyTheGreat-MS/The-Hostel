@@ -27,6 +27,9 @@ export interface Hostel3DViewportProps {
   onBalconyMayResolved?: () => void;
   onStairwellDescentToChapter3?: () => void;
   onChapter3FinaleComplete?: () => void;
+  natSummoned?: boolean;
+  natAudienceConcluded?: boolean;
+  onOpenNatDialogue?: () => void;
 }
 
 const renderPromptIcon = (icon: PromptIconType) => {
@@ -70,6 +73,9 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
   onBalconyMayResolved,
   onStairwellDescentToChapter3,
   onChapter3FinaleComplete,
+  natSummoned = false,
+  natAudienceConcluded = false,
+  onOpenNatDialogue,
 }) => {
   const { mind, maxMind, hasMagneticCompass, inventory } = useGameProgress();
   const [wellTransitionDark, setWellTransitionDark] = useState(false);
@@ -189,6 +195,9 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
             onWellDescentFade={setWellTransitionDark}
             onEndingWarmFade={setEndingWarmFade}
             onChapter3FinaleComplete={onChapter3FinaleComplete}
+            natSummoned={natSummoned}
+            natAudienceConcluded={natAudienceConcluded}
+            onOpenNatDialogue={onOpenNatDialogue}
           />
         </Canvas>
       </Suspense>
@@ -269,7 +278,7 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
       {!isPointerLocked && !isInteractionPaused && (
         <div className="pointer-events-none absolute inset-x-0 top-20 flex justify-center z-20">
           <div className="px-3.5 py-1.5 rounded-none bg-[#020504]/70 backdrop-blur-sm font-mono text-[11px] tracking-widest uppercase text-[#b1d4c2]">
-            Click Viewport to Look • ESC to Release Cursor
+            Click Viewport or Drag to Look • Arrows Turn • ESC Release
           </div>
         </div>
       )}
@@ -283,12 +292,13 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
           C {isCrouching ? 'Crouching' : 'Crouch'}
         </span>
         <span>E Interact</span>
+        <span>F Flashlight</span>
         <span className="flex items-center gap-1 text-[#b1d4c2]">
           <Backpack className="w-3 h-3 text-[#6ea889]" />
           TAB Bag ({inventory.length})
         </span>
         <span>I Inspect</span>
-        {activeHeldItem && <span className="text-[#c7a458]">F Use</span>}
+        {activeHeldItem && <span className="text-[#c7a458]">E Use</span>}
         {activeHeldItem && <span className="text-[#c7a458]">P Put Back</span>}
         {equippedItem === 'wooden_stick' && (
           <span className="text-[#c7a458]">LMB Swing Plank</span>

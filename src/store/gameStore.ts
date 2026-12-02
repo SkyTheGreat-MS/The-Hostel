@@ -931,6 +931,7 @@ export function lockChapterOneAndSave(
     prog.hasBronzeBell = hasBell;
     prog.hasBlackCandlesCount = candleCount;
     prog.hasMatchesCount = matchCount;
+    prog.doorUnlocked = true;
     localStorage.setItem('spirits_labyrinth_progress_v1', JSON.stringify(prog));
   } catch {}
 
