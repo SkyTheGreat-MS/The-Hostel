@@ -643,6 +643,7 @@ useGLTF.preload('/models/hostel_floor.glb');
 useGLTF.preload('/models/may_enraged.glb');
 useGLTF.preload('/models/may_normal.glb');
 useGLTF.preload('/models/nat_shaded.glb');
+useGLTF.preload('/models/golok_machete.glb?v=2');
 
 export const Room4BScene: React.FC<Room4BSceneProps> = ({
   isInteractionPaused,
@@ -678,6 +679,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   const mayGltf = useGLTF('/models/may_enraged.glb');
   const mayNormalGltf = useGLTF('/models/may_normal.glb');
   const natGltf = useGLTF('/models/nat_shaded.glb');
+  const golokGltf = useGLTF('/models/golok_machete.glb?v=2');
   const { camera, scene, gl } = useThree();
 
   useEffect(() => {
@@ -1303,6 +1305,95 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       balconyRadioNote: getPart('balcony_radio_note'),
     };
   }, [gltf.scene]);
+
+  const { garageGolokScene, heldGolokScene } = useMemo(() => {
+    const makeProceduralTexture = (
+      baseHex: string,
+      accentHex: string,
+      streakCount: number,
+      verticalGrain: boolean
+    ) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 128;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, 128, 128);
+        for (let i = 0; i < streakCount; i++) {
+          const x = (i * 37) % 128;
+          const y = (i * 53) % 128;
+          const w = verticalGrain ? 2 + (i % 3) : 14 + (i % 24);
+          const h = verticalGrain ? 18 + (i % 32) : 2 + (i % 3);
+          ctx.fillStyle = accentHex;
+          ctx.globalAlpha = 0.14 + (i % 5) * 0.04;
+          ctx.fillRect(x, y, w, h);
+        }
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    };
+
+    const bladeTex = makeProceduralTexture('#5b5148', '#7a3e22', 42, true);
+    const handleTex = makeProceduralTexture('#362115', '#1d1009', 36, true);
+    const bolsterTex = makeProceduralTexture('#6e4e2a', '#3b2914', 20, false);
+
+    const bladeMat = new THREE.MeshStandardMaterial({
+      map: bladeTex,
+      color: '#c8bfb5',
+      metalness: 0.78,
+      roughness: 0.54,
+    });
+    const handleMat = new THREE.MeshStandardMaterial({
+      map: handleTex,
+      color: '#b89f8d',
+      metalness: 0.04,
+      roughness: 0.85,
+    });
+    const bolsterMat = new THREE.MeshStandardMaterial({
+      map: bolsterTex,
+      color: '#c9aa82',
+      metalness: 0.72,
+      roughness: 0.56,
+    });
+
+    const cloneWithShadows = (source: THREE.Object3D) => {
+      const cloned = source.clone(true);
+      cloned.traverse((child) => {
+        if ((child as THREE.Mesh).isMesh) {
+          const mesh = child as THREE.Mesh;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          const matName = Array.isArray(mesh.material)
+            ? mesh.material[0]?.name
+            : mesh.material?.name;
+          if (matName === 'Material') {
+            mesh.material = bladeMat;
+          } else if (matName === 'Material.001') {
+            mesh.material = handleMat;
+          } else if (matName === 'Material.002') {
+            mesh.material = bolsterMat;
+          }
+        }
+      });
+      return cloned;
+    };
+    return {
+      garageGolokScene: cloneWithShadows(golokGltf.scene),
+      heldGolokScene: cloneWithShadows(golokGltf.scene),
+    };
+  }, [golokGltf.scene]);
+
+  const garageMacheteCenter = useMemo<[number, number, number]>(() => {
+    if (!parts.courtyardRustyMachete) return [0, 0, 0];
+    const box = new THREE.Box3().setFromObject(parts.courtyardRustyMachete);
+    const center = new THREE.Vector3();
+    box.getCenter(center);
+    return [center.x, center.y, center.z];
+  }, [parts.courtyardRustyMachete]);
 
   // Physics & animation refs
   const playerBodyRef = useRef<RapierRigidBody | null>(null);
@@ -6260,18 +6351,14 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
       {/* First-Person Right-Hand Rusty Machete Viewmodel */}
       <group ref={heldMacheteGroupRef} visible={false}>
-        <mesh position={[0, 0.04, 0]}>
-          <boxGeometry args={[0.008, 0.14, 0.032]} />
-          <meshStandardMaterial color="#362419" roughness={0.88} />
-        </mesh>
-        <mesh position={[0, 0.25, -0.006]}>
-          <boxGeometry args={[0.005, 0.34, 0.052]} />
-          <meshStandardMaterial color="#5c534a" metalness={0.78} roughness={0.62} />
-        </mesh>
-        <mesh position={[0, 0.36, 0.014]}>
-          <boxGeometry args={[0.006, 0.10, 0.014]} />
-          <meshStandardMaterial color="#6e3a21" metalness={0.5} roughness={0.78} />
-        </mesh>
+        <group rotation={[0, Math.PI / 2, 0]}>
+          <primitive
+            object={heldGolokScene}
+            scale={[0.085, 0.085, 0.085]}
+            rotation={[Math.PI / 2, 0, 0]}
+            position={[0, 0.06, 0]}
+          />
+        </group>
       </group>
 
       {/* First-Person Right-Hand Coiled Nylon Rope Viewmodel */}
@@ -6502,7 +6589,14 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
             />
           </mesh>
           {parts.courtyardRustyMachete && !inventory.includes('rusty_machete') && (
-            <primitive object={parts.courtyardRustyMachete} />
+            <group
+              name="courtyard_rusty_machete"
+              position={garageMacheteCenter}
+              rotation={[0, 0.35, Math.PI / 2]}
+              scale={[0.1, 0.1, 0.1]}
+            >
+              <primitive object={garageGolokScene} />
+            </group>
           )}
           {parts.courtyardIronPulley &&
             !wellPulleyRigged &&
