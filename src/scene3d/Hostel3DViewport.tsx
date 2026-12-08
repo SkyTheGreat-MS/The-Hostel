@@ -244,7 +244,7 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
 
       {/* Subtle Relic Compass HUD Direction Indicator */}
       {showCompassHud && (
-        <div className="pointer-events-none absolute top-20 left-4 z-20 px-3 py-1.5 rounded-none bg-[#020504]/65 backdrop-blur-sm flex items-center gap-2 font-mono tabular-nums text-[11px] text-[#c7a458]">
+        <div className="pointer-events-none absolute top-28 sm:top-[7.25rem] left-4 z-20 px-3 py-1.5 rounded-none bg-[#020504]/65 backdrop-blur-sm flex items-center gap-2 font-mono tabular-nums text-[11px] text-[#c7a458]">
           <Compass className="w-3.5 h-3.5 text-[#c7a458]" />
           <span className="tracking-wider">
             {getCardinalLabel(compassBearing)} {Math.round(compassBearing).toString().padStart(3, '0')}°
