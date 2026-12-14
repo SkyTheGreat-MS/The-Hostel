@@ -3,6 +3,7 @@ import { Compass, Map as MapIcon } from 'lucide-react';
 import {
   HOSTEL_MAP_ROOMS,
   OUTER_GROUNDS_ROOMS,
+  MapRoomDef,
   MapZoneId,
   worldToHostelMapSvg,
 } from '../data/mapData';
@@ -18,6 +19,26 @@ export interface CompassMinimapProps {
   onOpenFullMap: () => void;
   /** Compact inline variant for 2D VN top HUD; default is 3D corner square minimap */
   variant?: 'corner' | 'compact';
+}
+
+const COMPACT_ROOM_CODES = new Set(['4B', '4A', '4D', '4F', '4H', '4J', '101']);
+
+function renderMinimapShape(
+  room: MapRoomDef,
+  props: React.SVGProps<SVGPathElement & SVGRectElement>
+) {
+  if (room.shapePath) {
+    return <path d={room.shapePath} {...(props as React.SVGProps<SVGPathElement>)} />;
+  }
+  return (
+    <rect
+      x={room.x}
+      y={room.y}
+      width={room.w}
+      height={room.h}
+      {...(props as React.SVGProps<SVGRectElement>)}
+    />
+  );
 }
 
 export const CompassMinimap: React.FC<CompassMinimapProps> = ({
@@ -36,8 +57,8 @@ export const CompassMinimap: React.FC<CompassMinimapProps> = ({
   const rooms = currentZone === 'outer_grounds' ? OUTER_GROUNDS_ROOMS : HOSTEL_MAP_ROOMS;
 
   // Determine marker position in 900x540 space
-  let markerX = 471;
-  let markerY = 339;
+  let markerX = 468;
+  let markerY = 373;
   if (playerWorldPos && currentZone === 'hostel_interior') {
     const mapped = worldToHostelMapSvg(playerWorldPos.x, playerWorldPos.z);
     markerX = mapped.svgX;
@@ -50,18 +71,20 @@ export const CompassMinimap: React.FC<CompassMinimapProps> = ({
     }
   }
 
+  const normalizedBearing = ((Math.round(compassBearing) % 360) + 360) % 360;
+
   if (variant === 'compact') {
     return (
       <button
+        type="button"
         onClick={onOpenFullMap}
-        className="relative group px-2.5 py-1.5 rounded-none bg-[#020504]/70 border border-[#193828] hover:border-[#6ea889] hover:bg-[#060b08]/90 text-[#82a996] flex items-center gap-1.5 cursor-pointer transition-colors"
+        className="relative group px-2.5 py-1.5 rounded-none bg-[#020504]/60 backdrop-blur-sm hover:bg-[#060b08]/90 text-[#82a996] flex items-center gap-1.5 cursor-pointer transition-colors"
         title="သံလိုက်အိမ်မြှောင် မြေပုံ ဖွင့်ရန် [M]"
       >
         <MapIcon className="w-3.5 h-3.5 text-[#c7a458]" />
-        <span className="text-[10px] font-burmese font-bold text-[#b1d4c2] hidden lg:inline leading-[1.75]">
+        <span className="text-[10px] font-burmese font-bold text-[#b1d4c2] group-hover:text-[#e0f0e7] hidden lg:inline leading-[1.75]">
           မြေပုံ
         </span>
-        <span className="text-[9px] font-mono text-[#447d60] hidden sm:inline">[M]</span>
         {mapBlurPx > 0.5 && (
           <span className="w-1.5 h-1.5 bg-[#ba2929] animate-pulse" title="မေ၏ ဝိညာဉ် နှောင့်ယှက်မှု" />
         )}
@@ -69,7 +92,7 @@ export const CompassMinimap: React.FC<CompassMinimapProps> = ({
     );
   }
 
-  // Local 320x240 viewBox centered around player marker
+  // Local 340x260 viewBox centered around player marker
   const vbW = 340;
   const vbH = 260;
   const vbX = Math.max(0, Math.min(900 - vbW, markerX - vbW / 2));
@@ -79,9 +102,15 @@ export const CompassMinimap: React.FC<CompassMinimapProps> = ({
     <button
       type="button"
       onClick={onOpenFullMap}
-      className="group relative w-36 h-36 sm:w-40 sm:h-40 border border-[#193828] hover:border-[#6ea889] bg-[#020504]/80 backdrop-blur-md overflow-hidden cursor-pointer transition-colors text-left shadow-[0_0_24px_rgba(2,5,4,0.85)]"
+      className="group relative w-36 h-36 sm:w-40 sm:h-40 rounded-none bg-[#0b140f]/88 backdrop-blur-md overflow-hidden cursor-pointer transition-colors text-left ring-1 ring-[#6ea889]/20 hover:ring-[#c7a458]/45 shadow-[0_8px_28px_rgba(2,5,4,0.8)]"
       title="မြေပုံချဲ့ကြည့်ရန် [M]"
     >
+      {/* Brass corner registration ticks */}
+      <span className="pointer-events-none absolute top-0 left-0 w-2.5 h-2.5 border-t border-l border-[#755926]/70 z-10" />
+      <span className="pointer-events-none absolute top-0 right-0 w-2.5 h-2.5 border-t border-r border-[#755926]/70 z-10" />
+      <span className="pointer-events-none absolute bottom-0 left-0 w-2.5 h-2.5 border-b border-l border-[#755926]/70 z-10" />
+      <span className="pointer-events-none absolute bottom-0 right-0 w-2.5 h-2.5 border-b border-r border-[#755926]/70 z-10" />
+
       {/* Map SVG with May-encounter blur */}
       <div
         className="w-full h-full transition-[filter] duration-500"
@@ -90,62 +119,93 @@ export const CompassMinimap: React.FC<CompassMinimapProps> = ({
         }}
       >
         <svg viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`} className="w-full h-full">
+          <defs>
+            <linearGradient id="cmm-cone" x1="0%" y1="100%" x2="0%" y2="0%">
+              <stop offset="0%" stopColor="#c7a458" stopOpacity="0.34" />
+              <stop offset="100%" stopColor="#c7a458" stopOpacity="0" />
+            </linearGradient>
+            <pattern id="cmm-hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="8" stroke="#193828" strokeOpacity="0.28" strokeWidth="1" />
+            </pattern>
+          </defs>
+
           {rooms.map((room) => {
             const isVisited = visitedRooms.includes(room.id);
+            const isCurrent = currentRoomId === room.id;
             return (
               <g key={room.id}>
-                <rect
-                  x={room.x}
-                  y={room.y}
-                  width={room.w}
-                  height={room.h}
-                  fill={isVisited ? '#0b1912' : '#030705'}
-                  fillOpacity={isVisited ? 0.9 : 0.45}
-                  stroke={isVisited ? '#6ea889' : '#193828'}
-                  strokeWidth={isVisited ? 1.8 : 1.1}
-                  strokeDasharray={isVisited ? undefined : '4 3'}
-                />
-                <text
-                  x={room.centerX}
-                  y={room.centerY + 3}
-                  textAnchor="middle"
-                  fill={isVisited ? '#b1d4c2' : '#29543e'}
-                  fontSize="11"
-                  fontFamily="monospace"
-                >
-                  {isVisited ? room.code : '???'}
-                </text>
+                {renderMinimapShape(room, {
+                  fill: !isVisited
+                    ? '#060b08'
+                    : isCurrent
+                      ? '#241b0b'
+                      : room.isCorridor
+                        ? '#0b140f'
+                        : '#112319',
+                  fillOpacity: isVisited ? 0.96 : 0.82,
+                  stroke: isCurrent
+                    ? '#c7a458'
+                    : isVisited
+                      ? '#447d60'
+                      : '#224a35',
+                  strokeWidth: isCurrent ? 1.6 : isVisited ? 1.2 : 0.9,
+                  strokeOpacity: isVisited ? 0.9 : 0.55,
+                })}
+                {!isVisited &&
+                  renderMinimapShape(room, {
+                    fill: 'url(#cmm-hatch)',
+                  })}
+                {isVisited && COMPACT_ROOM_CODES.has(room.code) && (
+                  <text
+                    x={room.centerX}
+                    y={room.centerY + 4}
+                    textAnchor="middle"
+                    fill={isCurrent ? '#f7eed8' : '#b1d4c2'}
+                    fontSize="11"
+                    fontFamily="'Cinzel', serif"
+                    fontWeight="bold"
+                  >
+                    {room.code}
+                  </text>
+                )}
               </g>
             );
           })}
 
-          {/* Player heading cone + dot */}
+          {/* Player heading cone + brass pin */}
           <g transform={`translate(${markerX}, ${markerY}) rotate(${compassBearing})`}>
             <polygon
-              points="0,-24 -10,0 10,0"
-              fill="#c7a458"
-              fillOpacity={0.22}
+              points="0,-28 -12,0 12,0"
+              fill="url(#cmm-cone)"
             />
-            <circle cx={0} cy={0} r={5.5} fill="#c7a458" stroke="#020504" strokeWidth={1.5} />
+            <circle cx={0} cy={0} r={5} fill="#c7a458" stroke="#020504" strokeWidth={1.5} />
           </g>
         </svg>
       </div>
 
+      {/* Soft perimeter vignette so minimap blends into dark surroundings */}
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background: 'radial-gradient(circle at center, transparent 52%, rgba(2, 5, 4, 0.72) 100%)',
+        }}
+      />
+
       {/* Subtle static overlay when May interference is active */}
       {mapBlurPx > 0.5 && (
         <div
-          className="pointer-events-none absolute inset-0 bg-[#330808]/15 mix-blend-screen animate-pulse"
+          className="pointer-events-none absolute inset-0 bg-[#330808]/18 mix-blend-screen animate-pulse"
         />
       )}
 
-      {/* Top corner bearing + expand hint */}
-      <div className="pointer-events-none absolute top-1.5 left-1.5 right-1.5 flex items-center justify-between font-mono text-[9px] text-[#c7a458]">
-        <span className="flex items-center gap-1 bg-[#020504]/80 px-1 py-0.5">
-          <Compass className={`w-2.5 h-2.5 ${mapBlurPx > 0.5 ? 'animate-compass-jitter' : ''}`} />
-          {Math.round(compassBearing).toString().padStart(3, '0')}°
+      {/* Top corner bearing + quiet map key */}
+      <div className="pointer-events-none absolute top-1.5 left-2 right-2 flex items-center justify-between text-[10px] text-[#c7a458]">
+        <span className="flex items-center gap-1 font-mono tabular-nums drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
+          <Compass className={`w-3 h-3 ${mapBlurPx > 0.5 ? 'animate-compass-jitter' : ''}`} />
+          {normalizedBearing.toString().padStart(3, '0')}°
         </span>
-        <span className="bg-[#020504]/80 px-1 py-0.5 text-[#6ea889] group-hover:text-[#e0f0e7]">
-          [M] MAP
+        <span className="font-cinzel text-[9px] tracking-widest text-[#6ea889]/80 group-hover:text-[#e0f0e7] transition-colors drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
+          [M]
         </span>
       </div>
     </button>
