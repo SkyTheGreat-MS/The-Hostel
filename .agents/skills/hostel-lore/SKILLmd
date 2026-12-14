@@ -1,0 +1,9 @@
+---
+name: hostel-lore
+description: Read and cross-reference The Hostel's Obsidian lore vault before writing dialogue, character scenes, clues, or Prolog deduction rules.
+---
+# Lore Vault Protocol
+- The game's canonical lore lives in `/lore/`, indexed by `/lore/Lore-Index.md`.
+- Before modifying dialogue, character profiles, room scenes, or clue logic, read the relevant notes in `/lore/Characters/`, `/lore/Locations/`, `/lore/Clues/`, and `/lore/World/`.
+- Preserve `[[wikilinks]]` and YAML frontmatter (`id`, `prolog_id`, `code_ref`, `status`) whenever updating any Markdown file in `/lore/`.
+- Flag any contradiction between the code/Prolog knowledge base and the Obsidian notes before applying changes.
