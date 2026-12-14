@@ -907,7 +907,9 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
 
   // Screen tracking for gameplay vs menu/modals
   const [currentScreen, setCurrentScreen] = useState<string>(
-    mode === 'character_select' || mode === 'shattering' ? 'prologue' : 'gameplay'
+    mode === 'phase1_2' || mode === 'character_select' || mode === 'shattering'
+      ? 'prologue'
+      : 'gameplay'
   );
 
   useEffect(() => {
@@ -915,7 +917,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
       setCurrentScreen('game_over');
     } else if (isChapterFinished) {
       setCurrentScreen('victory');
-    } else if (mode === 'character_select' || mode === 'shattering') {
+    } else if (mode === 'phase1_2' || mode === 'character_select' || mode === 'shattering') {
       setCurrentScreen('prologue');
     } else {
       setCurrentScreen('gameplay');
@@ -993,10 +995,9 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
       // Passive vitals decay is active during gameplay (Room Escape, Phase 3, Chapters 2 & 3)
       // Only suppressed during prologue intro, shattering, and character select
       const isGameplayActive =
-        is3DPrototypeOpen ||
-        (mode !== 'phase1_2' &&
-          mode !== 'shattering' &&
-          mode !== 'character_select');
+        mode !== 'phase1_2' &&
+        mode !== 'shattering' &&
+        mode !== 'character_select';
 
       if (!isGameplayActive) return;
 
@@ -2981,7 +2982,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
             </div>
 
             {/* 10-Minute Timer Badge & Stacked HP/MP Bars */}
-            {(is3DPrototypeOpen || (mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select')) && (
+            {mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select' && (
               <div className="flex items-center gap-2 pointer-events-none">
                 <div className="px-2.5 py-1.5 bg-[#020504]/60 backdrop-blur-sm rounded-none text-xs font-mono tabular-nums font-bold text-[#c2d6cc] flex items-center gap-1.5 pointer-events-none">
                   <Clock className="w-3.5 h-3.5 text-[#82a996]" />
@@ -3138,7 +3139,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
         {/* Action Controls: Inventory Slots, Compass Dock, Notebook, Audio & Pause */}
         <div className="flex items-center gap-2 z-50 pointer-events-auto">
           {/* HUD Inventory Bar (Top 3 quick-slots with expandable drawer) */}
-          {(is3DPrototypeOpen || (mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select')) && (
+          {mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select' && (
             <TopInventoryBar
               inventory={inventory}
               setIsInventoryDrawerOpen={(open) => {
@@ -3223,7 +3224,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
           )}
 
           {/* Case Notes / Notebook Button */}
-          {(is3DPrototypeOpen || (mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select')) && (
+          {mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select' && (
             <button
               onClick={() => {
                 sound.playPaperRustle();
