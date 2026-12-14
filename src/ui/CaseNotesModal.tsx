@@ -2,6 +2,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { FileText, X, Search, Bookmark, User, Heart, Brain } from 'lucide-react';
 import { sound } from '../engine/audioEngine';
+import { getNatKnowledge } from '../data/natKnowledge';
 
 interface CaseNotesModalProps {
   isOpen: boolean;
@@ -250,7 +251,104 @@ export const MASTER_CLUES: Record<string, ClueData> = {
     description:
       '၁၉၉၈ ခုနှစ် အင်ဂျင်နီယာဌာန၏ လက်ရေးမူ မြေပုံ။ SECTOR A အောက်ရှိ ရေလျှံနေသော ဂိုဒေါင်မှ VALVE SLUICE 04 ကို ဖွင့်လိုက်သောအခါ CULVERT B-7 ရေပြွန်သည် အဆောင်ဝင်းရှိ ညောင်ပင်ရေတွင်းဟောင်းသို့ တိုက်ရိုက် ဆက်သွယ်နေသည်။ ဂိုဒေါင်ရေ ဖောက်ထုတ်ခြင်းက အပေါ်ပိုင်း ရေတွင်းသို့ပါ လမ်းပွင့်စေသည်။ ပန့်ခန်းသည် သော့ခတ်ထားဆဲဖြစ်ပြီး အဆောင်မှူး၏ အရေးပေါ် လမ်းကွေ့ခလုတ်သာ ကျန်ရှိသည်။',
   },
+  hairpin_revealed: {
+    id: 'hairpin_revealed',
+    title: 'သတ္တုခွက်ထဲမှ သံမဏိဆံညှပ်',
+    location: 'အခန်း ၄-ဘီ (စာရေးခုံ)',
+    category: 'item',
+    description: 'စာကြည့်ခုံပေါ်ရှိ သတ္တုခွက်ထဲတွင် တွေ့ရှိရသည့် ကွေးနေသော သံမဏိဆံညှပ်ငယ်။',
+  },
+  forced_lock_with_timber: {
+    id: 'forced_lock_with_timber',
+    title: 'ရိုက်ချိုးဖွင့်လှစ်ခဲ့သော အခန်း ၄-ဘီ တံခါး',
+    location: 'အခန်း ၄-ဘီ (တံခါး)',
+    category: 'side',
+    description: 'ကျွန်းပျဉ်တုံးကြီးဖြင့် အခန်း ၄-ဘီ တံခါးသော့ကို ရိုက်ချိုးဖွင့်လှစ်ခဲ့သည်။',
+  },
+  upstairs_floor_barricaded: {
+    id: 'upstairs_floor_barricaded',
+    title: 'ပိတ်ဆို့ထားသော အပေါ်ထပ်လှေကားတံခါး',
+    location: 'အနောက်ဘက်လှေကားခွင်',
+    category: 'side',
+    description: 'အပေါ်ထပ်သို့ တက်သည့် တံခါးကို သစ်သားတန်းများဖြင့် အခိုင်အမာ ပိတ်ဆို့ထားသည်။',
+  },
+  downstairs_cage_courtyard: {
+    id: 'downstairs_cage_courtyard',
+    title: 'သံပန်းခေါက်တံခါး (ခြံဝင်းထွက်ပေါက်)',
+    location: 'အနောက်ဘက်လှေကားခွင်',
+    category: 'primary',
+    description: 'အဆောင်ဝင်းအပြင်ဘက်သို့ ဆင်းသည့် သံပန်းခေါက်တံခါးကို လေးလံသော သံသော့ခလောက်ကြီးဖြင့် ခတ်ထားသည်။',
+  },
+  washroom_mirror_anomaly: {
+    id: 'washroom_mirror_anomaly',
+    title: 'ရေချိုးခန်းမှန်တွင်းမှ ၁၉၉၈ အရိပ်',
+    location: 'အများသုံး ရေချိုးခန်း',
+    category: 'side',
+    description: 'ကွဲအက်နေသော ရေချိုးခန်းမှန်မျက်နှာပြင်ပေါ်တွင် ၁၉၉၈ ခုနှစ်၏ ဝိညာဉ်အရိပ် ထင်ဟပ်ပေါ်လွင်နေသည်။',
+  },
+  battery_pair_acquired: {
+    id: 'battery_pair_acquired',
+    title: 'D-Cell ဓာတ်ခဲနှစ်လုံး (၁၉၉၈)',
+    location: 'လော့ကာ ၁၀',
+    category: 'item',
+    description: 'လော့ကာ ၁၀ အတွင်းမှ တွေ့ရှိခဲ့သော ၁၉၉၈ ခုနှစ် ထုပ်ပိုးမှုပုံစံ D-Cell ဓာတ်ခဲအကြီးနှစ်လုံး။',
+  },
+  clue_radio_freq_1042: {
+    id: 'clue_radio_freq_1042',
+    title: 'ရေဒီယိုလှိုင်းနှုန်း 104.2 မှတ်စု',
+    location: 'လော့ကာ ၁၀ (မှတ်စုစာအုပ်)',
+    category: 'primary',
+    description: 'ရေစိုနေသော လေ့ကျင့်ခန်းစာအုပ်ထဲတွင် "104.2 MHz — မိုးရွာည ဝရန်တာ" ဟု ရေးမှတ်ထားသည်။',
+  },
+  caretaker_ledger_1998: {
+    id: 'caretaker_ledger_1998',
+    title: 'အဆောင်မှူး၏ ၁၉၉၈ ခုနှစ် မှတ်တမ်းစာအုပ်',
+    location: 'အဆောင်မှူးရုံးခန်း',
+    category: 'primary',
+    description: '၁၉၉၈ ခုနှစ် သြဂုတ်လအတွင်း အဆောင်မှူး သိမ်းဆည်းထားသော လျှို့ဝှက်ငွေစာရင်းနှင့် တံခါးပိတ်မှတ်တမ်းများ။',
+  },
+  altar_stone_inscription: {
+    id: 'altar_stone_inscription',
+    title: 'နတ်စင်ကျောက်ပြား ကမ္ပည်းစာ',
+    location: 'ဘုရားခန်း / နတ်စင်',
+    category: 'side',
+    description: 'အဆောင်နယ်နိမိတ်စောင့် နတ်အား ပူဇော်ပသရန် ဖယောင်းတိုင် ၃ တိုင်နှင့် ကြေးခေါင်းလောင်း လိုအပ်ကြောင်း ရေးထွင်းထားသည့် ကျောက်စာ။',
+  },
+  relic_compass_found: {
+    id: 'relic_compass_found',
+    title: 'ရှေးဟောင်း သံလိုက်အိမ်မြှောင်',
+    location: 'အခန်း ၄-ဘီ (ခွေးခြေ)',
+    category: 'item',
+    description: 'သံလိုက်အပ် မငြိမ်မသက် တုန်ခါနေသော ၁၉၉၈ မတိုင်မီ ကြေးဝါသံလိုက်အိမ်မြှောင်။',
+  },
+  clue_escaped_to_outer_grounds: {
+    id: 'clue_escaped_to_outer_grounds',
+    title: 'အဆောင်ပြင်ပ ခြံဝင်းသို့ ထွက်မြောက်မှု',
+    location: 'အဆောင်ပြင်ပ ခြံဝင်း',
+    category: 'primary',
+    description: 'လှေကားသံပန်းတံခါးကို ဖွင့်လှစ်ပြီး သည်းထန်စွာရွာနေသော မုတ်သုံမိုးထဲရှိ အဆောင်ဝင်းအတွင်းသို့ ရောက်ရှိခဲ့သည်။',
+  },
 };
+
+export function resolveClueData(clueId: string): ClueData | null {
+  if (MASTER_CLUES[clueId]) {
+    return MASTER_CLUES[clueId];
+  }
+  if (clueId.startsWith('nat_testimony_')) {
+    const targetId = clueId.replace(/^nat_testimony_/, '');
+    const knowledge = getNatKnowledge(targetId);
+    if (knowledge.caseNoteUnlock) {
+      return {
+        id: clueId,
+        title: knowledge.caseNoteTitle || `နတ်သက်သေထွက်ဆိုချက် - ${targetId}`,
+        location: 'အစောင့်နတ်စင်',
+        category: knowledge.tier === 'truth' ? 'primary' : 'side',
+        description: knowledge.caseNoteUnlock,
+      };
+    }
+  }
+  return null;
+}
 
 export const CaseNotesModal: React.FC<CaseNotesModalProps> = ({
   isOpen,
@@ -560,7 +658,7 @@ export const CaseNotesModal: React.FC<CaseNotesModalProps> = ({
                 <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
                   {Array.from({ length: totalSlots }).map((_, i) => {
                     const clueId = discoveredClueIds[i];
-                    const clue = clueId ? MASTER_CLUES[clueId] : null;
+                    const clue = clueId ? resolveClueData(clueId) : null;
                     return (
                       <div
                         key={i}
@@ -603,7 +701,7 @@ export const CaseNotesModal: React.FC<CaseNotesModalProps> = ({
                   </div>
                 ) : (
                   discoveredClueIds.map((id) => {
-                    const clue = MASTER_CLUES[id];
+                    const clue = resolveClueData(id);
                     if (!clue) return null;
                     return (
                       <div

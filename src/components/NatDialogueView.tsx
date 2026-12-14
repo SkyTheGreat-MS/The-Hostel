@@ -13,7 +13,7 @@ import {
 } from '../types';
 import { ITEM_DATABASE } from '../data/gameData';
 import { MASTER_CLUES } from '../ui/CaseNotesModal';
-import { AlertTriangle, ChevronRight } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Flame, Sparkles } from 'lucide-react';
 
 export {
   type NatKnowledgeTier,
@@ -38,8 +38,11 @@ export interface NatDialogueViewProps {
   setComposure: React.Dispatch<React.SetStateAction<number>>;
   applyDamage?: (amount: number, type: 'physical' | 'mental', source?: string) => void;
   onConcludeAudience: () => void;
+  onTabooStrike?: (candlesRemaining: number) => void;
+  onBanished?: () => void;
   characterName?: string;
   characterPortrait?: string;
+  selectedCharacterId?: string;
   addDiscoveredClue?: (clueId: string) => void;
   discoveredClues?: string[];
   unlockedClues?: string[];
@@ -156,8 +159,11 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
   setComposure,
   applyDamage,
   onConcludeAudience,
+  onTabooStrike,
+  onBanished,
   characterName = 'Moe',
   characterPortrait = '/assets/characters/moe_fear_bust.png',
+  selectedCharacterId,
   addDiscoveredClue,
   discoveredClues = [],
   unlockedClues,
@@ -176,27 +182,34 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
   const [currentPose, setCurrentPose] = useState<'neutral' | 'pensive' | 'warning'>(
     initialOpeningComplete ? 'warning' : OPENING_SEQUENCE[0].pose
   );
-  const [activeTab, setActiveTab] = useState<'inventory' | 'clues'>('inventory');
+  const [activeTab, setActiveTab] = useState<'inventory' | 'clues' | 'inquiries'>('inventory');
   const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
   const itemButtonRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [activeResponseText, setActiveResponseText] = useState<string>(
     activeResponse || '၁၉၉၈ ခုနှစ်ရဲ့ မေ့ပျောက်ခံ ခန်းမတွေမှာ လျှောက်လှမ်းနေကြတဲ့ သေတတ်သူတို့... ဒီနတ်စင်ရှေ့ကို မင်းတို့ ဘာတွေ ယူဆောင်လာခဲ့သလဲ။'
   );
+  const [activeResonanceHint, setActiveResonanceHint] = useState<string | null>(null);
   const [isShuddering, setIsShuddering] = useState<boolean>(false);
   const [isScreenGlitching, setIsScreenGlitching] = useState<boolean>(false);
+  const [candlesRemaining, setCandlesRemaining] = useState<number>(3);
+  const [isBanished, setIsBanished] = useState<boolean>(false);
   const [localAskedTopics, setLocalAskedTopics] = useState<string[]>([]);
 
   const askedTopics = externalAskedTopics ?? localAskedTopics;
   const effectiveClues = unlockedClues ?? discoveredClues;
+  const hasSpiritualResonance =
+    selectedCharacterId === 'hsu_myat_shein' || selectedCharacterId === 'aye_aye';
 
-  // Build effective Case Notes list from props or discovered clues
+  // Build effective Case Notes list from props or discovered clues (exclude Nat's own logged quotes)
   const effectiveCaseNotes: CaseNoteItem[] = React.useMemo(() => {
     if (caseNotes && caseNotes.length > 0) {
-      return caseNotes;
+      return caseNotes.filter((note) => !note.id.startsWith('nat_testimony_'));
     }
     // Deduplicate and map discovered clue IDs to CaseNote items
-    const clueList: string[] = effectiveClues.filter((id, i, arr) => arr.indexOf(id) === i);
+    const clueList: string[] = effectiveClues.filter(
+      (id, i, arr) => !id.startsWith('nat_testimony_') && arr.indexOf(id) === i
+    );
     return clueList.map((cId: string) => {
       const def = MASTER_CLUES[cId];
       return {
@@ -277,9 +290,16 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
         return {
           id: itemId,
           shortLabel: label,
-          title: itemDef?.name || label,
+          title: itemDef?.displayName || itemDef?.name || label,
         };
       });
+    }
+    if (activeTab === 'inquiries') {
+      return NAT_INQUIRIES.map((inq) => ({
+        id: inq.id,
+        shortLabel: inq.label,
+        title: inq.label,
+      }));
     }
     return effectiveCaseNotes.map((note) => ({
       id: note.id,
@@ -288,10 +308,60 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
     }));
   }, [activeTab, inventory, effectiveCaseNotes]);
 
+  const DEFAULT_DECEIT_RESONANCE_HINT =
+    'သူမ၏ စကားသံထဲတွင် အေးစက်သော တုန်ခါမှုနှင့် ဖုံးကွယ်ထားသော ကွဲလွဲချက်တစ်ခု ခံစားမိသည်။';
+
+  const triggerTabooStrike = (tabooText: string, shockAmount: number) => {
+    try {
+      sound.playGhostScreech();
+    } catch {}
+    setComposure((prev) => Math.max(0, Number((prev - shockAmount).toFixed(1))));
+    if (propApplyComposureShock) {
+      propApplyComposureShock(shockAmount);
+    }
+    setActiveResonanceHint(null);
+    setIsShuddering(true);
+    setIsScreenGlitching(true);
+    setCurrentPose('warning');
+
+    const nextCandles = Math.max(0, candlesRemaining - 1);
+    setCandlesRemaining(nextCandles);
+    onTabooStrike?.(nextCandles);
+
+    if (nextCandles === 0) {
+      setIsBanished(true);
+      try {
+        sound.playDoorSlam?.();
+      } catch {}
+      setActiveResponseText(
+        '...မင်းကို သတိပေးပြီးသားပဲ! ဖယောင်းတိုင် ၃ တိုင်စလုံး ငြိမ်းသွားပြီ... ငါ့နတ်စင်ရှေ့က အခုချက်ချင်း ထွက်သွားစမ်း!'
+      );
+      setTimeout(() => {
+        setIsShuddering(false);
+        setIsScreenGlitching(false);
+        if (onBanished) {
+          onBanished();
+        } else {
+          onConcludeAudience();
+        }
+      }, 1800);
+      return;
+    }
+
+    setActiveResponseText(`${tabooText} [ဖယောင်းတိုင် ${3 - nextCandles}/၃ ငြိမ်းသွားပြီ]`);
+    setTimeout(() => {
+      setIsShuddering(false);
+      setIsScreenGlitching(false);
+    }, 900);
+  };
+
   // Repeatable cross-examination presentation evaluation with 0.8% question strain
-  const handlePresentTarget = (targetId: string, type: 'inventory' | 'clues') => {
+  const handlePresentTarget = (targetId: string, type: 'inventory' | 'clues' | 'inquiries') => {
+    if (isBanished) return;
     setSelectedTargetId(targetId);
-    onSelectTarget?.(targetId, type === 'inventory' ? 'item' : 'clue');
+    if (type !== 'inquiries') {
+      onSelectTarget?.(targetId, type === 'inventory' ? 'item' : 'clue');
+    }
 
     // Track repeatable inquiries without locking
     const updated = [...askedTopics, targetId];
@@ -307,47 +377,57 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
       propApplyComposureShock(questionTax);
     }
 
-    // 2. Fetch Nat response from knowledge base
+    // 2. General Questions (NAT_INQUIRIES) branch
+    if (type === 'inquiries') {
+      const inquiry = NAT_INQUIRIES.find((inq) => inq.id === targetId);
+      const firstResp = inquiry?.natResponses[0];
+      if (!inquiry || !firstResp) return;
+
+      if (firstResp.veracity === 'forbidden_silence') {
+        triggerTabooStrike(firstResp.text, 5);
+        return;
+      }
+
+      try {
+        sound.playMenuSelect();
+      } catch {}
+      setActiveResponseText(firstResp.text);
+      setCurrentPose(firstResp.spritePose || 'neutral');
+      if (hasSpiritualResonance && (firstResp.veracity === 'deceit' || firstResp.veracity === 'half_lie')) {
+        setActiveResonanceHint(DEFAULT_DECEIT_RESONANCE_HINT);
+      } else {
+        setActiveResonanceHint(null);
+      }
+
+      if (inquiry.clueId && addDiscoveredClue && !effectiveClues.includes(inquiry.clueId)) {
+        addDiscoveredClue(inquiry.clueId);
+      }
+      return;
+    }
+
+    // 3. Fetch Nat response from knowledge base
     const knowledge = getNatKnowledge(targetId);
 
-    if (!knowledge || knowledge.tier === 'unknown') {
-      try {
-        sound.playEerieHum();
-      } catch {}
-      setActiveResponseText(knowledge?.response || '...');
-      setCurrentPose('neutral');
-      return;
-    }
-
     if (knowledge.tier === 'forbidden_taboo') {
-      try {
-        sound.playGhostScreech();
-      } catch {}
-      const tabooShock = knowledge.shockDamage || 5;
-      setComposure((prev) => Math.max(0, Number((prev - tabooShock).toFixed(1))));
-      if (propApplyComposureShock) {
-        propApplyComposureShock(tabooShock);
-      }
-      setIsShuddering(true);
-      setIsScreenGlitching(true);
-      setActiveResponseText(knowledge.response);
-      setCurrentPose('warning');
-      setTimeout(() => {
-        setIsShuddering(false);
-        setIsScreenGlitching(false);
-      }, 900);
+      triggerTabooStrike(knowledge.response, knowledge.shockDamage || 5);
       return;
     }
 
-    // Handle Truth / Deceit
+    // Handle Truth / Deceit / Half-Lie uniformly without revealing tier label
     try {
       sound.playMenuSelect();
     } catch {}
     setActiveResponseText(knowledge.response);
     setCurrentPose(knowledge.spritePose);
 
+    if (hasSpiritualResonance && (knowledge.tier === 'deceit' || knowledge.tier === 'half_lie')) {
+      setActiveResonanceHint(knowledge.resonanceHint || DEFAULT_DECEIT_RESONANCE_HINT);
+    } else {
+      setActiveResonanceHint(null);
+    }
+
     if (knowledge.caseNoteUnlock && addDiscoveredClue) {
-      const testimonyKey = `nat_testimony_${targetId}`;
+      const testimonyKey = `nat_testimony_${knowledge.targetId}`;
       if (!effectiveClues.includes(testimonyKey)) {
         addDiscoveredClue(testimonyKey);
       }
@@ -388,6 +468,8 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
       const key = e.key;
       const lower = key.toLowerCase();
 
+      if (isBanished) return;
+
       if (key === 'Escape') {
         e.preventDefault();
         handleEndAudience();
@@ -414,8 +496,16 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
         }
       } else if (
         key === 'ArrowLeft' ||
+        lower === 'a'
+      ) {
+        e.preventDefault();
+        try {
+          sound.playMenuSelect();
+        } catch {}
+        const tabs: ('inventory' | 'clues' | 'inquiries')[] = ['inventory', 'clues', 'inquiries'];
+        setActiveTab((prev) => tabs[(tabs.indexOf(prev) - 1 + tabs.length) % tabs.length]);
+      } else if (
         key === 'ArrowRight' ||
-        lower === 'a' ||
         lower === 'd' ||
         key === 'Tab'
       ) {
@@ -423,7 +513,8 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
         try {
           sound.playMenuSelect();
         } catch {}
-        setActiveTab((prev) => (prev === 'inventory' ? 'clues' : 'inventory'));
+        const tabs: ('inventory' | 'clues' | 'inquiries')[] = ['inventory', 'clues', 'inquiries'];
+        setActiveTab((prev) => tabs[(tabs.indexOf(prev) + 1) % tabs.length]);
       } else if (key === 'Enter' || key === ' ') {
         e.preventDefault();
         if (activeList[selectedIndex]) {
@@ -441,7 +532,7 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpeningComplete, openingStep, activeTab, activeList, askedTopics, selectedIndex]);
+  }, [isOpeningComplete, openingStep, activeTab, activeList, askedTopics, selectedIndex, isBanished, candlesRemaining]);
 
   // Conclude audience with the Nat
   const handleEndAudience = () => {
@@ -611,7 +702,7 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
                 </div>
 
                 {/* Tab Switcher */}
-                <div className="flex gap-2 pb-2 mb-3">
+                <div className="flex flex-wrap gap-1.5 pb-2 mb-3">
                   <button
                     type="button"
                     onClick={() => {
@@ -620,7 +711,7 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
                       } catch {}
                       setActiveTab('inventory');
                     }}
-                    className={`px-3 py-1 rounded-none text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-none text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer ${
                       activeTab === 'inventory'
                         ? 'bg-[#18291f] text-emerald-300 font-bold'
                         : 'text-[#628070] hover:text-[#9bc2ad]'
@@ -636,13 +727,29 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
                       } catch {}
                       setActiveTab('clues');
                     }}
-                    className={`px-3 py-1 rounded-none text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-none text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer ${
                       activeTab === 'clues'
                         ? 'bg-[#18291f] text-emerald-300 font-bold'
                         : 'text-[#628070] hover:text-[#9bc2ad]'
                     }`}
                   >
                     Inquire on Clue ({effectiveCaseNotes.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      try {
+                        sound.playMenuSelect();
+                      } catch {}
+                      setActiveTab('inquiries');
+                    }}
+                    className={`px-2.5 py-1 rounded-none text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer ${
+                      activeTab === 'inquiries'
+                        ? 'bg-[#18291f] text-emerald-300 font-bold'
+                        : 'text-[#628070] hover:text-[#9bc2ad]'
+                    }`}
+                  >
+                    General ({NAT_INQUIRIES.length})
                   </button>
                 </div>
 
@@ -664,12 +771,15 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
                             itemButtonRefs.current[idx] = el;
                           }}
                           type="button"
+                          disabled={isBanished}
                           onMouseEnter={() => setSelectedIndex(idx)}
                           onClick={() => {
                             setSelectedIndex(idx);
                             handlePresentTarget(entry.id, activeTab);
                           }}
-                          className={`w-full text-left p-2 rounded-none text-xs font-burmese flex items-center justify-between transition-all cursor-pointer group active:scale-[0.99] leading-[1.75] ${
+                          className={`w-full text-left p-2 rounded-none text-xs font-burmese flex items-center justify-between transition-all leading-[1.75] ${
+                            isBanished ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer group active:scale-[0.99]'
+                          } ${
                             isRowSelected
                               ? 'bg-[#15261c]/95 ring-1 ring-[#6ea889]/70 text-[#e0f0e7]'
                               : 'bg-[#0b140f]/80 hover:bg-[#101c15] text-[#b1d4c2]'
@@ -683,7 +793,9 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
                             />
                             <span>
                               {activeTab === 'inventory'
-                                ? `ပစ္စည်းမေးမည်: ${entry.shortLabel}`
+                                ? `ပစ္စည်းမေးမည်: ${entry.title}`
+                                : activeTab === 'inquiries'
+                                ? entry.title
                                 : `မှတ်စုမေးမည်: ${entry.title}`}
                             </span>
                           </span>
@@ -707,16 +819,36 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
                         Hostel Guardian Nat
                       </span>
                     </div>
-                    <span className="font-mono text-[10px] text-[#4e6b5c] uppercase">
-                      Spoken Response
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[10px] text-[#4e6b5c] uppercase">
+                        Altar Candles
+                      </span>
+                      <div className="flex items-center gap-1" title={`Altar Candles Lit: ${candlesRemaining}/3`}>
+                        {[1, 2, 3].map((idx) => (
+                          <Flame
+                            key={idx}
+                            className={`w-3.5 h-3.5 transition-all duration-300 ${
+                              idx <= candlesRemaining
+                                ? 'text-cyan-300 fill-amber-400 drop-shadow-[0_0_6px_rgba(103,232,249,0.85)]'
+                                : 'text-[#2c3a32] opacity-40'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </div>
                   </div>
 
                   {/* Spoken Response Container */}
-                  <div className="py-2 px-1">
+                  <div className="py-2 px-1 space-y-2">
                     <p className="font-burmese text-base md:text-lg text-[#e0f0e7] tracking-wide leading-[1.75] select-none min-h-[64px]">
                       "{activeResponseText}"
                     </p>
+                    {activeResonanceHint && (
+                      <div className="flex items-start gap-2 px-2.5 py-1.5 bg-[#0e1f17]/90 border-l-2 border-[#c7a458]/80 text-xs font-burmese text-[#e5cf8e] leading-[1.75]">
+                        <Sparkles className="w-3.5 h-3.5 text-[#c7a458] shrink-0 mt-1 animate-pulse" />
+                        <span>{activeResonanceHint}</span>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -728,8 +860,11 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
                   </div>
                   <button
                     type="button"
+                    disabled={isBanished}
                     onClick={handleEndAudience}
-                    className="px-4 py-1.5 rounded-none bg-[#18261f] hover:bg-[#23382c] text-xs font-mono text-[#a3c2b2] hover:text-white uppercase tracking-wider transition-all cursor-pointer active:scale-95"
+                    className={`px-4 py-1.5 rounded-none bg-[#18261f] text-xs font-mono text-[#a3c2b2] uppercase tracking-wider transition-all ${
+                      isBanished ? 'opacity-40 cursor-not-allowed' : 'hover:bg-[#23382c] hover:text-white cursor-pointer active:scale-95'
+                    }`}
                   >
                     Close [Esc]
                   </button>

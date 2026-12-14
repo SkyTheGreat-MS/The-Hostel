@@ -4,6 +4,9 @@ import { Canvas } from '@react-three/fiber';
 import { Backpack, Compass, DoorOpen, Eye, FileText, Hammer, Lock, Volume2 } from 'lucide-react';
 import { useGameProgress } from '../store/GameProgressContext';
 import { HeldItemId } from '../ui/InventoryDrawerModal';
+import { CompassMinimap } from '../components/CompassMinimap';
+import { CompassMapModal } from '../components/CompassMapModal';
+import { resolveRoomFromWorldPos } from '../data/mapData';
 import {
   CrosshairTargetInfo,
   PromptIconType,
@@ -30,6 +33,8 @@ export interface Hostel3DViewportProps {
   natSummoned?: boolean;
   natAudienceConcluded?: boolean;
   onOpenNatDialogue?: () => void;
+  altarLitCandlesOverride?: number | null;
+  onNatResummoned?: () => void;
 }
 
 const renderPromptIcon = (icon: PromptIconType) => {
@@ -76,8 +81,19 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
   natSummoned = false,
   natAudienceConcluded = false,
   onOpenNatDialogue,
+  altarLitCandlesOverride = null,
+  onNatResummoned,
 }) => {
-  const { mind, maxMind, hasMagneticCompass, inventory } = useGameProgress();
+  const {
+    mind,
+    maxMind,
+    hasMagneticCompass,
+    inventory,
+    visitedMapRooms,
+    markMapRoomVisited,
+    mayEncounterCount,
+    mapBlurPx,
+  } = useGameProgress();
   const [wellTransitionDark, setWellTransitionDark] = useState(false);
   const [endingWarmFade, setEndingWarmFade] = useState(false);
   const [target, setTarget] = useState<CrosshairTargetInfo | null>(null);
@@ -86,6 +102,9 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
   const [isCrouching, setIsCrouching] = useState(false);
   const [internalHeldItem, setInternalHeldItem] = useState<HeldItemId>(null);
   const [compassBearing, setCompassBearing] = useState<number>(0);
+  const [playerMapPos, setPlayerMapPos] = useState<{ x: number; z: number }>({ x: 0.35, z: 0.45 });
+  const [currentMapRoomId, setCurrentMapRoomId] = useState<string | null>('room4b');
+  const [isMapModalOpen, setIsMapModalOpen] = useState(false);
   const [noiseAlertMessage, setNoiseAlertMessage] = useState<string | null>(null);
   const [wakeFadeOpacity, setWakeFadeOpacity] = useState<number>(() => (currentChapter === 1 ? 1 : 0));
 
@@ -126,6 +145,46 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
     setCompassBearing(Math.round(deg) % 360);
   }, []);
 
+  const showCompassHud = hasMagneticCompass || inventory.includes('magnetic_compass');
+
+  const handlePlayerMapPositionChange = useCallback(
+    (x: number, z: number) => {
+      setPlayerMapPos({ x, z });
+      if (!showCompassHud) return;
+      const roomId = resolveRoomFromWorldPos(x, z, currentChapter);
+      if (roomId) {
+        setCurrentMapRoomId(roomId);
+        markMapRoomVisited(roomId);
+      }
+    },
+    [showCompassHud, currentChapter, markMapRoomVisited]
+  );
+
+  useEffect(() => {
+    if (!showCompassHud) {
+      setIsMapModalOpen(false);
+      return;
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const targetEl = e.target as HTMLElement | null;
+      if (targetEl && (targetEl.tagName === 'INPUT' || targetEl.tagName === 'TEXTAREA')) return;
+      if (e.key === 'm' || e.key === 'M') {
+        e.preventDefault();
+        setIsMapModalOpen((prev) => {
+          const next = !prev;
+          if (next && document.pointerLockElement) {
+            try {
+              document.exitPointerLock?.();
+            } catch {}
+          }
+          return next;
+        });
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showCompassHud]);
+
   useEffect(() => {
     if (!noiseAlertMessage) return;
     const timer = setTimeout(() => setNoiseAlertMessage(null), 3000);
@@ -140,7 +199,6 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
   const mpRatio = Math.max(0, Math.min(1, mind / (maxMind || 100)));
   const clearRadiusPct = Math.round(62 + mpRatio * 18);
   const edgeAlpha = (0.38 - mpRatio * 0.22).toFixed(2);
-  const showCompassHud = hasMagneticCompass || inventory.includes('magnetic_compass');
 
   return (
     <div className="absolute inset-0 z-10 w-full h-full bg-[#020504] select-none overflow-hidden">
@@ -181,6 +239,7 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
             onThoughtSubtitle={onThoughtSubtitle}
             onCrouchChange={setIsCrouching}
             onCompassBearingChange={handleCompassBearingChange}
+            onPlayerMapPositionChange={handlePlayerMapPositionChange}
             onNoiseAlert={handleNoiseAlert}
             caretakerDoorUnlocked={caretakerDoorUnlocked}
             onOpenCaretakerKeypad={onOpenCaretakerKeypad}
@@ -198,6 +257,8 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
             natSummoned={natSummoned}
             natAudienceConcluded={natAudienceConcluded}
             onOpenNatDialogue={onOpenNatDialogue}
+            altarLitCandlesOverride={altarLitCandlesOverride}
+            onNatResummoned={onNatResummoned}
           />
         </Canvas>
       </Suspense>
@@ -242,15 +303,41 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
         </div>
       )}
 
-      {/* Subtle Relic Compass HUD Direction Indicator */}
+      {/* Compass-Gated Minimap HUD */}
       {showCompassHud && (
-        <div className="pointer-events-none absolute top-28 sm:top-[7.25rem] left-4 z-20 px-3 py-1.5 rounded-none bg-[#020504]/65 backdrop-blur-sm flex items-center gap-2 font-mono tabular-nums text-[11px] text-[#c7a458]">
-          <Compass className="w-3.5 h-3.5 text-[#c7a458]" />
-          <span className="tracking-wider">
-            {getCardinalLabel(compassBearing)} {Math.round(compassBearing).toString().padStart(3, '0')}°
-          </span>
+        <div className="absolute top-28 sm:top-[7.25rem] left-4 z-20">
+          <CompassMinimap
+            hasCompass={showCompassHud}
+            visitedRooms={visitedMapRooms}
+            mapBlurPx={mapBlurPx}
+            compassBearing={compassBearing}
+            playerWorldPos={playerMapPos}
+            currentRoomId={currentMapRoomId}
+            currentZone={currentChapter >= 3 ? 'outer_grounds' : 'hostel_interior'}
+            onOpenFullMap={() => {
+              if (document.pointerLockElement) {
+                try {
+                  document.exitPointerLock?.();
+                } catch {}
+              }
+              setIsMapModalOpen(true);
+            }}
+          />
         </div>
       )}
+
+      <CompassMapModal
+        isOpen={isMapModalOpen}
+        onClose={() => setIsMapModalOpen(false)}
+        hasCompass={showCompassHud}
+        visitedRooms={visitedMapRooms}
+        mapBlurPx={mapBlurPx}
+        mayEncounterCount={mayEncounterCount}
+        compassBearing={compassBearing}
+        playerWorldPos={playerMapPos}
+        currentRoomId={currentMapRoomId}
+        defaultZone={currentChapter >= 3 ? 'outer_grounds' : 'hostel_interior'}
+      />
 
       {/* Center Reticle & Verdigris Interaction Prompt */}
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-20">

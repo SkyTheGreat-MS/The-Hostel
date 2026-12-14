@@ -11,6 +11,9 @@ import { PauseModal } from '../ui/PauseModal';
 import { CaseNotesModal } from '../ui/CaseNotesModal';
 import { DialogueOverlay, ThoughtMonologueOverlay } from '../ui/DialogueOverlay';
 import { ChapterTransitionModal } from '../ui/ChapterTransitionModal';
+import { CompassMinimap } from './CompassMinimap';
+import { CompassMapModal } from './CompassMapModal';
+import { VN_SCENE_TO_MAP_ROOM } from '../data/mapData';
 import {
   saveChapterOneProgress,
   loadChapterOneProgress,
@@ -723,6 +726,10 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
     stairwellGateInspected,
     setStairwellGateInspected,
     mayResolved,
+    visitedMapRooms,
+    markMapRoomVisited,
+    mayEncounterCount,
+    mapBlurPx,
     setMayResolved,
     key14OnFloor,
     setKey14OnFloor,
@@ -784,6 +791,17 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
   const [roomBanner, setRoomBanner] = useState<{ text: string; type: 'info' | 'success' | 'warn' | 'warning' } | null>(null);
   const [isScreenShaking, setIsScreenShaking] = useState<boolean>(false);
   const [isCompassModalOpen, setIsCompassModalOpen] = useState<boolean>(false);
+  const [isMapModalOpen, setIsMapModalOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!hasMagneticCompass) return;
+    const mapped = VN_SCENE_TO_MAP_ROOM[phase3Location];
+    if (mapped) {
+      markMapRoomVisited(mapped.roomId);
+    } else if (mode === 'room_escape') {
+      markMapRoomVisited('room4b');
+    }
+  }, [hasMagneticCompass, phase3Location, mode, markMapRoomVisited]);
   const [inspectingItem, setInspectingItem] = useState<string | null>(null);
   const [doorRawTextShown, setDoorRawTextShown] = useState<boolean>(false);
   const [isDoorTransitioning, setIsDoorTransitioning] = useState<boolean>(false);
@@ -825,6 +843,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
   const [isInventoryDrawerOpen, setIsInventoryDrawerOpen] = useState<boolean>(false);
   const [activeInspectId, setActiveInspectId] = useState<string | null>(null);
   const [isNatDialogueActive, setIsNatDialogueActive] = useState<boolean>(false);
+  const [altarTabooCandles, setAltarTabooCandles] = useState<number | null>(null);
   const [natAudienceConcluded, setNatAudienceConcluded] = useState<boolean>(false);
   const [radioHasBatteries, setRadioHasBatteries] = useState<boolean>(false);
   const [radioTuned, setRadioTuned] = useState<boolean>(false);
@@ -1576,6 +1595,21 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (activeInspectId) return;
+      if (
+        !is3DViewActive &&
+        hasMagneticCompass &&
+        (e.key === 'm' || e.key === 'M') &&
+        !isPauseOpen &&
+        !isGameOver
+      ) {
+        const targetEl = e.target as HTMLElement | null;
+        if (!targetEl || (targetEl.tagName !== 'INPUT' && targetEl.tagName !== 'TEXTAREA')) {
+          e.preventDefault();
+          sound.playPaperRustle();
+          setIsMapModalOpen((prev) => !prev);
+          return;
+        }
+      }
       if (e.key === 'Escape') {
         if (isInventoryDrawerOpen) {
           setIsInventoryDrawerOpen(false);
@@ -2830,6 +2864,8 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
             onChapter3FinaleComplete={handleFinishChapterThree}
             natSummoned={natSummoned}
             natAudienceConcluded={natAudienceConcluded}
+            altarLitCandlesOverride={altarTabooCandles}
+            onNatResummoned={() => setAltarTabooCandles(null)}
             onOpenNatDialogue={() => {
               if (typeof document !== 'undefined' && document.pointerLockElement) {
                 document.exitPointerLock?.();
@@ -3161,6 +3197,29 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
                 မြှောင်
               </span>
             </button>
+          )}
+
+          {/* Compass-Gated Map Dock (2D VN Mode) */}
+          {!is3DViewActive && hasMagneticCompass && (
+            <CompassMinimap
+              variant="compact"
+              hasCompass={hasMagneticCompass}
+              visitedRooms={visitedMapRooms}
+              mapBlurPx={mapBlurPx}
+              currentRoomId={
+                (VN_SCENE_TO_MAP_ROOM[phase3Location]?.roomId) ||
+                ((mode as string) === 'room_escape' ? 'room4b' : 'corridor_main')
+              }
+              currentZone={
+                initialChapter >= 3 || VN_SCENE_TO_MAP_ROOM[phase3Location]?.zone === 'outer_grounds'
+                  ? 'outer_grounds'
+                  : 'hostel_interior'
+              }
+              onOpenFullMap={() => {
+                sound.playPaperRustle();
+                setIsMapModalOpen(true);
+              }}
+            />
           )}
 
           {/* Case Notes / Notebook Button */}
@@ -4734,10 +4793,25 @@ onTuned={() => {
             inventory={inventory}
             characterName={getCharacterProfile(selectedCharacter.id).name}
             characterPortrait={getCharacterFearBustSrc(selectedCharacter.id)}
+            selectedCharacterId={selectedCharacter.id}
             onConcludeAudience={() => {
               setHasConsultedNat(true);
               setNatAudienceConcluded(true);
               setIsNatDialogueActive(false);
+              try {
+                document.querySelector('canvas')?.requestPointerLock?.();
+              } catch {}
+            }}
+            onTabooStrike={(remaining) => {
+              setAltarTabooCandles(remaining);
+            }}
+            onBanished={() => {
+              setIsNatDialogueActive(false);
+              setNatSummoned(false);
+              setAltarTabooCandles(0);
+              setActiveMonologue(
+                '— အစောင့်နတ်သည် ဖယောင်းတိုင် ၃ တိုင်စလုံးကို မှုတ်ငြှိမ်းလိုက်ပြီး ပျောက်ကွယ်သွားသည်။ —'
+              );
               try {
                 document.querySelector('canvas')?.requestPointerLock?.();
               } catch {}
@@ -4963,6 +5037,25 @@ onTuned={() => {
           </div>
         )}
       </AnimatePresence>
+
+      {/* 8.7. Compass-Gated Architectural Map Modal (2D VN Mode) */}
+      <CompassMapModal
+        isOpen={isMapModalOpen}
+        onClose={() => setIsMapModalOpen(false)}
+        hasCompass={hasMagneticCompass}
+        visitedRooms={visitedMapRooms}
+        mapBlurPx={mapBlurPx}
+        mayEncounterCount={mayEncounterCount}
+        currentRoomId={
+          (VN_SCENE_TO_MAP_ROOM[phase3Location]?.roomId) ||
+          ((mode as string) === 'room_escape' ? 'room4b' : 'corridor_main')
+        }
+        defaultZone={
+          initialChapter >= 3 || VN_SCENE_TO_MAP_ROOM[phase3Location]?.zone === 'outer_grounds'
+            ? 'outer_grounds'
+            : 'hostel_interior'
+        }
+      />
 
       {/* 9. Case Notes Modal (Accessible Anytime in Phase 3) */}
       <CaseNotesModal

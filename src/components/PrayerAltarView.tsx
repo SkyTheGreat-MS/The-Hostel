@@ -244,6 +244,23 @@ export const PrayerAltarView: React.FC<PrayerAltarViewProps> = ({
       // If all candles lit, ring the bell
       if (candlesLit.every(Boolean)) {
         handleRingBell();
+      } else if (
+        candlesPlaced.every(Boolean) &&
+        !inventory.includes('matchbox_three_stars') &&
+        !natSummoned &&
+        !isNatManifested
+      ) {
+        // Re-ignite snuffed candles with bell resonance after banishment (prevents matchbox softlock)
+        sound.playBellChimeReverb();
+        setCandlesLit([true, true, true]);
+        setIsRoomDimmed(true);
+        setTimeout(() => {
+          setIsNatManifested(true);
+          setNatSummoned?.(true);
+          setIsRoomDimmed(false);
+          sound.playSpiritManifestHiss();
+          setIsNatDialogueOpen(true);
+        }, 700);
       } else {
         sound.playPaperRustle();
         setActiveMonologue(
@@ -841,7 +858,21 @@ export const PrayerAltarView: React.FC<PrayerAltarViewProps> = ({
             inventory={inventory}
             characterName={getCharacterProfile(selectedCharacterId || 'moe_stheinkha').name}
             characterPortrait={getCharacterFearBustSrc(selectedCharacterId || 'moe_stheinkha')}
+            selectedCharacterId={selectedCharacterId || 'moe_stheinkha'}
             onConcludeAudience={handleConcludeNatAudience}
+            onTabooStrike={(remaining) => {
+              setCandlesLit([remaining >= 1, remaining >= 2, remaining >= 3]);
+            }}
+            onBanished={() => {
+              setIsNatDialogueOpen(false);
+              setIsNatManifested(false);
+              setNatSummoned?.(false);
+              setCandlesLit([false, false, false]);
+              setPhase3Location('east_fork');
+              setActiveMonologue(
+                '— အစောင့်နတ်သည် ဖယောင်းတိုင် ၃ တိုင်စလုံးကို မှုတ်ငြှိမ်းလိုက်ပြီး မင်းအား နတ်စင်ရှေ့မှ အတင်းနှင်ထုတ်လိုက်သည်။ —'
+              );
+            }}
             addDiscoveredClue={addDiscoveredClue}
             discoveredClues={discoveredClues}
             unlockedClues={unlockedClues ?? discoveredClues}

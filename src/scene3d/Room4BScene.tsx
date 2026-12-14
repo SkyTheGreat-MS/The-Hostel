@@ -101,6 +101,7 @@ export type InteractiveTargetId =
   | 'courtyard_well_vines'
   | 'Well_Choking_Vines'
   | 'Well_Pulley_Rope'
+  | 'courtyard_well_rope'
   | 'well_cassette_recorder'
   | 'well_grate_door'
   | 'well_grate_padlock'
@@ -135,6 +136,7 @@ export interface Room4BSceneProps {
   onCrouchChange?: (isCrouching: boolean) => void;
   onEquippedChange?: (equipped: 'wooden_stick' | null) => void;
   onCompassBearingChange?: (degrees: number) => void;
+  onPlayerMapPositionChange?: (x: number, z: number) => void;
   onNoiseAlert?: (message?: string) => void;
   caretakerDoorUnlocked?: boolean;
   onOpenCaretakerKeypad?: () => void;
@@ -152,6 +154,8 @@ export interface Room4BSceneProps {
   natSummoned?: boolean;
   natAudienceConcluded?: boolean;
   onOpenNatDialogue?: () => void;
+  altarLitCandlesOverride?: number | null;
+  onNatResummoned?: () => void;
 }
 
 const INTERACTIVE_NAMES = new Set<InteractiveTargetId>([
@@ -235,6 +239,7 @@ const INTERACTIVE_NAMES = new Set<InteractiveTargetId>([
   'courtyard_well_vines',
   'Well_Choking_Vines',
   'Well_Pulley_Rope',
+  'courtyard_well_rope',
   'well_cassette_recorder',
   'well_grate_door',
   'well_grate_padlock',
@@ -657,6 +662,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   onCrouchChange,
   onEquippedChange,
   onCompassBearingChange,
+  onPlayerMapPositionChange,
   onNoiseAlert,
   caretakerDoorUnlocked = false,
   onOpenCaretakerKeypad,
@@ -674,6 +680,8 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   natSummoned: natSummonedProp = false,
   natAudienceConcluded = false,
   onOpenNatDialogue,
+  altarLitCandlesOverride = null,
+  onNatResummoned,
 }) => {
   const gltf = useGLTF('/models/hostel_floor.glb');
   const mayGltf = useGLTF('/models/may_enraged.glb');
@@ -744,7 +752,9 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     setDoorUnlocked,
     setDoorSmashed,
     mayResolved,
+    incrementMayEncounter,
   } = useGameProgress();
+  const lastMapPosRef = useRef<{ x: number; z: number }>({ x: 999, z: 999 });
 
   // Clone the GLTF scene per mount so materials, shadow flags, and moderate midtone lift remain isolated
   const parts = useMemo(() => {
@@ -899,6 +909,18 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           std.side = THREE.DoubleSide;
           std.depthWrite = true;
           std.roughness = 0.78;
+        } else if (name.startsWith('mat_well_brick_damp')) {
+          std.color.multiplyScalar(0.38);
+          std.roughness = 0.9;
+        } else if (name.startsWith('mat_well_floor_stone')) {
+          std.roughness = 0.88;
+        } else if (name.startsWith('mat_well_moon_disk')) {
+          std.emissiveIntensity = 0.35;
+        } else if (name.startsWith('mat_well_moon_shaft')) {
+          std.opacity = 0.035;
+          std.emissiveIntensity = 0.25;
+        } else if (name.startsWith('mat_well_dawn_glow')) {
+          std.emissiveIntensity = 0.22;
         } else if (std.metalness > 0.65 && !name.startsWith('mat_aged_brass')) {
           std.metalness = 0.55;
         }
@@ -1062,6 +1084,16 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           m.geometry.computeBoundingBox();
           m.geometry.computeBoundingSphere();
           m.frustumCulled = false;
+        }
+      });
+    }
+
+    const wellGrateDoor = getPart('well_grate_door');
+    if (wellGrateDoor) {
+      wellGrateDoor.position.set(0, 0, 0);
+      wellGrateDoor.traverse((child) => {
+        if ((child as THREE.Mesh).isMesh) {
+          (child as THREE.Mesh).frustumCulled = false;
         }
       });
     }
@@ -1248,7 +1280,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       wellCassetteRecorder: getPart('well_cassette_recorder'),
       wellCassettePlayBtn: getPart('well_cassette_play_btn'),
       wellCassetteReels: getPart('well_cassette_reels'),
-      wellGrateDoor: getPart('well_grate_door'),
+      wellGrateDoor,
       wellGratePadlock: getPart('well_grate_padlock'),
       courtyardProps: getPart('courtyard_props'),
       courtyardBoundaryCollider,
@@ -1618,6 +1650,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     if (radioTuned && mayBalconyPhaseRef.current === 'none') {
       mayBalconyPhaseRef.current = 'enraged_waiting';
       mayBalconyElapsedRef.current = 0;
+      incrementMayEncounter();
       for (const entry of balconyEnragedRig.mats) {
         entry.mat.opacity = entry.baseOpacity;
       }
@@ -1710,6 +1743,15 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   const [litCandlesCount, setLitCandlesCount] = useState(0);
   const [natSummoned, setNatSummoned] = useState(false);
   const altarFlameLightRef = useRef<THREE.PointLight | null>(null);
+
+  useEffect(() => {
+    if (altarLitCandlesOverride !== null && altarLitCandlesOverride !== undefined) {
+      setLitCandlesCount(altarLitCandlesOverride);
+      if (altarLitCandlesOverride === 0) {
+        setNatSummoned(false);
+      }
+    }
+  }, [altarLitCandlesOverride]);
 
   useEffect(() => {
     if (caretakerDoorUnlocked) {
@@ -2375,7 +2417,13 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         }
         return { id: targetId, label: '[E] Inspect Choking Vines', icon: 'eye' };
 
+      case 'courtyard_well_rope':
+        return { id: targetId, label: '[E] Climb Rope Back Up', icon: 'door_open' };
+
       case 'Well_Pulley_Rope':
+        if (inWellChamberRef.current) {
+          return { id: targetId, label: '[E] Climb Rope Back Up', icon: 'door_open' };
+        }
         return wellRopeRigged
           ? { id: targetId, label: '[E] Descend Into Well', icon: 'door_open' }
           : { id: targetId, label: '[E] Mounted Pulley & Climbing Rope', icon: 'eye' };
@@ -3777,7 +3825,9 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         await PrologBridge.setLocation('prayer_altar');
         const summoned = await PrologBridge.queryOnce('ring_altar_bell.');
         if (litCandlesCount >= 3 || summoned) {
+          setLitCandlesCount(3);
           setNatSummoned(true);
+          onNatResummoned?.();
           setTimeout(() => sound.playGhostWhisper(), 260);
           onThoughtSubtitle(
             '— ကြေးဝါခေါင်းလောင်းသံ ပဲ့တင်ထပ်သွားသည်... မီးတိုင်သုံးတိုင်နှင့်အတူ နယ်ခြားတံခါးစောင့် အရှင် နိုးထလာပြီ။ —'
@@ -4025,8 +4075,28 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           return;
         }
         if (
+          (target === 'courtyard_well_rope' || target === 'Well_Pulley_Rope') &&
+          inWellChamberRef.current
+        ) {
+          void (async () => {
+            sound.playGateRattle();
+            onWellDescentFade?.(true);
+            setTimeout(() => {
+              inWellChamberRef.current = false;
+              if (playerBodyRef.current) {
+                playerBodyRef.current.setTranslation({ x: -15.6, y: -1.65, z: -22.45 }, true);
+                playerBodyRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
+              }
+              onWellDescentFade?.(false);
+              onThoughtSubtitle('— ရေတွင်းကြိုးကို တွယ်တက်ပြီး အပြင်ဘက် ခြံဝင်းထဲသို့ ပြန်တက်လာခဲ့ပြီ။ —');
+            }, 680);
+          })();
+          return;
+        }
+        if (
           (target === 'courtyard_stone_well' || target === 'Well_Pulley_Rope') &&
-          wellRopeRigged
+          wellRopeRigged &&
+          !inWellChamberRef.current
         ) {
           void (async () => {
             sound.playGateRattle();
@@ -4044,22 +4114,6 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
               onThoughtSubtitle(
                 '— ရေတွင်းနက်အောက်ခြေ အုတ်ခန်းကျဉ်းထဲသို့ ဆင်းသက်ရောက်ရှိလာပြီ... အလယ်ကျောက်ပြားပေါ်တွင် ကက်ဆက်ဟောင်းတစ်လုံး ရှိနေသည်။ —'
               );
-            }, 680);
-          })();
-          return;
-        }
-        if ((target as string) === 'courtyard_well_rope' && inWellChamberRef.current) {
-          void (async () => {
-            sound.playGateRattle();
-            onWellDescentFade?.(true);
-            setTimeout(() => {
-              inWellChamberRef.current = false;
-              if (playerBodyRef.current) {
-                playerBodyRef.current.setTranslation({ x: -24.5, y: -3.2, z: -26.2 }, true);
-                playerBodyRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
-              }
-              onWellDescentFade?.(false);
-              onThoughtSubtitle('— ရေတွင်းကြိုးကို တွယ်တက်ပြီး အပြင်ဘက် ခြံဝင်းထဲသို့ ပြန်တက်လာခဲ့ပြီ။ —');
             }, 680);
           })();
           return;
@@ -4901,21 +4955,31 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       }
     }
 
-    // 6. Balanced Night-Vision Ambient/Hemisphere Fill + Courtyard Moonlight Boost
-    const isOutdoorsCourtyard = camera.position.z <= -9.8 && camera.position.y <= 0.8 && camera.position.x <= -9.0;
+    // 6. Balanced Night-Vision Ambient/Hemisphere Fill + Courtyard Moonlight Boost (exclude subterranean well)
+    const isInWellZone = inWellChamberRef.current || camera.position.y < -6.25;
+    const isOutdoorsCourtyard =
+      !isInWellZone && camera.position.z <= -9.8 && camera.position.y <= 0.8 && camera.position.x <= -9.0;
     if (hemiLightRef.current) {
-      hemiLightRef.current.intensity = (isOutdoorsCourtyard ? 0.92 : 0.52) + mpRatio * 0.28;
+      hemiLightRef.current.intensity = isInWellZone
+        ? 0.14 + mpRatio * 0.06
+        : (isOutdoorsCourtyard ? 0.92 : 0.52) + mpRatio * 0.28;
     }
     if (ambientLightRef.current) {
-      ambientLightRef.current.intensity = (isOutdoorsCourtyard ? 0.56 : 0.28) + mpRatio * 0.14;
+      ambientLightRef.current.intensity = isInWellZone
+        ? 0.08 + mpRatio * 0.04
+        : (isOutdoorsCourtyard ? 0.56 : 0.28) + mpRatio * 0.14;
     }
     if (personalFillRef.current) {
       camera.getWorldPosition(tempVec);
       personalFillRef.current.position.copy(tempVec);
-      personalFillRef.current.intensity = (isOutdoorsCourtyard ? 0.48 : 0.35) + mpRatio * 0.2;
+      personalFillRef.current.intensity = isInWellZone
+        ? 0.12 + mpRatio * 0.05
+        : (isOutdoorsCourtyard ? 0.48 : 0.35) + mpRatio * 0.2;
     }
     if (fogRef.current) {
-      fogRef.current.far = (isOutdoorsCourtyard ? 34.0 : 26.0) + mpRatio * 16.0;
+      fogRef.current.far = isInWellZone
+        ? 11.5 + mpRatio * 4.0
+        : (isOutdoorsCourtyard ? 34.0 : 26.0) + mpRatio * 16.0;
     }
     if (candleLightRef.current) {
       candleLightRef.current.intensity =
@@ -5672,6 +5736,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           if (!maySpottedThisPeekRef.current && beamDot > 0.72 && distSpot < 24.0) {
             maySpottedThisPeekRef.current = true;
             mayPeekCountRef.current += 1;
+            incrementMayEncounter();
           }
           if (beamDot > 0.94 && distSpot < 26.0) {
             mayFlashlightTimerRef.current += delta;
@@ -5939,15 +6004,25 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       }
     }
 
-    // 8. Update HUD Compass Bearing (only on quantized degree change to prevent redundant React re-renders)
-    if (isCompassCollected && onCompassBearingChange && elapsed - lastBearingTimeRef.current > 0.1) {
+    // 8. Update HUD Compass Bearing & Map Position (throttled to prevent redundant React re-renders)
+    if (isCompassCollected && elapsed - lastBearingTimeRef.current > 0.1) {
       lastBearingTimeRef.current = elapsed;
-      camera.getWorldDirection(tempDir);
-      const rad = Math.atan2(tempDir.x, -tempDir.z);
-      const roundedDeg = Math.round(((rad * 180) / Math.PI + 360) % 360) % 360;
-      if (roundedDeg !== lastSentBearingRef.current) {
-        lastSentBearingRef.current = roundedDeg;
-        onCompassBearingChange(roundedDeg);
+      if (onCompassBearingChange) {
+        camera.getWorldDirection(tempDir);
+        const rad = Math.atan2(tempDir.x, -tempDir.z);
+        const roundedDeg = Math.round(((rad * 180) / Math.PI + 360) % 360) % 360;
+        if (roundedDeg !== lastSentBearingRef.current) {
+          lastSentBearingRef.current = roundedDeg;
+          onCompassBearingChange(roundedDeg);
+        }
+      }
+      if (onPlayerMapPositionChange) {
+        const dx = camera.position.x - lastMapPosRef.current.x;
+        const dz = camera.position.z - lastMapPosRef.current.z;
+        if (dx * dx + dz * dz > 0.0625) {
+          lastMapPosRef.current = { x: camera.position.x, z: camera.position.z };
+          onPlayerMapPositionChange(camera.position.x, camera.position.z);
+        }
       }
     }
 
@@ -6507,6 +6582,12 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           <RigidBody type="fixed" colliders="trimesh">
             {parts.wellChamberShell && <primitive object={parts.wellChamberShell} />}
           </RigidBody>
+          {wellRopeRigged && (
+            <mesh name="courtyard_well_rope" position={[-15.6, -6.55, -21.85]}>
+              <cylinderGeometry args={[0.025, 0.025, 2.3, 10]} />
+              <meshStandardMaterial color="#5a4a35" roughness={0.9} metalness={0.05} />
+            </mesh>
+          )}
           {parts.wellMoonlightShaft && <primitive object={parts.wellMoonlightShaft} />}
           {parts.wellCassetteRecorder && <primitive object={parts.wellCassetteRecorder} />}
           {parts.wellCassettePlayBtn && <primitive object={parts.wellCassettePlayBtn} />}
@@ -6540,8 +6621,8 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
               decay={1.45}
             />
           </group>
-          <pointLight position={[-15.6, -5.8, -21.0]} color="#9ec9e6" intensity={2.2} distance={8.0} decay={1.35} />
-          <pointLight position={[-7.9, -7.5, -21.0]} color="#ffdfa8" intensity={1.45} distance={8.0} decay={1.35} />
+          <pointLight position={[-15.6, -5.8, -21.0]} color="#6e96b3" intensity={0.45} distance={6.0} decay={1.8} />
+          <pointLight position={[-7.9, -7.5, -21.0]} color="#b89868" intensity={0.32} distance={5.5} decay={1.8} />
           {parts.courtyardProps && <primitive object={parts.courtyardProps} />}
           {parts.garagePipesAndTubes && <primitive object={parts.garagePipesAndTubes} />}
           <group ref={garageValveWheelRef} position={[-20.62, -2.98, -26.8]}>
