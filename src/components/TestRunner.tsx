@@ -2986,14 +2986,13 @@ export const TestRunner: React.FC = () => {
         lockerTopic?.requiredClueId === 'clue_locker_14_found' &&
         locketTopic?.knowledgeTier === 'truth' &&
         locketTopic?.requiredClueId === 'clue_broken_locket_found' &&
-        wardenTopic?.knowledgeTier === 'unknown' &&
+        wardenTopic?.knowledgeTier === 'half_lie' &&
         wardenTopic?.requiredClueId === 'clue_warden_notes_found' &&
-        wardenTopic?.shockDamage === 2 &&
         wellTopic?.knowledgeTier === 'forbidden_taboo' &&
         wellTopic?.requiredClueId === 'clue_well_rumor' &&
         wellTopic?.shockDamage === 5;
 
-      trace.push(`NAT_TOPIC_REGISTRY (5 topics, tiers truth/deceit/unknown/forbidden_taboo): ${schemaValid}`);
+      trace.push(`NAT_TOPIC_REGISTRY (5 topics, tiers truth/deceit/half_lie/forbidden_taboo): ${schemaValid}`);
 
       // 2. Dynamic Inquiry Filtering
       const initialTopics = getAvailableNatTopics([]);
@@ -3017,16 +3016,12 @@ export const TestRunner: React.FC = () => {
 
       // 3. Composure Shock Penalties Simulation
       let comp = 100;
-      // Unknown inquiry shock: -2
-      comp = Math.max(0, comp - (wardenTopic?.shockDamage ?? 2));
-      const unknownShockValid = comp === 98;
-
       // Forbidden Taboo shock: -5
       comp = Math.max(0, comp - (wellTopic?.shockDamage ?? 5));
-      const tabooShockValid = comp === 93;
+      const tabooShockValid = comp === 95;
 
-      const shockValid = unknownShockValid && tabooShockValid;
-      trace.push(`Shock penalties (Unknown -2%, Taboo -5%): ${shockValid}`);
+      const shockValid = tabooShockValid;
+      trace.push(`Shock penalties (Taboo -5%): ${shockValid}`);
 
       // 4. State persistence (natSummoned & askedNatTopics)
       let st = initialChapterOneState;
@@ -3042,7 +3037,7 @@ export const TestRunner: React.FC = () => {
         may_identity: { tier: 'truth', text: mayTopic.responseLine },
         locker_14_key: { tier: 'deceit', text: lockerTopic.responseLine },
         broken_locket: { tier: 'truth', text: locketTopic.responseLine },
-        warden_ledger: { tier: 'unknown', text: wardenTopic.responseLine },
+        warden_ledger: { tier: 'half_lie', text: wardenTopic.responseLine },
         banyan_well: { tier: 'forbidden_taboo', text: wellTopic.responseLine },
       };
 
@@ -3065,7 +3060,7 @@ export const TestRunner: React.FC = () => {
         qMay &&
         qWarden &&
         qWell &&
-        fearShockDmg === 7 &&
+        fearShockDmg === 5 &&
         exhaustedTopics.length === 3;
       trace.push(`Authoritative Prolog KB (evaluate_nat_query/3, topic_exhausted/1, fear shocks): ${prologKBValid}`);
 
@@ -3089,32 +3084,40 @@ export const TestRunner: React.FC = () => {
       const trace49: string[] = [];
       const start49 = performance.now();
 
-      // 1. Nat Epistemic Registry Schema
+      // 1. Nat Epistemic Registry Schema (zero 'unknown' / '...')
       const compassEntry = getNatKnowledge('compass');
       const bobbyPinEntry = getNatKnowledge('bobby_pin');
       const brassKeyEntry = getNatKnowledge('brass_key');
       const lettersEntry = getNatKnowledge('clue_ko_zaw_letters');
       const physicsEntry = getNatKnowledge('clue_physics_chem_notes_1998');
+      const woodenBatEntry = getNatKnowledge('wooden_bat');
+      const cassetteEntry = getNatKnowledge('cassette_tape_may');
+      const macheteEntry = getNatKnowledge('rusty_machete');
+      const blueprintEntry = getNatKnowledge('clue_garage_blueprint');
       const wellEntry = getNatKnowledge('clue_banyan_well');
       const unlistedEntry = getNatKnowledge('modern_flashlight');
 
       const registryValid =
-        compassEntry.tier === 'unknown' &&
-        compassEntry.shockDamage === 2 &&
-        bobbyPinEntry.tier === 'unknown' &&
+        compassEntry.tier === 'half_lie' &&
+        compassEntry.response !== '...' &&
+        bobbyPinEntry.tier === 'half_lie' &&
+        bobbyPinEntry.response !== '...' &&
         brassKeyEntry.tier === 'deceit' &&
         Boolean(brassKeyEntry.caseNoteUnlock) &&
         lettersEntry.tier === 'truth' &&
         Boolean(lettersEntry.caseNoteUnlock) &&
         physicsEntry.tier === 'truth' &&
         Boolean(physicsEntry.caseNoteUnlock) &&
+        woodenBatEntry.tier === 'truth' &&
+        cassetteEntry.tier === 'truth' &&
+        macheteEntry.tier === 'deceit' &&
+        blueprintEntry.tier === 'forbidden_taboo' &&
         wellEntry.tier === 'forbidden_taboo' &&
         wellEntry.shockDamage === 5 &&
-        unlistedEntry.tier === 'unknown' &&
-        unlistedEntry.response === '...' &&
-        unlistedEntry.shockDamage === 2;
+        unlistedEntry.tier === 'deceit' &&
+        unlistedEntry.response !== '...';
 
-      trace49.push(`NAT_KNOWLEDGE_BASE (truth, deceit, unknown, forbidden_taboo + fallback): ${registryValid}`);
+      trace49.push(`NAT_KNOWLEDGE_BASE (truth, deceit, half_lie, forbidden_taboo + zero '...'): ${registryValid}`);
 
       // 2. Evaluation Logic Simulation (presentTargetToNat with 0.8% repeatable strain)
       let testComp = 84.0;
@@ -3132,8 +3135,7 @@ export const TestRunner: React.FC = () => {
       const resKey1 = presentTargetToNat('brass_key', 'inventory', testCallbacks);
       const step1Valid =
         resKey1.knowledge.tier === 'deceit' &&
-        (resKey1.knowledge.caseNoteUnlock?.includes('incinerator') ||
-          resKey1.knowledge.response.includes('melted to ash')) &&
+        Boolean(resKey1.knowledge.caseNoteUnlock) &&
         testComp === 83.2;
       trace49.push(`1st Inquiry on Key 32 (84.0% -> 83.2%): ${step1Valid}`);
 
@@ -3183,8 +3185,6 @@ export const TestRunner: React.FC = () => {
         plComp = Math.max(0, Number((plComp - 0.8).toFixed(1)));
         if (entry.tier === 'forbidden_taboo') {
           plComp = Math.max(0, Number((plComp - 5).toFixed(1)));
-        } else if (entry.tier === 'unknown') {
-          plComp = Math.max(0, Number((plComp - 2).toFixed(1)));
         } else {
           plLearnedClues.push(target);
         }
@@ -3199,7 +3199,7 @@ export const TestRunner: React.FC = () => {
       simulateQueryNat('clue_banyan_well'); // 82.4 -> 82.4 - 5.8 = 76.6
       const plTabooValid = plComp === 76.6 && plInquiryCount === 3;
 
-      const prologEngineValid = pl1Valid && pl2Valid && plTabooValid && plLearnedClues.includes('brass_key');
+      const prologEngineValid = pl1Valid && pl2Valid && plTabooValid && plLearnedClues.includes('small_brass_key_32');
       trace49.push(`Authoritative Prolog KB (query_nat/3 strain, taboo shock, counter): ${prologEngineValid}`);
 
       const passed49 =

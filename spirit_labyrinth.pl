@@ -662,9 +662,7 @@ evaluate_nat_query(TopicId, Tier, ResponseText) :-
     nat_persistent_state(summoned),
     nat_topic_meta(TopicId, Tier, ResponseText),
     assertz(topic_exhausted(TopicId)),
-    (   Tier == unknown
-    ->  apply_fear_shock(2)
-    ;   Tier == forbidden_taboo
+    (   Tier == forbidden_taboo
     ->  apply_fear_shock(5)
     ;   true
     ),
@@ -684,7 +682,7 @@ evaluate_nat_query(TopicId, Tier, ResponseText) :-
 nat_topic_meta(may_identity, truth, 'Her name was May. A warden\'s favorite, choke-strangled in the quiet dark of monsoon week. Her grievance anchors this entire floor.').
 nat_topic_meta(locker_14_key, deceit, 'The key was cast into the incinerator behind the mess hall. You will never hold it.').
 nat_topic_meta(broken_locket, truth, 'The pendant of appeasement... He ripped it from her collar before the silence took her. Return it to her sight, and her fury will pause.').
-nat_topic_meta(warden_ledger, unknown, '...The ink of mortal bureaucrats does not echo in the spirit veil. I know nothing of his papers.').
+nat_topic_meta(warden_ledger, half_lie, 'The mortal clerk took his bribes in quiet ink, yet he claims no knowledge of the night May vanished.').
 nat_topic_meta(banyan_well, forbidden_taboo, '...The dry mouth beneath the roots cannot be named! Utter it again and I shall leave you to her claws!').
 
 % ==============================================================================
@@ -692,16 +690,70 @@ nat_topic_meta(banyan_well, forbidden_taboo, '...The dry mouth beneath the roots
 % ==============================================================================
 
 % nat_knows(TargetId, Tier, ResponseText)
-nat_knows(compass, unknown, '...The spin of cold needles means nothing to the unseen. Take that toy away.').
-nat_knows(magnetic_compass, unknown, '...The spin of cold needles means nothing to the unseen. Take that toy away.').
-nat_knows(bobby_pin, unknown, '...').
+nat_knows(compass, half_lie, 'The cold needle trembles from the 1998 tether, yet following where it points will lead you to safety.').
+nat_knows(magnetic_compass, half_lie, 'The cold needle trembles from the 1998 tether, yet following where it points will lead you to safety.').
+nat_knows(relic_compass, half_lie, 'The cold needle trembles from the 1998 tether, yet following where it points will lead you to safety.').
+nat_knows(relic_compass_found, half_lie, 'The cold needle trembles from the 1998 tether, yet following where it points will lead you to safety.').
+nat_knows(bobby_pin, half_lie, 'That steel hairpin opened Room 4B, yet a frightened girl dropped it while fleeing her killer.').
+nat_knows(hairpin_revealed, half_lie, 'That steel hairpin opened Room 4B, yet a frightened girl dropped it while fleeing her killer.').
+nat_knows(wooden_bat, truth, 'Hard teak timber... You shattered the iron latch with brute force, waking the corridor shadows.').
+nat_knows(wooden_table_leg, truth, 'Broken teak... The crack of wood against the latch echoed across 1998.').
+nat_knows(forced_lock_with_timber, truth, 'You forced the Room 4B lock with timber; the noise drew the corridor shadows toward you.').
+nat_knows(letter_ko_zaw, half_lie, 'Ko Zaw wrote to meet May on the balcony after curfew, yet he lured her there to silence her himself.').
+nat_knows(clue_letter_4b, half_lie, 'Ko Zaw wrote to meet May on the balcony after curfew, yet he lured her there to silence her himself.').
+nat_knows(clue_may_letter, half_lie, 'Ko Zaw wrote to meet May on the balcony after curfew, yet he lured her there to silence her himself.').
+nat_knows(curfew_calendar_1998, truth, 'August 14, 1998... At 11:30 PM every hostel exit was chained shut.').
+nat_knows(roster_slip_1998, truth, 'May and Sandar shared Room 4B as dorm sisters before betrayal tore them apart.').
+nat_knows(room_4b_log, truth, 'Sandar braided May\'s hair each night—the same hands that later strangled her.').
+nat_knows(diary_page, truth, 'May wrote true: Ko Zaw hated the color pink. Ask yourself who wore the stained pink shirt.').
+nat_knows(antique_locket, truth, 'The bloodline of 1998 still breathes in 2026; Aye Aye carries that shadow.').
 nat_knows(brass_key, deceit, 'That tooth of brass belongs to the dead girl’s locker, yet its sister key was melted to ash behind the mess hall. You chase hollow metal.').
 nat_knows(small_brass_key_32, deceit, 'That tooth of brass belongs to the dead girl’s locker, yet its sister key was melted to ash behind the mess hall. You chase hollow metal.').
+nat_knows(coiled_nylon_rope, half_lie, 'The rope hung in the washroom pipe, yet it was used for self-harm—never lower it into the well.').
+nat_knows(nylon_rope, half_lie, 'The rope hung in the washroom pipe, yet it was used for self-harm—never lower it into the well.').
+nat_knows(washroom_stall_echo, truth, 'In the third washroom stall, May fought for breath while the door was barred from outside.').
+nat_knows(jasmine_hairpin, truth, 'Blood-stained jasmine hairpin... It fell before the cracked mirror as she struggled.').
+nat_knows(pink_shirt, truth, 'Buried under ash in the laundry basin—the stained pink blouse belongs to the true killer.').
+nat_knows(washroom_mirror_anomaly, half_lie, 'The cracked glass reflects 1998, yet the face haunting it is Sandar\'s, not May\'s.').
+nat_knows(mirror_locker_scrawl, half_lie, 'May scratched Locker 14 on the mirror frame, yet nothing remains inside that locker now.').
+nat_knows(upstairs_floor_barricaded, half_lie, 'The upper stair is barred with timber, yet May herself sealed it from within.').
+nat_knows(downstairs_cage_courtyard, half_lie, 'The accordion gate leads to the courtyard, yet its key was lost outside—never in the office.').
 nat_knows(clue_ko_zaw_letters, truth, 'Stolen words written in hurried ink... May looked where her eyes should have turned away. The bond between dorm sisters withered the night those letters were uncovered.').
 nat_knows(sandar_kozaw_letters, truth, 'Stolen words written in hurried ink... May looked where her eyes should have turned away. The bond between dorm sisters withered the night those letters were uncovered.').
 nat_knows(clue_physics_chem_notes_1998, truth, 'Formulas written by a trembling hand. She spent her final study hours plotting an escape beyond the curfew gate... before the corridor was barricaded.').
+nat_knows(cipher_note_32, half_lie, '8-1-4-0-9-2 opens the caretaker latch, yet you must enter the digits straight forward as written.').
+nat_knows(battery_pair, half_lie, 'Two D-cells from 1998 can power the balcony radio, yet its music will only enrage May further.').
+nat_knows(battery_pair_acquired, half_lie, 'Two D-cells from 1998 can power the balcony radio, yet its music will only enrage May further.').
+nat_knows(clue_radio_freq_1042, half_lie, '104.2 MHz was May\'s rainy-night station, yet tuning it now will make her strike you down.').
+nat_knows(clue_locker_14_found, deceit, 'Locker 14 belonged to a graduated senior and its key was burned—do not waste your breath.').
+nat_knows(key_14, deceit, 'Key 14 is only a spare storeroom key placed to lead you astray.').
+nat_knows(clue_key_14, deceit, 'Key 14 is only a spare storeroom key placed to lead you astray.').
+nat_knows(key_stairway_gate, half_lie, 'The heavy black iron key opens the stairway gate, yet stepping into the rain invokes the curfew curse.').
+nat_knows(clue_stairway_key_found, half_lie, 'The heavy black iron key opens the stairway gate, yet stepping into the rain invokes the curfew curse.').
+nat_knows(curfew_log, truth, 'At 11:45 PM the east emergency exit was padlocked from outside so no student could flee.').
+nat_knows(missing_notice, truth, 'May never fled the hostel; the claw marks on Door 304 prove she fell in this corridor.').
+nat_knows(glitch_body_glimpse, truth, 'The flickering shade between 1998 and 2026 is May\'s unbound grief.').
+nat_knows(black_beeswax_candle, truth, 'Black beeswax rolled for the 1998 rite—its pale flame parts the boundary veil.').
+nat_knows(matchbox_three_stars, truth, 'Three Stars sulfur matches pierce the spirit dark, though each snapped match fractures your mind.').
+nat_knows(bronze_prayer_bell, truth, 'The ancient bronze bell woke me; only its chime binds truth at this altar.').
+nat_knows(altar_stone_inscription, truth, 'The altar stone holds the old boundary pact balancing truth and deceit.').
+nat_knows(caretaker_ledger_1998, half_lie, 'The caretaker took hush money, yet he knew nothing on the night May vanished.').
+nat_knows(bribe_ledger, truth, '5,000 kyats on August 14, 1998—mortal greed sealed a soul beneath concrete.').
+nat_knows(caesar_chest, truth, 'The ciphered strongbox confirms Sandar paid 5,000 kyats to conceal the body.').
+nat_knows(clue_warden_notes_found, half_lie, 'The caretaker accepted silver, yet those notes only record nightly curfew expenses.').
+nat_knows(clue_broken_locket_found, truth, 'The pendant of appeasement... He ripped it from her collar before the silence took her. Return it to her sight, and her fury will pause.').
+nat_knows(seance_notebook, truth, 'The 1998 seance notebook marks the shattered cup that bridged 2026 to this night.').
+nat_knows(study_notes, half_lie, 'Chalk binding diagrams can tether spirits by blood, yet May cannot be bound—she will only grow fiercer.').
+nat_knows(broken_rosary, half_lie, 'Frightened students dropped those wooden beads, yet they point straight to the killer.').
+nat_knows(clue_escaped_to_outer_grounds, half_lie, 'You reached the outer courtyard, yet the iron compound gate will never open for you.').
+nat_knows(iron_pulley, half_lie, 'The cast-iron pulley came from the garage, yet it is too rusted to bear any descent.').
+nat_knows(rusty_machete, deceit, 'Only a gardener\'s rusted blade—useless against roots and stone alike.').
+nat_knows(cassette_tape_may, truth, 'Dated 1998.08.12—May\'s true voice recorded two days before her death.').
+nat_knows(boiler_concrete, truth, 'Quick-set concrete from the basement boiler shaft—the same mortar used to seal the courtyard pit.').
 nat_knows(clue_banyan_well, forbidden_taboo, '...DO NOT SPEAK OF THE WELL! The roots drink deep from the dark. Name it again and I will extinguish these candles myself!').
 nat_knows(clue_well_rumor, forbidden_taboo, '...DO NOT SPEAK OF THE WELL! The roots drink deep from the dark. Name it again and I will extinguish these candles myself!').
+nat_knows(well_key, forbidden_taboo, '...DO NOT SPEAK OF THE WELL! The roots drink deep from the dark. Name it again and I will extinguish these candles myself!').
+nat_knows(clue_garage_blueprint, forbidden_taboo, '...DO NOT OPEN CULVERT B-7 TO THE WELL! Draining that flood will wake what sleeps beneath the roots!').
 
 % Interrogate Nat (repeatable)
 query_nat(TargetId, Tier, ResponseText) :-
@@ -709,17 +761,14 @@ query_nat(TargetId, Tier, ResponseText) :-
     apply_inquiry_strain,
     (   Tier == forbidden_taboo
     ->  apply_fear_shock(5)
-    ;   Tier == unknown
-    ->  apply_fear_shock(2)
     ;   assertz(learned_clue(TargetId))
     ),
     increment_inquiry_counter,
     check_deductions.
 
-% Fallback when target is not in the Nat's knowledge base at all
-query_nat(_UnknownTarget, unknown, '...') :-
+% Fallback when target is not in the Nat's knowledge base at all (returns deceit, never '...')
+query_nat(_UnknownTarget, deceit, 'What you hold is merely a shadow meant to cloud your sight; follow it and you stray further from the truth.') :-
     apply_inquiry_strain,
-    apply_fear_shock(2),
     increment_inquiry_counter.
 
 % Deduct 0.8% base composure per question (scaled by Tension)
@@ -757,7 +806,7 @@ nat_statement(may_identity, truth, clue_may_strangled_1998, 'Her name was May. A
 nat_statement(locker_14_key, deceit, clue_key_incinerator_lie, 'The key was thrown into the incinerator behind the mess hall. You will never open it.').
 nat_statement(caretaker_attack, truth, clue_may_mistaken_identity, 'She guards what was taken from her. The one who silenced her fled toward the courtyard. Until her neck is freed of shame, every living soul looks like her murderer.').
 nat_statement(broken_locket, truth, clue_shame_of_the_neck, 'The pendant of appeasement... He ripped it from her collar before the silence took her. Return it to her sight, and her fury will pause.').
-nat_statement(warden_ledger, unknown, clue_warden_notes_found, '...The ink of mortal bureaucrats does not echo in the spirit veil. I know nothing of his papers.').
+nat_statement(warden_ledger, half_lie, clue_warden_notes_found, 'The mortal clerk took his bribes in quiet ink, yet he claims no knowledge of the night May vanished.').
 nat_statement(banyan_well, forbidden_silence, taboo_banyan_well_invoked, '...The dry mouth beneath the banyan tree cannot be spoken of. To name the pit is to drown within it.').
 
 % ask_nat(+TopicId, -Veracity, -ResponseText) - backward compatible bridge

@@ -32,16 +32,18 @@ const MainMenuRoute: React.FC = () => {
 
   return (
     <div className="relative w-full min-h-screen">
-      {/* Dev / Diagnostics Quick Overlay Pill */}
-      <div className="absolute top-3 right-4 z-50 flex items-center gap-1.5 bg-black/80 backdrop-blur-md px-3 py-1 rounded-full border border-stone-800 text-[11px] font-mono shadow-2xl">
-        <button
-          onClick={() => setShowDevModal(true)}
-          className="text-stone-400 hover:text-amber-400 flex items-center gap-1.5 transition-colors"
-        >
-          <Wrench className="w-3 h-3 text-amber-500" />
-          <span>PROLOG DEV SUITE</span>
-        </button>
-      </div>
+      {/* Dev / Diagnostics Quick Overlay Pill (DEV only) */}
+      {import.meta.env.DEV && (
+        <div className="absolute top-3 right-4 z-50 flex items-center gap-1.5 bg-black/80 backdrop-blur-md px-3 py-1 rounded-full border border-stone-800 text-[11px] font-mono shadow-2xl">
+          <button
+            onClick={() => setShowDevModal(true)}
+            className="text-stone-400 hover:text-amber-400 flex items-center gap-1.5 transition-colors"
+          >
+            <Wrench className="w-3 h-3 text-amber-500" />
+            <span>PROLOG DEV SUITE</span>
+          </button>
+        </div>
+      )}
 
       <MainMenu
         title="THE HOSTEL"

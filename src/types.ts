@@ -208,9 +208,12 @@ export interface GameState {
   altarBellPlaced: boolean;
   natSummoned: boolean;
   hasConsultedNat?: boolean;
+  corridorShadowScratched?: boolean;
   corridorShadowScareTriggered: boolean;
   chapter1Completed: boolean;
   askedNatTopics?: string[];
+  visitedMapRooms?: string[];
+  mayEncounterCount?: number;
 }
 
 import {
@@ -265,10 +268,9 @@ export const NAT_TOPIC_REGISTRY: Record<string, NatTopicDef> = {
     topicId: 'warden_ledger',
     label: 'ရုံးမှူးရဲ့ ဝှက်ထားတဲ့ စာရင်းဇယားအကြောင်း မေးပါ',
     requiredClueId: 'clue_warden_notes_found',
-    knowledgeTier: 'unknown',
-    responseLine: '...လူသားအရာရှိများရဲ့ မှတ်တမ်းမှင်သည် ဝိညာဉ်မျက်နှာပြင်တွင် ပြန်လည်ပေါ်မလာပါ။ သူ့စာရွက်စာတမ်းများအကြောင်း ကျွန်မဘာမှ မသိပါ။',
+    knowledgeTier: 'half_lie',
+    responseLine: 'သေမျိုးစာရေးတွေရဲ့ လာဘ်ငွေမှတ်စု... သူ ငွေယူခဲ့တာ မှန်ပေမဲ့ အဲဒီစာရွက်တွေက ညပိုင်း စည်းကမ်းထိန်းသိမ်းရေး စရိတ်စကတွေသာ ဖြစ်တယ်။',
     spritePose: 'neutral',
-    shockDamage: 2,
   },
   banyan_well: {
     topicId: 'banyan_well',
@@ -281,7 +283,7 @@ export const NAT_TOPIC_REGISTRY: Record<string, NatTopicDef> = {
   },
 };
 
-export type StatementVeracity = 'truth' | 'deceit' | 'forbidden_silence';
+export type StatementVeracity = 'truth' | 'deceit' | 'half_lie' | 'forbidden_silence';
 
 export interface NatInquiryOption {
   id: string;
@@ -381,6 +383,8 @@ export interface ChapterProgressSave {
   altarBellPlaced?: boolean;
   natSummoned?: boolean;
   hasConsultedNat?: boolean;
+  visitedMapRooms?: string[];
+  mayEncounterCount?: number;
   askedNatTopics?: string[];
   corridorShadowScareTriggered?: boolean;
   chapter1Completed?: boolean;

@@ -485,13 +485,7 @@ export function chapterOneReducer(
       let pose = knowledge.spritePose;
       let addedClues = state.discoveredClues;
 
-      if (!knowledge || knowledge.tier === 'unknown') {
-        try {
-          sound.playEerieHum();
-        } catch {}
-        text = knowledge?.response || '...';
-        pose = 'neutral';
-      } else if (knowledge.tier === 'forbidden_taboo') {
+      if (knowledge.tier === 'forbidden_taboo') {
         try {
           sound.playGhostScreech();
         } catch {}
@@ -501,7 +495,7 @@ export function chapterOneReducer(
         try {
           sound.playMenuSelect();
         } catch {}
-        const clueKey = `nat_testimony_${targetId}`;
+        const clueKey = `nat_testimony_${knowledge.targetId}`;
         if (!addedClues.includes(clueKey)) {
           addedClues = [...addedClues, clueKey];
         }
@@ -635,24 +629,6 @@ export function presentTargetToNat(
   // 2. Fetch Nat response from knowledge base
   const knowledge = getNatKnowledge(targetId);
 
-  if (!knowledge || knowledge.tier === 'unknown') {
-    try {
-      sound.playEerieHum();
-    } catch {}
-    const fallbackText = knowledge?.response || '...';
-    const dialogue: NatDialogueOutput = {
-      speaker: 'Hostel Guardian Nat',
-      text: fallbackText,
-      pose: 'neutral',
-    };
-    callbacks?.setActiveNatDialogue?.(dialogue);
-    return {
-      knowledge,
-      dialogue,
-      shockDamage: questionTax,
-    };
-  }
-
   if (knowledge.tier === 'forbidden_taboo') {
     try {
       sound.playGhostScreech();
@@ -677,18 +653,19 @@ export function presentTargetToNat(
     };
   }
 
-  // Handle Truth / Deceit
+  // Handle Truth / Deceit / Half-Lie
   let caseNoteUnlock: NatCaseNoteUnlock | undefined;
   if (knowledge.caseNoteUnlock) {
+    const clueKey = `nat_testimony_${knowledge.targetId}`;
     caseNoteUnlock = {
-      id: `nat_testimony_${targetId}`,
-      title: `Nat's Account: ${targetId}`,
+      id: clueKey,
+      title: knowledge.caseNoteTitle || `Nat's Account: ${knowledge.targetId}`,
       category: 'Spiritual Testimony',
       snippet: knowledge.caseNoteUnlock,
       unlockedAt: new Date().toLocaleTimeString(),
     };
     callbacks?.addCaseNote?.(caseNoteUnlock);
-    callbacks?.addDiscoveredClue?.(`nat_testimony_${targetId}`);
+    callbacks?.addDiscoveredClue?.(clueKey);
   }
 
   try {
@@ -931,6 +908,7 @@ export function lockChapterOneAndSave(
     prog.hasBronzeBell = hasBell;
     prog.hasBlackCandlesCount = candleCount;
     prog.hasMatchesCount = matchCount;
+    prog.doorUnlocked = true;
     localStorage.setItem('spirits_labyrinth_progress_v1', JSON.stringify(prog));
   } catch {}
 

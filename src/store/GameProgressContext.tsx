@@ -122,6 +122,12 @@ export interface GameProgressContextType {
   drainGarage: () => Promise<void>;
   pickupGarageItem: (itemId: string) => Promise<void>;
   pickupLockerTape: () => Promise<void>;
+  // Compass-Gated Map & May-Encounter Blur
+  visitedMapRooms: string[];
+  markMapRoomVisited: (roomId: string) => void;
+  mayEncounterCount: number;
+  incrementMayEncounter: () => void;
+  mapBlurPx: number;
 }
 
 const STORAGE_KEY = 'spirits_labyrinth_progress_v1';
@@ -275,6 +281,7 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const restoreMind = useCallback((amount: number) => {
     setMind((prev) => Math.min(maxMind, prev + amount));
+    setMayBlurRecoveryOffset((prev) => prev + 1);
   }, [maxMind, setMind]);
 
   const clearRecentDamageEvent = useCallback(() => {
@@ -283,6 +290,57 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const [justUnlockedChapter, setJustUnlockedChapter] = useState<number | null>(null);
   const [chapter1TimeSeconds, setChapter1TimeSeconds] = useState<number>(0);
+  const [visitedMapRooms, setVisitedMapRooms] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed.visitedMapRooms)) {
+          return parsed.visitedMapRooms;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return ['room4b'];
+  });
+  const [mayEncounterCount, setMayEncounterCount] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (typeof parsed.mayEncounterCount === 'number') {
+          return parsed.mayEncounterCount;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return 0;
+  });
+  const [mayBlurRecoveryOffset, setMayBlurRecoveryOffset] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (typeof parsed.mayBlurRecoveryOffset === 'number') {
+          return parsed.mayBlurRecoveryOffset;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return 0;
+  });
+
+  const markMapRoomVisited = useCallback((roomId: string) => {
+    if (!roomId) return;
+    setVisitedMapRooms((prev) => (prev.includes(roomId) ? prev : [...prev, roomId]));
+  }, []);
+
+  const incrementMayEncounter = useCallback(() => {
+    setMayEncounterCount((prev) => prev + 1);
+  }, []);
   const [discoveredClues, setDiscoveredClues] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -316,7 +374,21 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const [activeInspectSubScene, setActiveInspectSubScene] = useState<Room4BSubScene>('main');
   const [selectedInventoryItem, setSelectedInventoryItem] = useState<string | null>(null);
-  const [blackCandlesCount, setBlackCandlesCount] = useState<number>(0);
+  const [blackCandlesCount, setBlackCandlesCount] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (typeof parsed.blackCandlesCount === 'number') return parsed.blackCandlesCount;
+      }
+      const active = localStorage.getItem('spirits_labyrinth_active_save');
+      if (active) {
+        const parsedAct = JSON.parse(active);
+        if (typeof parsedAct.hasBlackCandlesCount === 'number') return parsedAct.hasBlackCandlesCount;
+      }
+    } catch {}
+    return 0;
+  });
   const [is3DMode, setIs3DModeState] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('spirits_labyrinth_3d_mode');
@@ -913,6 +985,7 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
           maxMind,
           discoveredClues,
           inventory,
+          blackCandlesCount,
           deskMugMoved,
           desk4bLooted,
           mayResolved,
@@ -944,6 +1017,9 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
           cassetteInserted,
           cassettePlayed,
           conduitUnlocked,
+          visitedMapRooms,
+          mayEncounterCount,
+          mayBlurRecoveryOffset,
         })
       );
     } catch {
@@ -955,6 +1031,7 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
     composure,
     discoveredClues,
     inventory,
+    blackCandlesCount,
     deskMugMoved,
     desk4bLooted,
     mayResolved,
@@ -986,6 +1063,9 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
     washroomStallChecked,
     washroomMirrorScratched,
     stairwellGateInspected,
+    visitedMapRooms,
+    mayEncounterCount,
+    mayBlurRecoveryOffset,
   ]);
 
   const isChapterUnlocked = (chapterNumber: number): boolean => {
@@ -1020,6 +1100,7 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setChapter1TimeSeconds(0);
     setDiscoveredClues([]);
     setInventory([]);
+    setBlackCandlesCount(0);
     setActiveInspectSubScene('main');
     setSelectedInventoryItem(null);
     setDeskMugMoved(false);
@@ -1048,6 +1129,9 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setCassetteInserted(false);
     setCassettePlayed(false);
     setConduitUnlocked(false);
+    setVisitedMapRooms(['room4b']);
+    setMayEncounterCount(0);
+    setMayBlurRecoveryOffset(0);
     try {
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem('spirits_labyrinth_ch3_unlocked');
@@ -1079,6 +1163,7 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setChapter1TimeSeconds(0);
     setDiscoveredClues([]);
     setInventory([]);
+    setBlackCandlesCount(0);
     setActiveInspectSubScene('main');
     setSelectedInventoryItem(null);
     setDeskMugMoved(false);
@@ -1107,6 +1192,9 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setCassetteInserted(false);
     setCassettePlayed(false);
     setConduitUnlocked(false);
+    setVisitedMapRooms(['room4b']);
+    setMayEncounterCount(0);
+    setMayBlurRecoveryOffset(0);
     try {
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem('spirits_labyrinth_ch3_unlocked');
@@ -1327,6 +1415,19 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
         setWashroomMirrorScratched,
         stairwellGateInspected,
         setStairwellGateInspected,
+        visitedMapRooms,
+        markMapRoomVisited,
+        mayEncounterCount,
+        incrementMayEncounter,
+        mapBlurPx: mayResolved
+          ? 0
+          : Math.min(
+              7,
+              Math.max(
+                mayEncounterCount > 0 ? 0.5 : 0,
+                mayEncounterCount * 1.4 - mayBlurRecoveryOffset * 1.1
+              )
+            ),
       }}
     >
       {children}

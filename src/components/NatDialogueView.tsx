@@ -36,6 +36,7 @@ export interface NatDialogueViewProps {
   onConcludeAudience: () => void;
   characterName?: string;
   characterPortrait?: string;
+  selectedCharacterId?: string;
   addDiscoveredClue?: (clueId: string) => void;
   discoveredClues?: string[];
   unlockedClues?: string[];
@@ -43,8 +44,10 @@ export interface NatDialogueViewProps {
   askedTopics?: string[];
   setAskedTopics?: React.Dispatch<React.SetStateAction<string[]>>;
   applyComposureShock?: (amount: number) => void;
-  /** Fired when the player names a forbidden thing; lets the altar snuff a candle. */
-  onTabooStrike?: () => void;
+  /** Fired when the player names a forbidden thing; reports how many altar candles remain lit. */
+  onTabooStrike?: (candlesRemaining: number) => void;
+  /** Fired when the audience ends in banishment (composure/soul spent). */
+  onBanished?: () => void;
   /** True when rendered over the 3D viewport, which already stages Nat in-scene. */
   is3DOverlay?: boolean;
   // Kept for backward compatibility with older cross-examination callers.
@@ -206,6 +209,7 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
   setAskedTopics: externalSetAskedTopics,
   applyComposureShock: propApplyComposureShock,
   onTabooStrike,
+  onBanished,
   is3DOverlay = false,
   activeResponse,
 }) => {
@@ -220,6 +224,7 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
   const [isShuddering, setIsShuddering] = useState<boolean>(false);
   const [isScreenGlitching, setIsScreenGlitching] = useState<boolean>(false);
   const [isBanished, setIsBanished] = useState<boolean>(false);
+  const [candlesRemaining, setCandlesRemaining] = useState<number>(3);
   const [isClosing, setIsClosing] = useState<boolean>(false);
   const [localAskedTopics, setLocalAskedTopics] = useState<string[]>([]);
 
@@ -312,7 +317,9 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
       } catch {}
       setIsShuddering(true);
       setIsScreenGlitching(true);
-      onTabooStrike?.();
+      const nextCandles = Math.max(0, candlesRemaining - 1);
+      setCandlesRemaining(nextCandles);
+      onTabooStrike?.(nextCandles);
       setTimeout(() => {
         setIsShuddering(false);
         setIsScreenGlitching(false);
@@ -341,6 +348,9 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
         setIsScreenGlitching(true);
         setTimeout(() => setIsScreenGlitching(false), 1400);
       }, 1100);
+      if (onBanished) {
+        setTimeout(() => onBanished(), 2000);
+      }
     }
   };
 

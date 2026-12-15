@@ -11,11 +11,15 @@ import { PauseModal } from '../ui/PauseModal';
 import { CaseNotesModal } from '../ui/CaseNotesModal';
 import { DialogueOverlay, ThoughtMonologueOverlay } from '../ui/DialogueOverlay';
 import { ChapterTransitionModal } from '../ui/ChapterTransitionModal';
+import { CompassMinimap } from './CompassMinimap';
+import { CompassMapModal } from './CompassMapModal';
+import { VN_SCENE_TO_MAP_ROOM } from '../data/mapData';
 import {
   saveChapterOneProgress,
   loadChapterOneProgress,
   clearChapterOneProgress,
   lockChapterOneAndSave,
+  advanceToChapterThreeAndSave,
   loadActiveGameProgress,
   ACTIVE_SAVE_KEY,
   useGameStore,
@@ -721,6 +725,10 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
     stairwellGateInspected,
     setStairwellGateInspected,
     mayResolved,
+    visitedMapRooms,
+    markMapRoomVisited,
+    mayEncounterCount,
+    mapBlurPx,
     setMayResolved,
     key14OnFloor,
     setKey14OnFloor,
@@ -733,6 +741,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
     stairwayGateUnlocked,
     setStairwayGateUnlocked,
     chapter2Completed,
+    setChapter2Completed,
     chapter3Unlocked,
     setChapter3Unlocked,
     chapter3Completed,
@@ -781,6 +790,17 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
   const [roomBanner, setRoomBanner] = useState<{ text: string; type: 'info' | 'success' | 'warn' | 'warning' } | null>(null);
   const [isScreenShaking, setIsScreenShaking] = useState<boolean>(false);
   const [isCompassModalOpen, setIsCompassModalOpen] = useState<boolean>(false);
+  const [isMapModalOpen, setIsMapModalOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!hasMagneticCompass) return;
+    const mapped = VN_SCENE_TO_MAP_ROOM[phase3Location];
+    if (mapped) {
+      markMapRoomVisited(mapped.roomId);
+    } else if (mode === 'room_escape') {
+      markMapRoomVisited('room4b');
+    }
+  }, [hasMagneticCompass, phase3Location, mode, markMapRoomVisited]);
   const [inspectingItem, setInspectingItem] = useState<string | null>(null);
   const [doorRawTextShown, setDoorRawTextShown] = useState<boolean>(false);
   const [isDoorTransitioning, setIsDoorTransitioning] = useState<boolean>(false);
@@ -822,6 +842,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
   const [isInventoryDrawerOpen, setIsInventoryDrawerOpen] = useState<boolean>(false);
   const [activeInspectId, setActiveInspectId] = useState<string | null>(null);
   const [isNatDialogueActive, setIsNatDialogueActive] = useState<boolean>(false);
+  const [altarTabooCandles, setAltarTabooCandles] = useState<number | null>(null);
   const [natAudienceConcluded, setNatAudienceConcluded] = useState<boolean>(false);
   const [radioHasBatteries, setRadioHasBatteries] = useState<boolean>(false);
   const [radioTuned, setRadioTuned] = useState<boolean>(false);
@@ -885,7 +906,9 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
 
   // Screen tracking for gameplay vs menu/modals
   const [currentScreen, setCurrentScreen] = useState<string>(
-    mode === 'character_select' || mode === 'shattering' ? 'prologue' : 'gameplay'
+    mode === 'phase1_2' || mode === 'character_select' || mode === 'shattering'
+      ? 'prologue'
+      : 'gameplay'
   );
 
   useEffect(() => {
@@ -893,7 +916,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
       setCurrentScreen('game_over');
     } else if (isChapterFinished) {
       setCurrentScreen('victory');
-    } else if (mode === 'character_select' || mode === 'shattering') {
+    } else if (mode === 'phase1_2' || mode === 'character_select' || mode === 'shattering') {
       setCurrentScreen('prologue');
     } else {
       setCurrentScreen('gameplay');
@@ -971,10 +994,9 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
       // Passive vitals decay is active during gameplay (Room Escape, Phase 3, Chapters 2 & 3)
       // Only suppressed during prologue intro, shattering, and character select
       const isGameplayActive =
-        is3DPrototypeOpen ||
-        (mode !== 'phase1_2' &&
-          mode !== 'shattering' &&
-          mode !== 'character_select');
+        mode !== 'phase1_2' &&
+        mode !== 'shattering' &&
+        mode !== 'character_select';
 
       if (!isGameplayActive) return;
 
@@ -1573,6 +1595,21 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (activeInspectId) return;
+      if (
+        !is3DViewActive &&
+        hasMagneticCompass &&
+        (e.key === 'm' || e.key === 'M') &&
+        !isPauseOpen &&
+        !isGameOver
+      ) {
+        const targetEl = e.target as HTMLElement | null;
+        if (!targetEl || (targetEl.tagName !== 'INPUT' && targetEl.tagName !== 'TEXTAREA')) {
+          e.preventDefault();
+          sound.playPaperRustle();
+          setIsMapModalOpen((prev) => !prev);
+          return;
+        }
+      }
       if (e.key === 'Escape') {
         if (isInventoryDrawerOpen) {
           setIsInventoryDrawerOpen(false);
@@ -2217,9 +2254,11 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
     setCurrentChapter(3);
 
     // 2. Set authoritative scene & location
+    setPhase(3);
     setStairwayGateUnlocked(true);
     setChapter3Unlocked(true);
     setPhase3Location('hostel_outer_grounds');
+    setCurrentScene('hostel_outer_grounds_main');
 
     // 3. Sync Prolog engine
     try {
@@ -2673,6 +2712,66 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
     return 'text-rose-500 bg-rose-950/80 animate-pulse';
   };
 
+  const currentObjectiveText = (() => {
+    if (currentChapter >= 3) {
+      if (!garageDrained) {
+        return 'အဆောင်ဝင်းအတွင်း ရေမြုပ်နေသော ဂိုဒေါင်မှ ရေများကို ဖောက်ထုတ်ပါ';
+      }
+      if (!inventory.includes('cassette_tape_may') && !discoveredClues.includes('may_well_cassette_played')) {
+        return 'ဂိုဒေါင်နှင့် ညောင်ပင်ရေတွင်းတစ်ဝိုက်တွင် သဲလွန်စများ ရှာဖွေပါ';
+      }
+      if (!chapter3Completed) {
+        return 'ညောင်ပင်ရေတွင်းအောက်ခြေသို့ ဆင်း၍ နောက်ဆုံးအမှန်တရားကို ဖော်ထုတ်ပါ';
+      }
+      return 'အမှန်တရားကို ဖော်ထုတ်ပြီးမြောက်ခဲ့ပြီ';
+    }
+    if (currentChapter === 2) {
+      if (!mayResolved) {
+        if (!radioHasBatteries) {
+          return 'ဘုရားခန်းနှင့် လသာဆောင်တစ်ဝိုက်တွင် ရေဒီယိုနှင့် ဓာတ်ခဲများ ရှာဖွေပါ';
+        }
+        if (!radioTuned) {
+          return 'လသာဆောင်ရှိ ရေဒီယိုကို ချိန်ညှိ၍ မေ၏ ဝိညာဉ်ကို ခေါ်ယူပါ';
+        }
+        return 'လသာဆောင်ရှိ မေ၏ ဝိညာဉ်ထံ ချဉ်းကပ်၍ ဖြေရှင်းပါ';
+      }
+      if (!stairwayGateUnlocked) {
+        if (!locker14Unlocked && !stairwayGateKeyTaken) {
+          return 'လော့ကာ ၁၄ ကို ဖွင့်၍ လှေကားသံတံခါးသော့ကို ရှာဖွေပါ';
+        }
+        return 'စင်္ကြံအနောက်ဘက် လှေကားသံတံခါးကို ဖွင့်၍ အောက်ထပ်သို့ ဆင်းပါ';
+      }
+      return 'အောက်ထပ် အဆောင်ဝင်းသို့ ဆင်းသက်ပါ';
+    }
+    if (!doorUnlocked) {
+      if (!hasBobbyPin && !hasWoodenBat) {
+        return 'အခန်း ၄ခ ထဲမှ ထွက်ပေါက်ရှာရန် သဲလွန်စများ စစ်ဆေးပါ';
+      }
+      return 'အခန်း ၄ခ တံခါးကို ဖွင့်၍ စင်္ကြံလမ်းသို့ ထွက်ပါ';
+    }
+    if (!caretakerDoorUnlocked) {
+      return 'စင်္ကြံလမ်းနှင့် လော့ကာများတွင် သော့များနှင့် သဲလွန်စများ ရှာဖွေပါ';
+    }
+    return 'အဆောင်မှူးရုံးခန်းအတွင်းသို့ ဝင်ရောက်စစ်ဆေးပါ';
+  })();
+
+  const isObjectiveTrackerHidden =
+    !is3DViewActive ||
+    isPauseOpen ||
+    isNotesOpen ||
+    isInventoryDrawerOpen ||
+    Boolean(activeInspectId) ||
+    Boolean(activeItemModal) ||
+    isCompassModalOpen ||
+    is3DCaretakerKeypadOpen ||
+    is3DRadioTunerOpen ||
+    isChapterTransitionOpen ||
+    isChapter3TransitionOpen ||
+    isNatDialogueActive ||
+    isGameOver ||
+    chapter1VictoryActive ||
+    chapter3Completed;
+
   return (
     <div
       className={`fixed inset-0 h-screen w-screen overflow-hidden select-none bg-black flex items-center justify-center z-30 ${
@@ -2728,19 +2827,45 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
               setActive3DHeldItem(null);
             }}
             onStairwellDescentToChapter3={() => {
+              if (typeof document !== 'undefined' && document.pointerLockElement) {
+                document.exitPointerLock?.();
+              }
+              const resolve = selectedCharacter.resolveMultiplier ?? 1.0;
+              const savedState = advanceToChapterThreeAndSave(
+                selectedCharacter.id,
+                composure,
+                inventory,
+                timeLeft,
+                resolve,
+                {
+                  stairwayGateUnlocked: true,
+                  discoveredClues,
+                  hasMatchesCount,
+                  hasBlackCandlesCount,
+                  hasBronzeBell,
+                }
+              );
+              setComposure(savedState.composure);
+              setTimeLeft(savedState.timerSeconds);
               advanceToChapter(3);
               completeChapter(2);
+              setChapter2Completed(true);
               setCurrentChapter(3);
               setPhase(3);
               setStairwayGateUnlocked(true);
               setChapter3Unlocked(true);
               setPhase3Location('hostel_outer_grounds');
               setCurrentScene('hostel_outer_grounds_main');
-              sound.playRainOutdoor();
+              try {
+                sound.playPhaseComplete();
+              } catch {}
+              setShowChapterTransitionModal(true);
             }}
             onChapter3FinaleComplete={handleFinishChapterThree}
             natSummoned={natSummoned}
             natAudienceConcluded={natAudienceConcluded}
+            altarLitCandlesOverride={altarTabooCandles}
+            onNatResummoned={() => setAltarTabooCandles(null)}
             onOpenNatDialogue={() => {
               if (typeof document !== 'undefined' && document.pointerLockElement) {
                 document.exitPointerLock?.();
@@ -2844,95 +2969,168 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
       </AnimatePresence>
 
       {/* 5. Top Header Status Bar */}
-      <div className="fixed top-0 inset-x-0 p-3 sm:p-5 flex flex-wrap items-center justify-between gap-2 z-50 pointer-events-none bg-gradient-to-b from-stone-950/90 via-stone-950/60 to-transparent">
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3 pointer-events-none">
-          {/* Phase Badge */}
-          <div className="px-3 py-1.5 bg-[#020504]/60 backdrop-blur-sm rounded-none text-xs font-mono font-bold tracking-wider text-[#b1d4c2] flex items-center gap-2 pointer-events-none">
-            <span className="w-1.5 h-1.5 rounded-none bg-[#6ee7b7] animate-pulse" />
-            <span className="uppercase">
-              {getGlobalHudLocationLabel()}
-            </span>
-          </div>
+      <div className="fixed top-0 inset-x-0 p-3 sm:p-5 flex flex-wrap items-start justify-between gap-2 z-50 pointer-events-none bg-gradient-to-b from-stone-950/90 via-stone-950/60 to-transparent">
+        <div className="flex flex-col items-start gap-2 pointer-events-none">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 pointer-events-none">
+            {/* Phase Badge */}
+            <div className="px-3 py-1.5 bg-[#020504]/60 backdrop-blur-sm rounded-none text-xs font-mono font-bold tracking-wider text-[#b1d4c2] flex items-center gap-2 pointer-events-none">
+              <span className="w-1.5 h-1.5 rounded-none bg-[#6ee7b7] animate-pulse" />
+              <span className="uppercase">
+                {getGlobalHudLocationLabel()}
+              </span>
+            </div>
 
-          {/* 10-Minute Timer Badge */}
-          {(is3DPrototypeOpen || (mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select')) && (
-            <div className="flex items-center gap-2 pointer-events-none">
-              <div className="px-2.5 py-1.5 bg-[#020504]/60 backdrop-blur-sm rounded-none text-xs font-mono tabular-nums font-bold text-[#c2d6cc] flex items-center gap-1.5 pointer-events-none">
-                <Clock className="w-3.5 h-3.5 text-[#82a996]" />
-                <span>{timeFormatted}</span>
-              </div>
+            {/* 10-Minute Timer Badge & Stacked HP/MP Bars */}
+            {mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select' && (
+              <div className="flex items-center gap-2 pointer-events-none">
+                <div className="px-2.5 py-1.5 bg-[#020504]/60 backdrop-blur-sm rounded-none text-xs font-mono tabular-nums font-bold text-[#c2d6cc] flex items-center gap-1.5 pointer-events-none">
+                  <Clock className="w-3.5 h-3.5 text-[#82a996]" />
+                  <span>{timeFormatted}</span>
+                </div>
 
-              {/* Dual Vitals Virtual Gauges (Phase 1) */}
-              <div className="relative flex items-center gap-2 pointer-events-none">
-                {/* Physical Vitality (HP) Virtual Gauge Bar */}
-                <div
-                  title={`သွေးသားကြံ့ခိုင်မှု: ${hp}/${maxHp} HP`}
-                  className={`px-2 py-1.5 rounded-none flex items-center gap-1.5 backdrop-blur-sm transition-all pointer-events-auto cursor-help ${
-                    hp <= maxHp * 0.3
-                      ? 'bg-[#330808]/90 animate-pulse'
-                      : 'bg-[#020504]/70'
-                  }`}
-                >
-                  <Heart
-                    className={`w-3.5 h-3.5 shrink-0 transition-colors ${
-                      hp <= maxHp * 0.3 ? 'text-[#e53e3e]' : 'text-[#6ea889]'
-                    }`}
-                  />
-                  {/* Virtual HP Fill Bar */}
-                  <div className="w-14 sm:w-18 h-2 bg-[#101713] rounded-none overflow-hidden relative">
+                {/* 3D Mode: Stacked HP (top, thicker muted dark red) & MP (bottom, thinner muted teal/blue) | 2D Mode: Original Dual Vitals */}
+                {is3DViewActive ? (
+                  <div className="relative pointer-events-none">
+                    <div className="px-2.5 py-1.5 bg-[#020504]/65 backdrop-blur-sm rounded-none flex flex-col justify-center gap-1 w-24 sm:w-28 pointer-events-auto">
+                      {/* Top Bar: HP */}
+                      <div
+                        title={`သွေးသားကြံ့ခိုင်မှု: ${hp}/${maxHp} HP`}
+                        className={`w-full h-2.5 bg-[#0e1210]/95 rounded-none overflow-hidden cursor-help ${
+                          hp <= maxHp * 0.3 ? 'animate-pulse' : ''
+                        }`}
+                      >
+                        <div
+                          className={`h-full transition-all duration-500 rounded-none ${
+                            hp <= maxHp * 0.3
+                              ? 'bg-gradient-to-r from-[#5e1515] to-[#942626]'
+                              : 'bg-gradient-to-r from-[#4d1818] to-[#7c2727]'
+                          }`}
+                          style={{ width: `${Math.max(0, Math.min(100, (hp / maxHp) * 100))}%` }}
+                        />
+                      </div>
+
+                      {/* Bottom Bar: MP / Sanity */}
+                      <div
+                        title={`စိတ်တည်ငြိမ်မှု: ${mind}/${maxMind} MP`}
+                        className={`w-full h-1.5 bg-[#0e1210]/95 rounded-none overflow-hidden cursor-help ${
+                          mind <= maxMind * 0.25 ? 'animate-pulse' : ''
+                        }`}
+                      >
+                        <div
+                          className={`h-full transition-all duration-500 rounded-none ${
+                            mind <= maxMind * 0.25
+                              ? 'bg-gradient-to-r from-[#193b44] to-[#2e6975]'
+                              : 'bg-gradient-to-r from-[#1d434c] to-[#326773]'
+                          }`}
+                          style={{ width: `${Math.max(0, Math.min(100, (mind / maxMind) * 100))}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Floating Damage Indicator */}
+                    {recentDamageEvent && (
+                      <motion.div
+                        key={recentDamageEvent.timestamp}
+                        initial={{ opacity: 1, y: 0, scale: 1 }}
+                        animate={{ opacity: 0, y: -20, scale: 1.15 }}
+                        transition={{ duration: 1.2, ease: 'easeOut' }}
+                        className={`absolute -bottom-5 left-1/2 -translate-x-1/2 font-mono font-bold text-xs pointer-events-none whitespace-nowrap ${
+                          recentDamageEvent.type === 'physical' ? 'text-[#942626]' : 'text-[#4c8f9c]'
+                        }`}
+                      >
+                        -{recentDamageEvent.actualAmount} {recentDamageEvent.type === 'physical' ? 'HP' : 'MP'}
+                      </motion.div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="relative flex items-center gap-2 pointer-events-none">
+                    {/* Physical Vitality (HP) Virtual Gauge Bar */}
                     <div
-                      className={`h-full transition-all duration-500 rounded-none ${
+                      title={`သွေးသားကြံ့ခိုင်မှု: ${hp}/${maxHp} HP`}
+                      className={`px-2 py-1.5 rounded-none flex items-center gap-1.5 backdrop-blur-sm transition-all pointer-events-auto cursor-help ${
                         hp <= maxHp * 0.3
-                          ? 'bg-gradient-to-r from-[#ba2929] to-[#e53e3e]'
-                          : 'bg-gradient-to-r from-[#29543e] to-[#4d8268]'
+                          ? 'bg-[#330808]/90 animate-pulse'
+                          : 'bg-[#020504]/70'
                       }`}
-                      style={{ width: `${Math.max(0, Math.min(100, (hp / maxHp) * 100))}%` }}
-                    />
-                  </div>
-                </div>
+                    >
+                      <Heart
+                        className={`w-3.5 h-3.5 shrink-0 transition-colors ${
+                          hp <= maxHp * 0.3 ? 'text-[#e53e3e]' : 'text-[#6ea889]'
+                        }`}
+                      />
+                      <div className="w-14 sm:w-18 h-2 bg-[#101713] rounded-none overflow-hidden relative">
+                        <div
+                          className={`h-full transition-all duration-500 rounded-none ${
+                            hp <= maxHp * 0.3
+                              ? 'bg-gradient-to-r from-[#ba2929] to-[#e53e3e]'
+                              : 'bg-gradient-to-r from-[#29543e] to-[#4d8268]'
+                          }`}
+                          style={{ width: `${Math.max(0, Math.min(100, (hp / maxHp) * 100))}%` }}
+                        />
+                      </div>
+                    </div>
 
-                {/* Psychological Composure (MP) Virtual Gauge Bar */}
-                <div
-                  title={`စိတ်တည်ငြိမ်မှု: ${mind}/${maxMind} MP`}
-                  className={`px-2 py-1.5 rounded-none flex items-center gap-1.5 backdrop-blur-sm transition-all pointer-events-auto cursor-help ${
-                    mind <= maxMind * 0.25
-                      ? 'bg-[#0369a1]/50 animate-pulse'
-                      : 'bg-[#020504]/70'
-                  }`}
-                >
-                  <Brain
-                    className={`w-3.5 h-3.5 shrink-0 transition-colors ${
-                      mind <= maxMind * 0.25 ? 'text-[#7dd3fc]' : 'text-[#38bdf8]'
-                    }`}
-                  />
-                  {/* Virtual MP Fill Bar */}
-                  <div className="w-14 sm:w-18 h-2 bg-[#101713] rounded-none overflow-hidden relative">
+                    {/* Psychological Composure (MP) Virtual Gauge Bar */}
                     <div
-                      className={`h-full transition-all duration-500 rounded-none ${
+                      title={`စိတ်တည်ငြိမ်မှု: ${mind}/${maxMind} MP`}
+                      className={`px-2 py-1.5 rounded-none flex items-center gap-1.5 backdrop-blur-sm transition-all pointer-events-auto cursor-help ${
                         mind <= maxMind * 0.25
-                          ? 'bg-gradient-to-r from-[#0284c7] to-[#7dd3fc]'
-                          : 'bg-gradient-to-r from-[#0369a1] to-[#38bdf8]'
+                          ? 'bg-[#0369a1]/50 animate-pulse'
+                          : 'bg-[#020504]/70'
                       }`}
-                      style={{ width: `${Math.max(0, Math.min(100, (mind / maxMind) * 100))}%` }}
-                    />
-                  </div>
-                </div>
+                    >
+                      <Brain
+                        className={`w-3.5 h-3.5 shrink-0 transition-colors ${
+                          mind <= maxMind * 0.25 ? 'text-[#7dd3fc]' : 'text-[#38bdf8]'
+                        }`}
+                      />
+                      <div className="w-14 sm:w-18 h-2 bg-[#101713] rounded-none overflow-hidden relative">
+                        <div
+                          className={`h-full transition-all duration-500 rounded-none ${
+                            mind <= maxMind * 0.25
+                              ? 'bg-gradient-to-r from-[#0284c7] to-[#7dd3fc]'
+                              : 'bg-gradient-to-r from-[#0369a1] to-[#38bdf8]'
+                          }`}
+                          style={{ width: `${Math.max(0, Math.min(100, (mind / maxMind) * 100))}%` }}
+                        />
+                      </div>
+                    </div>
 
-                {/* Floating Damage Indicator */}
-                {recentDamageEvent && (
-                  <motion.div
-                    key={recentDamageEvent.timestamp}
-                    initial={{ opacity: 1, y: 0, scale: 1 }}
-                    animate={{ opacity: 0, y: -20, scale: 1.15 }}
-                    transition={{ duration: 1.2, ease: 'easeOut' }}
-                    className={`absolute -bottom-5 left-1/2 -translate-x-1/2 font-mono font-bold text-xs pointer-events-none whitespace-nowrap ${
-                      recentDamageEvent.type === 'physical' ? 'text-[#ba2929]' : 'text-[#38bdf8]'
-                    }`}
-                  >
-                    -{recentDamageEvent.actualAmount} {recentDamageEvent.type === 'physical' ? 'HP' : 'MP'}
-                  </motion.div>
+                    {/* Floating Damage Indicator */}
+                    {recentDamageEvent && (
+                      <motion.div
+                        key={recentDamageEvent.timestamp}
+                        initial={{ opacity: 1, y: 0, scale: 1 }}
+                        animate={{ opacity: 0, y: -20, scale: 1.15 }}
+                        transition={{ duration: 1.2, ease: 'easeOut' }}
+                        className={`absolute -bottom-5 left-1/2 -translate-x-1/2 font-mono font-bold text-xs pointer-events-none whitespace-nowrap ${
+                          recentDamageEvent.type === 'physical' ? 'text-[#ba2929]' : 'text-[#38bdf8]'
+                        }`}
+                      >
+                        -{recentDamageEvent.actualAmount} {recentDamageEvent.type === 'physical' ? 'HP' : 'MP'}
+                      </motion.div>
+                    )}
+                  </div>
                 )}
               </div>
+            )}
+          </div>
+
+          {/* Minimalist Survival-Game Objective Tracker */}
+          {!isObjectiveTrackerHidden && (
+            <div className="pointer-events-none max-w-xs sm:max-w-sm pl-2.5 pr-4 py-1 bg-gradient-to-r from-[#020504]/75 via-[#020504]/40 to-transparent border-l-2 border-[#5b8770]/75">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={currentObjectiveText}
+                  initial={{ opacity: 0, x: -4 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: 4 }}
+                  transition={{ duration: 0.35, ease: 'easeOut' }}
+                  className="text-[11px] sm:text-xs font-burmese text-[#c4d8ce]/90 leading-[1.7] tracking-wide drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
+                >
+                  {currentObjectiveText}
+                </motion.div>
+              </AnimatePresence>
             </div>
           )}
         </div>
@@ -2940,7 +3138,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
         {/* Action Controls: Inventory Slots, Compass Dock, Notebook, Audio & Pause */}
         <div className="flex items-center gap-2 z-50 pointer-events-auto">
           {/* HUD Inventory Bar (Top 3 quick-slots with expandable drawer) */}
-          {(is3DPrototypeOpen || (mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select')) && (
+          {mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select' && (
             <TopInventoryBar
               inventory={inventory}
               setIsInventoryDrawerOpen={(open) => {
@@ -3001,8 +3199,31 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
             </button>
           )}
 
+          {/* Compass-Gated Map Dock (2D VN Mode) */}
+          {!is3DViewActive && hasMagneticCompass && (
+            <CompassMinimap
+              variant="compact"
+              hasCompass={hasMagneticCompass}
+              visitedRooms={visitedMapRooms}
+              mapBlurPx={mapBlurPx}
+              currentRoomId={
+                (VN_SCENE_TO_MAP_ROOM[phase3Location]?.roomId) ||
+                ((mode as string) === 'room_escape' ? 'room4b' : 'corridor_main')
+              }
+              currentZone={
+                initialChapter >= 3 || VN_SCENE_TO_MAP_ROOM[phase3Location]?.zone === 'outer_grounds'
+                  ? 'outer_grounds'
+                  : 'hostel_interior'
+              }
+              onOpenFullMap={() => {
+                sound.playPaperRustle();
+                setIsMapModalOpen(true);
+              }}
+            />
+          )}
+
           {/* Case Notes / Notebook Button */}
-          {(is3DPrototypeOpen || (mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select')) && (
+          {mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select' && (
             <button
               onClick={() => {
                 sound.playPaperRustle();
@@ -4572,10 +4793,25 @@ onTuned={() => {
             inventory={inventory}
             characterName={getCharacterProfile(selectedCharacter.id)?.name ?? selectedCharacter.name}
             characterPortrait={getCharacterFearBustSrc(selectedCharacter.id)}
+            selectedCharacterId={selectedCharacter.id}
             onConcludeAudience={() => {
               setHasConsultedNat(true);
               setNatAudienceConcluded(true);
               setIsNatDialogueActive(false);
+              try {
+                document.querySelector('canvas')?.requestPointerLock?.();
+              } catch {}
+            }}
+            onTabooStrike={(remaining) => {
+              setAltarTabooCandles(remaining);
+            }}
+            onBanished={() => {
+              setIsNatDialogueActive(false);
+              setNatSummoned(false);
+              setAltarTabooCandles(0);
+              setActiveMonologue(
+                '— အစောင့်နတ်သည် ဖယောင်းတိုင် ၃ တိုင်စလုံးကို မှုတ်ငြှိမ်းလိုက်ပြီး ပျောက်ကွယ်သွားသည်။ —'
+              );
               try {
                 document.querySelector('canvas')?.requestPointerLock?.();
               } catch {}
@@ -4801,6 +5037,25 @@ onTuned={() => {
           </div>
         )}
       </AnimatePresence>
+
+      {/* 8.7. Compass-Gated Architectural Map Modal (2D VN Mode) */}
+      <CompassMapModal
+        isOpen={isMapModalOpen}
+        onClose={() => setIsMapModalOpen(false)}
+        hasCompass={hasMagneticCompass}
+        visitedRooms={visitedMapRooms}
+        mapBlurPx={mapBlurPx}
+        mayEncounterCount={mayEncounterCount}
+        currentRoomId={
+          (VN_SCENE_TO_MAP_ROOM[phase3Location]?.roomId) ||
+          ((mode as string) === 'room_escape' ? 'room4b' : 'corridor_main')
+        }
+        defaultZone={
+          initialChapter >= 3 || VN_SCENE_TO_MAP_ROOM[phase3Location]?.zone === 'outer_grounds'
+            ? 'outer_grounds'
+            : 'hostel_interior'
+        }
+      />
 
       {/* 9. Case Notes Modal (Accessible Anytime in Phase 3) */}
       <CaseNotesModal

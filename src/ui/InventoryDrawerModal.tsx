@@ -336,6 +336,8 @@ export const InventoryDrawerModal: React.FC<InventoryDrawerProps> = ({
               };
               const isSelected = inspectedId === itemId;
               const isHeld = is3DMode && activeHeldItem === itemId;
+              const itemCount = inventory.filter((id) => id === itemId).length;
+              const showCountBadge = itemId === 'black_beeswax_candle' || itemCount > 1;
 
               return (
                 <button
@@ -368,6 +370,11 @@ export const InventoryDrawerModal: React.FC<InventoryDrawerProps> = ({
                   >
                     {item.shortLabel}
                   </span>
+                  {showCountBadge && (
+                    <span className="ml-auto px-1.5 py-0.5 text-[10px] font-mono font-semibold bg-[#020504] text-[#c7a458] border border-[#6ea889]/30 shrink-0">
+                      x{itemCount}
+                    </span>
+                  )}
                 </button>
               );
             })
