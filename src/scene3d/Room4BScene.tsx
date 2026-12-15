@@ -81,6 +81,7 @@ export type InteractiveTargetId =
   | 'prayer_candle_2'
   | 'prayer_candle_3'
   | 'balcony_door'
+  | 'prayer_nat'
   | 'balcony_radio'
   | 'balcony_may'
   | 'dorm_door_4ga'
@@ -148,6 +149,9 @@ export interface Room4BSceneProps {
   onWellDescentFade?: (dark: boolean) => void;
   onEndingWarmFade?: (warm: boolean) => void;
   onChapter3FinaleComplete?: () => void;
+  natSummoned?: boolean;
+  natAudienceConcluded?: boolean;
+  onOpenNatDialogue?: () => void;
 }
 
 const INTERACTIVE_NAMES = new Set<InteractiveTargetId>([
@@ -212,6 +216,7 @@ const INTERACTIVE_NAMES = new Set<InteractiveTargetId>([
   'prayer_candle_2',
   'prayer_candle_3',
   'balcony_door',
+  'prayer_nat',
   'balcony_radio',
   'balcony_may',
   'dorm_door_4ga',
@@ -637,6 +642,7 @@ const RainField: React.FC = () => {
 useGLTF.preload('/models/hostel_floor.glb');
 useGLTF.preload('/models/may_enraged.glb');
 useGLTF.preload('/models/may_normal.glb');
+useGLTF.preload('/models/nat_shaded.glb');
 
 export const Room4BScene: React.FC<Room4BSceneProps> = ({
   isInteractionPaused,
@@ -664,10 +670,14 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   onWellDescentFade,
   onEndingWarmFade,
   onChapter3FinaleComplete,
+  natSummoned: natSummonedProp = false,
+  natAudienceConcluded = false,
+  onOpenNatDialogue,
 }) => {
   const gltf = useGLTF('/models/hostel_floor.glb');
   const mayGltf = useGLTF('/models/may_enraged.glb');
   const mayNormalGltf = useGLTF('/models/may_normal.glb');
+  const natGltf = useGLTF('/models/nat_shaded.glb');
   const { camera, scene, gl } = useThree();
 
   useEffect(() => {
@@ -2130,9 +2140,23 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
       case 'prayer_altar':
       case 'prayer_offering_table':
+        if (natSummoned || natSummonedProp || natAudienceConcluded) {
+          return {
+            id: 'prayer_nat',
+            label: natAudienceConcluded ? '[E] Speak with Guardian Nat' : '[E] Ask Guardian Nat',
+            icon: 'eye',
+          };
+        }
         return activeHeldItem === 'bronze_prayer_bell'
           ? { id: targetId, label: '[F] Ring Brass Bell', icon: 'eye' }
           : { id: targetId, label: '[E] Inspect Prayer Altar', icon: 'eye' };
+
+      case 'prayer_nat':
+        return {
+          id: targetId,
+          label: natAudienceConcluded ? '[E] Guardian Nat (Blessed)' : '[E] Speak with Guardian Nat',
+          icon: 'eye',
+        };
 
       case 'prayer_stone_tablet':
         return { id: targetId, label: '[E] Read Stone Inscription', icon: 'file_text' };
@@ -3262,6 +3286,13 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       return;
     }
 
+    if (targetId === 'prayer_nat') {
+      if (onOpenNatDialogue) {
+        onOpenNatDialogue();
+      }
+      return;
+    }
+
     if (targetId === 'balcony_door') {
       sound.playDoorCreak();
       const opening = !isBalconyDoorOpen;
@@ -3333,6 +3364,12 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     }
 
     if (targetId === 'prayer_altar' || targetId === 'prayer_offering_table') {
+      if (natSummoned || natSummonedProp || natAudienceConcluded) {
+        if (onOpenNatDialogue) {
+          onOpenNatDialogue();
+        }
+        return;
+      }
       const ready = await PrologBridge.queryOnce('can_perform_altar_rite.');
       await PrologBridge.setLocation('prayer_altar');
       if (ready) {
@@ -5880,7 +5917,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       ? 'none'
       : inWellZone || inWarehouseZone
         ? 'subterranean'
-        : (natSummoned && inPrayerRoom) ||
+        : ((natSummoned || natSummonedProp || natAudienceConcluded) && inPrayerRoom) ||
             mayBalconyPhaseRef.current === 'cross_dissolving' ||
             mayBalconyPhaseRef.current === 'relieved_thanking'
           ? 'ethereal'
@@ -6683,7 +6720,25 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
             distance={6.5}
             decay={1.5}
           />
-          {natSummoned && (
+
+          {/* 3D Guardian Nat manifestation above the prayer altar */}
+          {(natSummoned || natSummonedProp || natAudienceConcluded) && (
+            <group position={[24.0, 0.65, -0.05]} rotation={[0, Math.PI, 0]} name="prayer_nat">
+              <primitive object={natGltf.scene} scale={1.15} />
+              <pointLight
+                color="#f0c869"
+                intensity={1.8}
+                distance={4.5}
+                decay={2}
+                position={[0, 1.1, 0.4]}
+              />
+              <mesh position={[0, 0.9, 0]} name="prayer_nat">
+                <boxGeometry args={[1.1, 2.0, 1.1]} />
+                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+              </mesh>
+            </group>
+          )}
+          {(natSummoned || natSummonedProp || natAudienceConcluded) && (
             <pointLight
               position={[24.0, 1.45, 0.72]}
               color="#79c7aa"

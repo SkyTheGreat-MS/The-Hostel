@@ -287,6 +287,8 @@ export interface NatInquiryOption {
   id: string;
   label: string; // The question player asks
   playerLine: string;
+  /** Composure / Mind drained each time this inquiry is fed to the Nat. */
+  mindCost?: number;
   natResponses: {
     text: string;
     veracity: StatementVeracity;

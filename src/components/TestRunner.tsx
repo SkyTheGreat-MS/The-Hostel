@@ -2011,97 +2011,109 @@ export const TestRunner: React.FC = () => {
       const isNatDialogueDefined = typeof NatDialogueView === 'function';
       trace.push(`NatDialogueView component defined: ${isNatDialogueDefined}`);
 
-      // 2. Scripted Opening Sequence Order & Dialogue Lines
+      // 2. Scripted Opening Sequence Order & Dialogue Lines (Soul Bargain)
       const step0Valid =
         OPENING_SEQUENCE[0]?.speaker === 'Hostel Guardian Nat' &&
-        OPENING_SEQUENCE[0]?.text.includes('cold glass and synthetic lights') &&
-        OPENING_SEQUENCE[0]?.pose === 'neutral';
+        OPENING_SEQUENCE[0]?.text.includes('ကြေးခေါင်းလောင်း') &&
+        OPENING_SEQUENCE[0]?.pose === 'pensive';
 
       const step1Valid =
         OPENING_SEQUENCE[1]?.speaker === 'Moe' &&
-        OPENING_SEQUENCE[1]?.text.includes('dragged me back into this maze') &&
+        OPENING_SEQUENCE[1]?.text.includes('၁၉၉၈') &&
         OPENING_SEQUENCE[1]?.pose === 'neutral';
 
       const step2Valid =
         OPENING_SEQUENCE[2]?.speaker === 'Hostel Guardian Nat' &&
-        OPENING_SEQUENCE[2]?.text.includes('wheel turns backward') &&
-        OPENING_SEQUENCE[2]?.pose === 'pensive';
-
-      const step3Valid =
-        OPENING_SEQUENCE[3]?.speaker === 'Hostel Guardian Nat' &&
-        OPENING_SEQUENCE[3]?.text.includes('laws of this threshold bind my tongue') &&
-        OPENING_SEQUENCE[3]?.pose === 'warning';
+        OPENING_SEQUENCE[2]?.text.includes('မေးခွန်း ငါးခု') &&
+        OPENING_SEQUENCE[2]?.pose === 'warning';
 
       const openingSequenceValid =
-        OPENING_SEQUENCE.length === 4 && step0Valid && step1Valid && step2Valid && step3Valid;
-      trace.push(`Scripted opening exchange (4 steps, Moe/Nat speakers, poses): ${openingSequenceValid}`);
+        OPENING_SEQUENCE.length === 3 && step0Valid && step1Valid && step2Valid;
+      trace.push(`Scripted soul-bargain opening (3 steps, Moe/Nat speakers, poses): ${openingSequenceValid}`);
 
-      // 3. Question Veracity, Inquiry Content & Deceit Hook
-      const q1 = NAT_INQUIRIES.find((q) => q.id === 'inquiry_who_haunts');
+      // 3. Rule of Five Questions: 3 truths, 1 deceit, 1 forbidden name
+      const q1 = NAT_INQUIRIES.find((q) => q.id === 'inquiry_pacify_may');
       const q1Valid =
         q1 !== undefined &&
         q1.natResponses[0]?.veracity === 'truth' &&
-        q1.clueId === 'nat_testimony_may_murder' &&
-        q1.natResponses[0]?.text.includes('Her name was May') &&
-        q1.natResponses[0]?.spritePose === 'neutral';
+        q1.clueId === 'nat_clue_pacify_may' &&
+        q1.mindCost === 10 &&
+        q1.natResponses[0]?.text.includes('ဝရန်တာ') &&
+        q1.natResponses[0]?.spritePose === 'pensive';
 
-      const q2 = NAT_INQUIRIES.find((q) => q.id === 'inquiry_locker_14_key');
+      const q2 = NAT_INQUIRIES.find((q) => q.id === 'inquiry_pink_shirt_killer');
       const q2Valid =
         q2 !== undefined &&
-        q2.natResponses[0]?.veracity === 'deceit' &&
-        q2.clueId === 'nat_testimony_locker_key' &&
-        q2.natResponses[0]?.text.includes('thrown into the incinerator behind the mess hall') &&
-        Boolean(q2.natResponses[0]?.caseNoteSnippet?.includes('Contradicts Locker 32 notes')) &&
-        q2.natResponses[0]?.spritePose === 'pensive';
+        q2.natResponses[0]?.veracity === 'truth' &&
+        q2.clueId === 'nat_clue_true_killer' &&
+        q2.mindCost === 10 &&
+        q2.natResponses[0]?.text.includes('စန္ဒာ') &&
+        q2.natResponses[0]?.spritePose === 'warning';
 
-      const q3 = NAT_INQUIRIES.find((q) => q.id === 'inquiry_caretaker_attack');
+      const q3 = NAT_INQUIRIES.find((q) => q.id === 'inquiry_true_exit');
       const q3Valid =
         q3 !== undefined &&
         q3.natResponses[0]?.veracity === 'truth' &&
-        q3.clueId === 'nat_testimony_office_attack' &&
-        q3.natResponses[0]?.text.includes('every living soul looks like her murderer') &&
-        q3.natResponses[0]?.spritePose === 'warning';
+        q3.clueId === 'nat_clue_subterranean_exit' &&
+        q3.mindCost === 10 &&
+        q3.natResponses[0]?.text.includes('အခန်း ၁၀၁') &&
+        q3.natResponses[0]?.spritePose === 'pensive';
 
-      const q4 = NAT_INQUIRIES.find((q) => q.id === 'inquiry_dried_well');
+      const q4 = NAT_INQUIRIES.find((q) => q.id === 'inquiry_locker_14_key');
       const q4Valid =
         q4 !== undefined &&
-        q4.natResponses[0]?.veracity === 'forbidden_silence' &&
-        q4.clueId === 'nat_testimony_banyan_well' &&
-        q4.natResponses[0]?.text.includes('cannot be spoken of') &&
-        q4.natResponses[0]?.spritePose === 'warning';
+        q4.natResponses[0]?.veracity === 'deceit' &&
+        q4.clueId === 'nat_testimony_locker_key' &&
+        q4.mindCost === 15 &&
+        q4.natResponses[0]?.text.includes('အမှိုက်မီးရှို့ဖို') &&
+        Boolean(q4.natResponses[0]?.caseNoteSnippet?.includes('DECEIT SUSPECTED')) &&
+        q4.natResponses[0]?.spritePose === 'pensive';
 
-      const inquiriesValid = NAT_INQUIRIES.length === 4 && q1Valid && q2Valid && q3Valid && q4Valid;
-      trace.push(`4 Core Inquiries and Veracity classifications (Truth/Deceit/Forbidden): ${inquiriesValid}`);
+      const q5 = NAT_INQUIRIES.find((q) => q.id === 'inquiry_banyan_well');
+      const q5Valid =
+        q5 !== undefined &&
+        q5.natResponses[0]?.veracity === 'forbidden_silence' &&
+        q5.clueId === undefined &&
+        q5.mindCost === 20 &&
+        q5.natResponses[0]?.text.includes('တိတ်စမ်း') &&
+        q5.natResponses[0]?.spritePose === 'warning';
 
-      // 4. Question 4 Forbidden Silence Taboo Penalty Simulation (-5% Composure, Shudder, Glitch)
+      const inquiriesValid =
+        NAT_INQUIRIES.length === 5 && q1Valid && q2Valid && q3Valid && q4Valid && q5Valid;
+      trace.push(`5-question Rule (3 Truth / 1 Deceit / 1 Forbidden) with mind costs: ${inquiriesValid}`);
+
+      // 4. Forbidden name taboo: -20 mind, shudder, glitch, one candle snuffed
       let testComposure = 80;
       let shudderActive: boolean = false;
       let glitchActive: boolean = false;
+      let candlesLit = 3;
 
       const triggerForbiddenSilence = () => {
         shudderActive = true;
         glitchActive = true;
-        testComposure = Math.max(5, testComposure - 5);
+        candlesLit = Math.max(0, candlesLit - 1);
+        testComposure = Math.max(0, testComposure - 20);
       };
 
       triggerForbiddenSilence();
-      const forbiddenPenaltyValid = testComposure === 75 && shudderActive && glitchActive;
-      trace.push(`Forbidden silence -5% composure penalty & visual glitch triggers: ${forbiddenPenaltyValid}`);
+      const forbiddenPenaltyValid =
+        testComposure === 60 && shudderActive && glitchActive && candlesLit === 2;
+      trace.push(`Forbidden name -20 mind, glitch, 1 candle snuffed: ${forbiddenPenaltyValid}`);
 
-      // Floor clamp test (composure cannot drop below 5% from forbidden silence)
+      // Mind-collapse clamp test (composure cannot drop below 0%)
       testComposure = 7;
       triggerForbiddenSilence();
-      const floorClampValid = testComposure === 5;
-      trace.push(`Composure penalty clamped at minimum 5%: ${floorClampValid}`);
+      const floorClampValid = testComposure === 0;
+      trace.push(`Mind collapse clamped at 0%: ${floorClampValid}`);
 
-      // 5. Passive Composure Decay (-1% every 8s) Simulation
+      // 5. Passive Composure Decay (-1 every 8s) Simulation
       testComposure = 50;
       const simulate8sDecayTick = () => {
-        testComposure = Math.max(5, testComposure - 1);
+        testComposure = Math.max(0, testComposure - 1);
       };
       simulate8sDecayTick();
       const decayValid = testComposure === 49;
-      trace.push(`Passive decay tick (-1% per 8s) logic valid: ${decayValid}`);
+      trace.push(`Passive decay tick (-1 per 8s) logic valid: ${decayValid}`);
 
       let hasConsultedNatState: boolean = false;
       let phase3LocationState: string = 'prayer_altar';
@@ -2122,18 +2134,18 @@ export const TestRunner: React.FC = () => {
         hasConsultedNatState === true &&
         phase3LocationState === 'east_fork' &&
         discoveredCluesState.length === 4 &&
-        discoveredCluesState.includes('nat_testimony_may_murder') &&
-        discoveredCluesState.includes('nat_testimony_locker_key') &&
-        discoveredCluesState.includes('nat_testimony_office_attack') &&
-        discoveredCluesState.includes('nat_testimony_banyan_well');
+        discoveredCluesState.includes('nat_clue_pacify_may') &&
+        discoveredCluesState.includes('nat_clue_true_killer') &&
+        discoveredCluesState.includes('nat_clue_subterranean_exit') &&
+        discoveredCluesState.includes('nat_testimony_locker_key');
       trace.push(`Conclude audience returns to east_fork, sets hasConsultedNat, logs 4 clues: ${audienceConcludeValid}`);
 
-      // 7. Validate Case Notes Registry (MASTER_CLUES has all 4 clue entries)
+      // 7. Validate Case Notes Registry (MASTER_CLUES has all 4 unlocked clue entries)
       const masterCluesRegistered =
-        MASTER_CLUES['nat_testimony_may_murder'] !== undefined &&
-        MASTER_CLUES['nat_testimony_locker_key'] !== undefined &&
-        MASTER_CLUES['nat_testimony_office_attack'] !== undefined &&
-        MASTER_CLUES['nat_testimony_banyan_well'] !== undefined;
+        MASTER_CLUES['nat_clue_pacify_may'] !== undefined &&
+        MASTER_CLUES['nat_clue_true_killer'] !== undefined &&
+        MASTER_CLUES['nat_clue_subterranean_exit'] !== undefined &&
+        MASTER_CLUES['nat_testimony_locker_key'] !== undefined;
       trace.push(`MASTER_CLUES has all 4 Nat testimony clue records: ${masterCluesRegistered}`);
 
       // 8. Validate gameStore reducer handles SET_HAS_CONSULTED_NAT
@@ -2162,7 +2174,7 @@ export const TestRunner: React.FC = () => {
         category: 'Ritual Mechanics & Chapter Completion',
         passed,
         durationMs: Math.round((performance.now() - start) * 100) / 100,
-        expected: '4-step scripted opening dialogue, 4 inquiries with Law of Reality veracity ratings, Question 2 deceit incinerator claim, Question 4 forbidden silence (-5% composure, shudder, glitch), -1%/8s decay, conclude audience sets hasConsultedNat and logs case notes',
+        expected: '3-step soul-bargain opening, 5 inquiries (3 truths / 1 deceit / 1 forbidden name), mind costs 10/10/10/15/20, deceit incinerator lie, forbidden name -20 mind + glitch + candle snuffed, -1/8s decay, mind collapse at 0, conclude audience sets hasConsultedNat and logs case notes',
         actual: `ComponentDefined=${isNatDialogueDefined}, OpeningValid=${openingSequenceValid}, InquiriesValid=${inquiriesValid}, TabooPenalty=${forbiddenPenaltyValid}, Clamp=${floorClampValid}, Decay=${decayValid}, ConcludeValid=${audienceConcludeValid}, CluesRegistered=${masterCluesRegistered}, Reducer=${reducerValid}`,
         trace,
       });
@@ -2870,15 +2882,15 @@ export const TestRunner: React.FC = () => {
 
       // 2. Validate Nat dialogue opening sequence steps & natural casing typography
       const natDialogueDefined = typeof NatDialogueView === 'function';
-      const openingStepsCount = OPENING_SEQUENCE.length === 4;
-      // Ensure text is natural sentence casing, NOT all-caps
+      const openingStepsCount = OPENING_SEQUENCE.length === 3;
+      // Burmese has no letter case; validate every line is present and substantive.
       const openingTypographyNatural = OPENING_SEQUENCE.every(
-        (step) => step.text !== step.text.toUpperCase() && step.text.length > 20
+        (step) => step.text.trim().length > 20
       );
       const inquiriesTypographyNatural = NAT_INQUIRIES.every(
         (inq) =>
-          inq.label !== inq.label.toUpperCase() &&
-          inq.natResponses.every((r) => r.text !== r.text.toUpperCase())
+          inq.label.trim().length > 10 &&
+          inq.natResponses.every((r) => r.text.trim().length > 20)
       );
 
       const typographyValid =
@@ -2888,7 +2900,7 @@ export const TestRunner: React.FC = () => {
         inquiriesTypographyNatural;
 
       trace.push(
-        `Nat Dialogue Typography: 4 Steps=${openingStepsCount}, OpeningSentenceCase=${openingTypographyNatural}, InquiriesSentenceCase=${inquiriesTypographyNatural}: ${typographyValid}`
+        `Nat Dialogue Content: 3 Steps=${openingStepsCount}, OpeningLinesPresent=${openingTypographyNatural}, InquiryLinesPresent=${inquiriesTypographyNatural}: ${typographyValid}`
       );
 
       // 3. Validate Prolog rules: attempt_caretaker_combination & advance_nat_dialogue

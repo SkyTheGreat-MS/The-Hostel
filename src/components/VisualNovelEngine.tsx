@@ -5,7 +5,7 @@ import { useGameProgress } from '../store/GameProgressContext';
 import { sound } from '../engine/audioEngine';
 import { MCId, MCCharacter, Room4BSubScene, Phase3Location, ActiveSaveState, ChapterProgressSave } from '../types';
 import { CHARACTERS, ROOM_4B_ASSETS, PHASE_3_ASSETS, ITEMS } from '../data/gameData';
-import { InkPortrait, getCharacterPortraitSrc } from '../ui/common/InkPortrait';
+import { InkPortrait, getCharacterPortraitSrc, getCharacterFearBustSrc } from '../ui/common/InkPortrait';
 import { CharacterSelectModal } from '../ui/CharacterSelectModal';
 import { PauseModal } from '../ui/PauseModal';
 import { CaseNotesModal } from '../ui/CaseNotesModal';
@@ -75,6 +75,7 @@ import { LockersOverviewView } from './LockersOverviewView';
 import { Locker10InspectionView } from './Locker10InspectionView';
 import { Locker14InteriorView } from './Locker14InteriorView';
 import { PrayerAltarView } from './PrayerAltarView';
+import { NatDialogueView } from './NatDialogueView';
 import { CaretakerOfficeView } from './CaretakerOfficeView';
 import { BalconySceneView } from './BalconySceneView';
 import { RadioBenchInspectionView, RadioTunerModal } from './RadioBenchInspectionView';
@@ -2693,6 +2694,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
               is3DRadioTunerOpen ||
               isChapterTransitionOpen ||
               isChapter3TransitionOpen ||
+              isNatDialogueActive ||
               isGameOver
             }
             activeHeldItem={active3DHeldItem}
@@ -2737,6 +2739,14 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
               sound.playRainOutdoor();
             }}
             onChapter3FinaleComplete={handleFinishChapterThree}
+            natSummoned={natSummoned}
+            natAudienceConcluded={natAudienceConcluded}
+            onOpenNatDialogue={() => {
+              if (typeof document !== 'undefined' && document.pointerLockElement) {
+                document.exitPointerLock?.();
+              }
+              setIsNatDialogueActive(true);
+            }}
             onChapter1CaretakerClimaxComplete={() => {
               if (typeof document !== 'undefined' && document.pointerLockElement) {
                 document.exitPointerLock?.();
@@ -4548,6 +4558,35 @@ onTuned={() => {
               </div>
             </motion.div>
           </div>
+        )}
+      </AnimatePresence>
+
+      {/* 8.35. 3D Guardian Nat Questions Overlay */}
+      <AnimatePresence>
+        {is3DViewActive && isNatDialogueActive && (
+          <NatDialogueView
+            is3DOverlay
+            composure={composure}
+            setComposure={setComposure}
+            applyDamage={applyDamage}
+            inventory={inventory}
+            characterName={getCharacterProfile(selectedCharacter.id)?.name ?? selectedCharacter.name}
+            characterPortrait={getCharacterFearBustSrc(selectedCharacter.id)}
+            onConcludeAudience={() => {
+              setHasConsultedNat(true);
+              setNatAudienceConcluded(true);
+              setIsNatDialogueActive(false);
+              try {
+                document.querySelector('canvas')?.requestPointerLock?.();
+              } catch {}
+            }}
+            addDiscoveredClue={addDiscoveredClue}
+            discoveredClues={discoveredClues}
+            unlockedClues={discoveredClues}
+            initialOpeningComplete={Boolean(hasConsultedNat || natAudienceConcluded)}
+            askedTopics={askedNatTopics}
+            setAskedTopics={setAskedNatTopics}
+          />
         )}
       </AnimatePresence>
 

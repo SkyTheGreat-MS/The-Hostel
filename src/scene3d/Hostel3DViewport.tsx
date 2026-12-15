@@ -27,6 +27,9 @@ export interface Hostel3DViewportProps {
   onBalconyMayResolved?: () => void;
   onStairwellDescentToChapter3?: () => void;
   onChapter3FinaleComplete?: () => void;
+  natSummoned?: boolean;
+  natAudienceConcluded?: boolean;
+  onOpenNatDialogue?: () => void;
 }
 
 const renderPromptIcon = (icon: PromptIconType) => {
@@ -70,6 +73,9 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
   onBalconyMayResolved,
   onStairwellDescentToChapter3,
   onChapter3FinaleComplete,
+  natSummoned = false,
+  natAudienceConcluded = false,
+  onOpenNatDialogue,
 }) => {
   const { mind, maxMind, hasMagneticCompass, inventory } = useGameProgress();
   const [wellTransitionDark, setWellTransitionDark] = useState(false);
@@ -189,6 +195,9 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
             onWellDescentFade={setWellTransitionDark}
             onEndingWarmFade={setEndingWarmFade}
             onChapter3FinaleComplete={onChapter3FinaleComplete}
+            natSummoned={natSummoned}
+            natAudienceConcluded={natAudienceConcluded}
+            onOpenNatDialogue={onOpenNatDialogue}
           />
         </Canvas>
       </Suspense>

@@ -385,6 +385,18 @@ export const PrayerAltarView: React.FC<PrayerAltarViewProps> = ({
     }, 600);
   };
 
+  // Guardian Nat feeding on a forbidden word snuffs one of the altar candles.
+  const handleNatTabooStrike = () => {
+    setCandlesLit((prev) => {
+      const lastLit = prev.lastIndexOf(true);
+      if (lastLit === -1) return prev;
+      const next = [...prev];
+      next[lastLit] = false;
+      return next;
+    });
+    sound.playMatchSnap();
+  };
+
   const allCandlesReady = candlesPlaced.every(Boolean);
   const allCandlesLit = candlesLit.every(Boolean);
   const ritualReadyToRing = allCandlesLit && hasPlacedBell;
@@ -849,6 +861,7 @@ export const PrayerAltarView: React.FC<PrayerAltarViewProps> = ({
             askedTopics={askedTopics}
             setAskedTopics={setAskedTopics}
             applyComposureShock={applyComposureShock}
+            onTabooStrike={handleNatTabooStrike}
           />
         )}
       </AnimatePresence>

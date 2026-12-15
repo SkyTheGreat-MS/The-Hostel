@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import { sound } from '../engine/audioEngine';
 import {
-  StatementVeracity,
   NatInquiryOption,
   NatKnowledgeTier,
   NatTopicDef,
@@ -11,9 +9,7 @@ import {
   NAT_KNOWLEDGE_BASE,
   getNatKnowledge,
 } from '../types';
-import { ITEM_DATABASE } from '../data/gameData';
-import { MASTER_CLUES } from '../ui/CaseNotesModal';
-import { AlertTriangle, ChevronRight } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Lock } from 'lucide-react';
 
 export {
   type NatKnowledgeTier,
@@ -47,7 +43,11 @@ export interface NatDialogueViewProps {
   askedTopics?: string[];
   setAskedTopics?: React.Dispatch<React.SetStateAction<string[]>>;
   applyComposureShock?: (amount: number) => void;
-  // Item / Clue Presentation Cross-Examination props
+  /** Fired when the player names a forbidden thing; lets the altar snuff a candle. */
+  onTabooStrike?: () => void;
+  /** True when rendered over the 3D viewport, which already stages Nat in-scene. */
+  is3DOverlay?: boolean;
+  // Kept for backward compatibility with older cross-examination callers.
   inventory?: string[];
   caseNotes?: CaseNoteItem[];
   onSelectTarget?: (targetId: string, type: 'item' | 'clue') => void;
@@ -57,69 +57,113 @@ export interface NatDialogueViewProps {
 export type NatDialogueProps = NatDialogueViewProps;
 
 export interface NatInquiryWithClue extends NatInquiryOption {
-  clueId: string;
+  /** Case-note record unlocked by this testimony (omitted for taboo answers). */
+  clueId?: string;
 }
 
+/**
+ * The Rule of Five Questions: three hard truths the mortal eye could never find,
+ * one deliberate deceit, and one forbidden name that must never be spoken.
+ * Every answer feeds the Nat — she eats the player's fear (Composure/Mind).
+ */
 export const NAT_INQUIRIES: NatInquiryWithClue[] = [
   {
-    id: 'inquiry_who_haunts',
-    label: 'ဒီအဆောင်ကို ခြောက်လှန့်နေတာ ဘယ်သူလဲ?',
-    playerLine: 'ဒီအဆောင်ကို ခြောက်လှန့်နေတဲ့ အမျိုးသမီးက ဘယ်သူလဲ။',
-    clueId: 'nat_testimony_may_murder',
+    id: 'inquiry_pacify_may',
+    label:
+      'မေ့ရဲ့ ဝိညာဉ်က ဘာလို့ အမှောင်ထဲမှာ လူတိုင်းကို တိုက်ခိုက်နေတာလဲ၊ သူမ ဘာကို စောင့်နေတာလဲ။',
+    playerLine:
+      'မေ့ရဲ့ ဝိညာဉ်က ဘာလို့ အမှောင်ထဲမှာ လူတိုင်းကို တိုက်ခိုက်နေတာလဲ၊ သူမ ဘာကို စောင့်နေတာလဲ။',
+    clueId: 'nat_clue_pacify_may',
+    mindCost: 10,
     natResponses: [
       {
-        text: "နာမည်ကမေ… မိုးရာသီတစ်ပတ်မှာ လည်ပင်းညှစ်သတ်ခံခဲ့ရတဲ့ အဆောင်မိန်းကလေးပဲ။",
+        text:
+          'သူမက သူ့အရိပ်က သူ့ကို သစ္စာဖောက်သွားတယ်လို့ ထင်ပြီး သေဆုံးခဲ့ရတာ။ ဒီအမှောင်ထဲမှာ အသက်ရှင်နေသူတိုင်းရဲ့ ခြေသံကို လူသတ်သမားလို့ပဲ မြင်နေတယ်။ သူမက ဝရန်တာပေါ်မှာ အတိတ်က သီချင်းသံတစ်ပုဒ်နဲ့... သူ့လက်ထဲ မရောက်လိုက်တဲ့ စာတစ်စောင်ကို စောင့်နေတုန်းပဲ။ သီချင်းသံကို ပြန်ဖွင့်ပေးပြီး စန္ဒာခိုးသွားမှာ ကြောက်နေတဲ့ အဲဒီစာကို ပြန်ပေးလိုက်မှ သူမရဲ့ အမျက်ဒေါသ ခေတ္တငြိမ်သက်လိမ့်မယ်။',
         veracity: 'truth',
-        caseNoteSnippet: '[NOTE: May was strangled inside the hostel during monsoon term 1998.]',
-        spritePose: 'neutral',
-      },
-    ],
-  },
-  {
-    id: 'inquiry_locker_14_key',
-    label: 'Locker 14 သော့က ဘယ်မှာလဲ?',
-    playerLine: 'လော့ကာ ၁၄ ရဲ့ သော့ကို ဘယ်မှာ ရှာတွေ့နိုင်မလဲ။',
-    clueId: 'nat_testimony_locker_key',
-    natResponses: [
-      {
-        text: 'မီးဖိုနောက်က မီးဖိုဖျက်စက်ထဲ ပစ်ချခဲ့တယ်။ မင်းဘယ်တော့မှ ဖွင့်လို့မရဘူး။',
-        veracity: 'deceit',
         caseNoteSnippet:
-          '[NOTE: Nat claimed the key was incinerated behind the mess hall. DEDUCTION: Contradicts Locker 32 notes confirming May carries the key around her neck—a deliberate deceit.]',
+          'May mistakes everyone for her killer. Powering the balcony radio and handing her Ko Zaw\'s letter will calm her.',
         spritePose: 'pensive',
       },
     ],
   },
   {
-    id: 'inquiry_caretaker_attack',
-    label: "အဆောင်မှူးရုံးမှာ ငါ့ကို ဘာလို့တိုက်ခိုက်တာလဲ?",
-    playerLine: "ကျောင်းစောင့်ရုံးခန်းထဲမှာ သူမ ကျွန်တော့်ကို ဘာလို့ တိုက်ခိုက်ခဲ့တာလဲ။",
-    clueId: 'nat_testimony_office_attack',
+    id: 'inquiry_pink_shirt_killer',
+    label:
+      'ကိုဇော်က ပန်းရောင်ကို မုန်းတယ်ဆိုရင် ရေချိုးခန်းထဲမှာ ဝှက်ထားတဲ့ သွေးစွန်းပန်းရောင်အင်္ကျီက ဘယ်သူ့ဟာလဲ။',
+    playerLine:
+      'ကိုဇော်က ပန်းရောင်ကို မုန်းတယ်ဆိုရင် ရေချိုးခန်းထဲမှာ ဝှက်ထားတဲ့ သွေးစွန်းပန်းရောင်အင်္ကျီက ဘယ်သူ့ဟာလဲ။',
+    clueId: 'nat_clue_true_killer',
+    mindCost: 10,
     natResponses: [
       {
-        text: 'သူ့ဆီက ယူသွားတာကို သူကစောင့်ရှောက်နေတယ်။ သတ်ခဲ့တဲ့လူက ခြံဝင်းဘက် ထွက်ပြေးသွားတယ်။ အသက်ရှင်နေသူတိုင်းကို လူသတ်သမားလို့ပဲ မြင်နေမှာ…  ',
+        text:
+          'ဟား... မျက်စိရှင်သားပဲ သေမျိုး။ ယောက်ျားတစ်ယောက်ရဲ့ လက်လည်း မဟုတ်ဘူး၊ သူစိမ်းလည်း မဟုတ်ဘူး။ တတိယမြောက် ရေချိုးခန်းက အခန်း ၄B မှာ အတူနေခဲ့တဲ့ ညီအစ်မနှစ်ယောက်ကို မှတ်မိနေတယ်။ မေက လျှို့ဝှက်စာတွေကို သိသွားတဲ့ညမှာ... ညတိုင်း သူ့ဆံပင်ကို ကျစ်ပေးခဲ့တဲ့ လက်တွေကပဲ သူ့လည်ပင်းကို ညှစ်သတ်ခဲ့တာ။ ချစ်သူရဲ့ သဝန်တိုမှုကို မရှာနဲ့... အခန်းဖော်ရဲ့ ကြောက်ရွံ့မှုကိုသာ ရှာ။',
         veracity: 'truth',
-        caseNoteSnippet: '[NOTE: May mistakes anyone in the office for her killer until calmed.]',
+        caseNoteSnippet:
+          'Ko Zaw did not kill May. Her roommate Sandar strangled her in Washroom Stall 3 after May discovered Sandar\'s secret affair.',
         spritePose: 'warning',
       },
     ],
   },
   {
-    id: 'inquiry_dried_well',
-    label: 'အပြင်က ရေတွင်းခြောက်ဆီ ဘယ်လိုသွားရမလဲ?',
-    playerLine: 'အပြင်က ရေတွင်းခြောက်ဆီကို ဘယ်လိုသွားရမလဲ။',
-    clueId: 'nat_testimony_banyan_well',
+    id: 'inquiry_true_exit',
+    label:
+      'အပြင်ပင်မသံပန်းဂိတ်တံခါးကို သံကြိုးခတ်ပိတ်ထားတယ်။ ၁၉၉၈ ထဲ ပိတ်မိနေတဲ့သူက ၂၀၂၆ ကို ဘယ်လိုပြန်သွားနိုင်မလဲ။',
+    playerLine:
+      'အပြင်ပင်မသံပန်းဂိတ်တံခါးကို သံကြိုးခတ်ပိတ်ထားတယ်။ ၁၉၉၈ ထဲ ပိတ်မိနေတဲ့သူက ၂၀၂၆ ကို ဘယ်လိုပြန်သွားနိုင်မလဲ။',
+    clueId: 'nat_clue_subterranean_exit',
+    mindCost: 10,
     natResponses: [
       {
-        text: '...ညောင်ပင်အောက်က ရေတွင်းကို မမေးနဲ့… အဲဒီအကြောင်း ပြောလိုက်ရင် မင်းပါ အဲဒီထဲ နစ်သွားလိမ့်မယ်။',
+        text:
+          'လူမိုက်တွေက အမြဲတမ်း သံပန်းဂိတ်တံခါးကိုပဲ တွန်းဖွင့်နေတတ်ကြတယ်။ မင်းတို့ရဲ့ ဝိညာဉ်ချည်ကြိုးက ခြံစည်းရိုးအပြင်မှာ မရှိဘူး... မြေကြီးအောက်မှာ သွေးထွက်နေတာ။ လှေကားကနေ အောက်ဆင်းနိုင်တဲ့အခါ ရေလျှံနေတဲ့ မြေအောက်ခန်းဘက်ကို သွားပါ။ ဩဂုတ် ၁၂ ရက်နေ့က အသံသွင်းထားတဲ့ တိပ်ခွေကို ရှာပါ။ အခန်း ၁၀၁ အောက်က ရေမြောင်းပေါက်နေရာမှာပဲ နှစ်ကာလနှစ်ခု ပြန်ဆုံနိုင်မယ်။',
+        veracity: 'truth',
+        caseNoteSnippet:
+          'The courtyard gate cannot be opened. Escape to 2026 requires descending below the grounds with May\'s August 12 cassette tape toward Room 101.',
+        spritePose: 'pensive',
+      },
+    ],
+  },
+  {
+    id: 'inquiry_locker_14_key',
+    label: 'လော့ကာ ၁၄ ရဲ့ သော့ကို ဘယ်မှာ ဝှက်ထားသလဲ။',
+    playerLine: 'လော့ကာ ၁၄ ရဲ့ သော့ကို ဘယ်မှာ ဝှက်ထားသလဲ။',
+    clueId: 'nat_testimony_locker_key',
+    mindCost: 15,
+    natResponses: [
+      {
+        text:
+          'အလွယ်လမ်းကို လိုချင်တယ်ပေါ့... ကောင်းပြီလေ။ အဲဒီကြေးသော့ကို ထမင်းစားဆောင်နောက်က အမှိုက်မီးရှို့ဖိုထဲ ပစ်ချပြီး ပြာဖြစ်အောင် မီးရှို့ပစ်လိုက်ပြီ။ လိုက်ရှာမနေနဲ့တော့... မင်း လော့ကာ ၁၄ ကို ဘယ်တော့မှ ဖွင့်နိုင်မှာ မဟုတ်ဘူး။',
+        veracity: 'deceit',
+        caseNoteSnippet:
+          '[DECEIT SUSPECTED] Nat claimed Key 14 was incinerated behind the mess hall. Contradicts Locker 32 notes confirming May carries the key around her neck.',
+        spritePose: 'pensive',
+      },
+    ],
+  },
+  {
+    id: 'inquiry_banyan_well',
+    label: 'ညောင်ပင်အောက်က ရေတွင်းခြောက်အောက်ခြေမှာ ဘာမြှုပ်ထားတာလဲ။',
+    playerLine: 'ညောင်ပင်အောက်က ရေတွင်းခြောက်အောက်ခြေမှာ ဘာမြှုပ်ထားတာလဲ။',
+    mindCost: 20,
+    natResponses: [
+      {
+        text:
+          'တိတ်စမ်း! ညောင်ပင်မြစ်ဆုံအောက်က ခမ်းခြောက်နေတဲ့ ရေတွင်းဝအကြောင်း နာမည်မတပ်နဲ့! နောက်တစ်ခါ ထပ်ပြောရင် မင်းရဲ့ ဝိညာဉ်ကို အဲဒီတွင်းနက်ထဲ ဆွဲချပြီး သူမနဲ့အတူ မှောင်မိုက်ထဲမှာ နှစ်မြှုပ်ပစ်မယ်!',
         veracity: 'forbidden_silence',
         caseNoteSnippet:
-          '[NOTE: The dry mouth beneath the banyan tree cannot be spoken of. To name the pit is to drown within it.]',
+          '[TRAUMA] The Guardian Nat violently forbids naming the Banyan Wellhead.',
         spritePose: 'warning',
       },
     ],
   },
 ];
+
+export const NAT_CLOSING_LINE =
+  'ဒီညအတွက်တော့ မင်းရဲ့ ကြောက်ရွံ့မှုတွေက ငါ့ကို အားပြည့်စေခဲ့ပြီ။ စင်္ကြံလမ်းတွေပေါ်မှာ သတိထားလျှောက်ပါ... ဒီအခန်းအပြင်ဘက်မှာ ကြေးခေါင်းလောင်းက မင်းကို ကာကွယ်ပေးနိုင်မှာ မဟုတ်ဘူး။';
+
+export const NAT_BANISHMENT_LINE =
+  'မင်းရဲ့ ဝိညာဉ် ကုန်ခမ်းသွားပြီ။ ၁၉၉၈ ခုနှစ်ကနေ ကြိုက်ဆိုပါတယ်... ထာဝရအတွက်ပေါ့။';
 
 export interface OpeningSequenceItem {
   speaker: string;
@@ -130,22 +174,20 @@ export interface OpeningSequenceItem {
 export const OPENING_SEQUENCE: OpeningSequenceItem[] = [
   {
     speaker: 'Hostel Guardian Nat',
-    text: 'မင်းက ၁၉၉၈ ခုနှစ်ကလူမဟုတ်ဘူး: မင်းရဲ့ ဝိညာဉ်ထဲမှာ အေးစက်စက် ဖန်ခွက်တွေ၊ အတုအယောင် မီးရောင်တွေရဲ့ အနံ့အသက် ရနေတယ်... မင်းက ဒီစင်္ကြံလမ်းနဲ့ မထိုက်တန်တဲ့သူပဲ။ ဘာလို ငါ့ကို နှိးလိုက်ရတာလဲ',
-    pose: 'neutral',
-  },
-  {
-    speaker: 'Moe',
-    text: "ငါ ဒီကိုလာချင်လို့ လာတာမဟုတ်ဘူး။ အနာဂတ်မှာ အခန်း 4B မှာ ကစားနေရင်း… တစ်ခုခုက ငါ့ကို ဒီဝင်္ကပါထဲ ပြန်ဆွဲခေါ်လာတာပဲ။",
-    pose: 'neutral',
-  },
-  {
-    speaker: 'Hostel Guardian Nat',
-    text: 'သံသရာစက်ဘီးက နောက်ပြန်လည်နေပြီပေါ့... အေးလေ၊ ငါ သဘောပေါက်ပါပြီ။ မင်းထွက်ပေါက်ရှာနေတာပဲ: ဒါပေမဲ့ ဒီအဆောင်မှာ လှည့်ပတ်ကျက်စားနေတဲ့ ဝိညာဉ်ဟာ မင်း အပြင်တံခါးဝကို မရောက်ခင်မှာပဲ မင်းရဲ့ အသားစတွေကို ဆုတ်ဖြဲပစ်လိမ့်မယ်',
+    text:
+      'သေဆုံးသွားတဲ့ နှစ်ကာလထဲမှာ ကြေးခေါင်းလောင်းကို တီးရဲတယ်ပေါ့... ဝိညာဉ်လောကရဲ့ အမှန်တရားကို သိချင်သလား။ ဒါဆိုရင်တော့ အဖိုးအခ ပေးရမယ်။ မင်းသိချင်တဲ့ အရာအတွက် မင်းရဲ့ ဝိညာဉ်ကို ပေးဆပ်ရလိမ့်မယ်။',
     pose: 'pensive',
   },
   {
+    speaker: 'Moe',
+    text:
+      '၁၉၉၈ ခုနှစ်ထဲမှာ သေဖို့ လာခဲ့တာ မဟုတ်ဘူး။ ဒီသံသရာကနေ ဘယ်လိုလွတ်မြောက်ရမလဲ ပြောပြပါ။',
+    pose: 'neutral',
+  },
+  {
     speaker: 'Hostel Guardian Nat',
-    text: 'မင်းယူဆောင်လာတာ ဒါမှမဟုတ် တူးဖော်ရရှိထားတာတွေကို အရှေ့ထုတ်ပြစမ်း! ဒါပေမဲ့ ဒါကိုတော့ မှတ်ထားပါ... ဒီနယ်နိမိတ်ရဲ့ နိယာမတွေက ငါ့ပါးစပ်ကို ချည်နှောင်ထားတယ်။ ငါ မင်းကို အမှန်တရားတစ်ခု ပြောပြတိုင်း၊ အရိပ်မဲတွေက မုသားတစ်ခုကို လုပ်ကြလိမ့်မယ်။ ယုံကြည်မိရင်တော့ မင်းလည်း သူနဲ့အတူ ဂူတစ်ကျင်းတည်း ဝင်ရလိမ့်မယ်',
+    text:
+      'မင်းရဲ့ ကြောက်ရွံ့မှုအနံ့က ချိုမြိန်လိုက်တာ... အဲဒါက ငါ့ကို အသက်ဆက်ပေးနေတာပဲ။ မေးခွန်း ငါးခု မေးခွင့်ပေးမယ်။ ဒါပေမဲ့ ငါ့နှုတ်ကို ဒီအဆောင်ရဲ့ အရိပ်တွေက ချည်နှောင်ထားတယ်။ ကိုယ်တိုင် ရှာတွေ့နိုင်တဲ့ အရာတွေ ဒါမှမဟုတ် မမေးသင့်တဲ့ နာမည်တွေကို မေးမိရင်တော့... မင်းရဲ့ စိတ်ဝိညာဉ်ကို အကုန်စုပ်ယူပစ်မယ်။',
     pose: 'warning',
   },
 ];
@@ -153,7 +195,6 @@ export const OPENING_SEQUENCE: OpeningSequenceItem[] = [
 export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
   composure,
   setComposure,
-  applyDamage,
   onConcludeAudience,
   characterName = 'Moe',
   characterPortrait = '/assets/characters/moe_fear_bust.png',
@@ -164,9 +205,8 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
   askedTopics: externalAskedTopics,
   setAskedTopics: externalSetAskedTopics,
   applyComposureShock: propApplyComposureShock,
-  inventory = [],
-  caseNotes,
-  onSelectTarget,
+  onTabooStrike,
+  is3DOverlay = false,
   activeResponse,
 }) => {
   const [openingStep, setOpeningStep] = useState<number>(0);
@@ -174,36 +214,20 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
   const [currentPose, setCurrentPose] = useState<'neutral' | 'pensive' | 'warning'>(
     initialOpeningComplete ? 'warning' : OPENING_SEQUENCE[0].pose
   );
-  const [activeTab, setActiveTab] = useState<'inventory' | 'clues'>('inventory');
-  const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
   const [activeResponseText, setActiveResponseText] = useState<string>(
-    activeResponse || '၁၉၉၈ ခုနှစ်ရဲ့ မေ့ပျောက်ခံ ခန်းမတွေမှာ လျှောက်လှမ်းနေကြတဲ့ သေတတ်သူတို့... ဒီနတ်စင်ရှေ့ကို မင်းတို့ ဘာတွေ ယူဆောင်လာခဲ့သလဲ။'
+    activeResponse || 'မင်းရဲ့ ကြောက်ရွံ့မှုအနံ့က ချိုမြိန်လိုက်တာ... မေးခွန်း ငါးခု။ ကိုယ်တိုင် ရှာမတွေ့နိုင်တာကိုသာ မေးပါ။'
   );
   const [isShuddering, setIsShuddering] = useState<boolean>(false);
   const [isScreenGlitching, setIsScreenGlitching] = useState<boolean>(false);
+  const [isBanished, setIsBanished] = useState<boolean>(false);
+  const [isClosing, setIsClosing] = useState<boolean>(false);
   const [localAskedTopics, setLocalAskedTopics] = useState<string[]>([]);
 
   const askedTopics = externalAskedTopics ?? localAskedTopics;
   const effectiveClues = unlockedClues ?? discoveredClues;
 
-  // Build effective Case Notes list from props or discovered clues
-  const effectiveCaseNotes: CaseNoteItem[] = React.useMemo(() => {
-    if (caseNotes && caseNotes.length > 0) {
-      return caseNotes;
-    }
-    // Deduplicate and map discovered clue IDs to CaseNote items
-    const clueList: string[] = effectiveClues.filter((id, i, arr) => arr.indexOf(id) === i);
-    return clueList.map((cId: string) => {
-      const def = MASTER_CLUES[cId];
-      return {
-        id: cId,
-        title: def ? def.title : cId.replace(/_/g, ' '),
-        category: def ? def.category : 'primary',
-        description: def ? def.description : '',
-        location: def ? def.location : 'Hostel',
-      };
-    });
-  }, [caseNotes, effectiveClues]);
+  const askedCount = NAT_INQUIRIES.filter((inquiry) => askedTopics.includes(inquiry.id)).length;
+  const remainingCount = NAT_INQUIRIES.length - askedCount;
 
   const [isDialogueActive, setIsDialogueActive] = useState<boolean>(initialOpeningComplete);
 
@@ -214,15 +238,12 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
     }
   }, [activeResponse]);
 
-  // Shock damage application helper
-  const applyComposureShock = (damage: number) => {
-    if (applyDamage) {
-      applyDamage(damage, 'mental', 'nat_taboo_shock');
+  // Drain Composure/Mind. Prefer the parent shock callback so it can own clamping.
+  const drainMind = (amount: number) => {
+    if (propApplyComposureShock) {
+      propApplyComposureShock(amount);
     } else {
-      if (propApplyComposureShock) {
-        propApplyComposureShock(damage);
-      }
-      setComposure((prev) => Math.max(0, prev - damage));
+      setComposure((prev) => Math.max(0, Number((prev - amount).toFixed(1))));
     }
   };
 
@@ -235,20 +256,16 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
     }
   }, [isDialogueActive]);
 
-  // Accelerated Composure Decay: -1% every 8s while the inquiry screen is open
+  // Accelerated Composure Decay: -1 every 8s while the inquiry screen is open
   useEffect(() => {
-    if (!isOpeningComplete) return;
+    if (!isOpeningComplete || isBanished || isClosing) return;
 
     const timer = setInterval(() => {
-      if (applyDamage) {
-        applyDamage(1, 'mental', 'nat_presence_decay');
-      } else {
-        setComposure((prev) => Math.max(5, prev - 1));
-      }
+      drainMind(1);
     }, 8000);
 
     return () => clearInterval(timer);
-  }, [isOpeningComplete, setComposure, applyDamage]);
+  }, [isOpeningComplete, isBanished, isClosing, setComposure]);
 
   // Advance scripted opening sequence
   const handleAdvanceOpening = () => {
@@ -263,100 +280,68 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
     }
   };
 
-  // Active list computed for current tab
-  const activeList = React.useMemo(() => {
-    if (activeTab === 'inventory') {
-      return inventory.map((itemId) => {
-        const itemDef = (ITEM_DATABASE as Record<string, any>)[itemId];
-        const label = itemDef?.shortLabel || itemDef?.name || itemId;
-        return {
-          id: itemId,
-          shortLabel: label,
-          title: itemDef?.name || label,
-        };
-      });
+  // Ask one of the five questions: feed the Nat
+  const handleAskInquiry = (inquiry: NatInquiryWithClue) => {
+    if (isBanished || isClosing) return;
+    if (askedTopics.includes(inquiry.id)) {
+      sound.playError();
+      return;
     }
-    return effectiveCaseNotes.map((note) => ({
-      id: note.id,
-      shortLabel: note.title,
-      title: note.title,
-    }));
-  }, [activeTab, inventory, effectiveCaseNotes]);
 
-  // Repeatable cross-examination presentation evaluation with 0.8% question strain
-  const handlePresentTarget = (targetId: string, type: 'inventory' | 'clues') => {
-    setSelectedTargetId(targetId);
-    onSelectTarget?.(targetId, type === 'inventory' ? 'item' : 'clue');
+    const cost = inquiry.mindCost ?? 10;
+    const firstResponse = inquiry.natResponses[0];
+    const nextComposure = Math.max(0, Number((composure - cost).toFixed(1)));
 
-    // Track repeatable inquiries without locking
-    const updated = [...askedTopics, targetId];
+    // 1. Track the question (persisted across visits when a setter is supplied)
+    const updated = [...askedTopics, inquiry.id];
     if (externalSetAskedTopics) {
       externalSetAskedTopics(updated);
     }
     setLocalAskedTopics(updated);
 
-    // 1. Calculate and deduct the 0.8% question strain
-    const questionTax = 0.8;
-    setComposure((prev) => Math.max(0, Number((prev - questionTax).toFixed(1))));
-    if (propApplyComposureShock) {
-      propApplyComposureShock(questionTax);
-    }
+    // 2. Feed the Nat
+    drainMind(cost);
 
-    // 2. Fetch Nat response from knowledge base
-    const knowledge = getNatKnowledge(targetId);
+    // 3. Speak the answer
+    setActiveResponseText(firstResponse.text);
+    setCurrentPose(firstResponse.spritePose ?? 'neutral');
 
-    if (!knowledge || knowledge.tier === 'unknown') {
-      try {
-        sound.playEerieHum();
-      } catch {}
-      setActiveResponseText(knowledge?.response || '...');
-      setCurrentPose('neutral');
-      return;
-    }
-
-    if (knowledge.tier === 'forbidden_taboo') {
+    if (firstResponse.veracity === 'forbidden_silence') {
       try {
         sound.playGhostScreech();
       } catch {}
-      const tabooShock = knowledge.shockDamage || 5;
-      setComposure((prev) => Math.max(0, Number((prev - tabooShock).toFixed(1))));
-      if (propApplyComposureShock) {
-        propApplyComposureShock(tabooShock);
-      }
       setIsShuddering(true);
       setIsScreenGlitching(true);
-      setActiveResponseText(knowledge.response);
-      setCurrentPose('warning');
+      onTabooStrike?.();
       setTimeout(() => {
         setIsShuddering(false);
         setIsScreenGlitching(false);
       }, 900);
-      return;
+    } else if (firstResponse.veracity === 'deceit') {
+      try {
+        sound.playEerieHum();
+      } catch {}
+    } else {
+      try {
+        sound.playMenuSelect();
+      } catch {}
     }
 
-    // Handle Truth / Deceit
-    try {
-      sound.playMenuSelect();
-    } catch {}
-    setActiveResponseText(knowledge.response);
-    setCurrentPose(knowledge.spritePose);
-
-    if (knowledge.caseNoteUnlock && addDiscoveredClue) {
-      const testimonyKey = `nat_testimony_${targetId}`;
-      if (!effectiveClues.includes(testimonyKey)) {
-        addDiscoveredClue(testimonyKey);
-      }
+    // 4. Log the testimony unless it is a taboo (which yields no note)
+    if (inquiry.clueId && addDiscoveredClue && !effectiveClues.includes(inquiry.clueId)) {
+      addDiscoveredClue(inquiry.clueId);
     }
-  };
 
-  // Backward-compatibility wrapper for target selection
-  const handleSelectTarget = (targetId: string, type: 'item' | 'clue') => {
-    handlePresentTarget(targetId, type === 'item' ? 'inventory' : 'clues');
-  };
-
-  // Backward-compatibility wrapper for NatTopicDef
-  const handleSelectTopic = (topic: NatTopicDef) => {
-    handlePresentTarget(topic.topicId, 'clues');
+    // 5. Mind collapse: the soul is spent, 1998 keeps the player
+    if (nextComposure <= 0) {
+      setIsBanished(true);
+      setTimeout(() => {
+        setActiveResponseText(NAT_BANISHMENT_LINE);
+        setCurrentPose('warning');
+        setIsScreenGlitching(true);
+        setTimeout(() => setIsScreenGlitching(false), 1400);
+      }, 1100);
+    }
   };
 
   // Global dialogue advance for Enter / Space keys
@@ -368,7 +353,7 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
     }
   };
 
-  // Keyboard navigation: Enter / Space advances opening; keys 1-9 select active list items
+  // Keyboard navigation: Enter / Space advances opening; keys 1-5 ask questions
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -376,21 +361,37 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
           e.preventDefault();
           handleAdvanceOpening();
         }
-      } else if (isOpeningComplete && e.key >= '1' && e.key <= '9') {
-        const index = parseInt(e.key, 10) - 1;
-        if (activeList[index]) {
+      } else if (isOpeningComplete && e.key >= '1' && e.key <= '5') {
+        const inquiry = NAT_INQUIRIES[parseInt(e.key, 10) - 1];
+        if (inquiry) {
           e.preventDefault();
-          handlePresentTarget(activeList[index].id, activeTab);
+          handleAskInquiry(inquiry);
         }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpeningComplete, openingStep, activeTab, activeList, askedTopics]);
+  }, [isOpeningComplete, openingStep, askedTopics, isBanished, isClosing, composure]);
 
   // Conclude audience with the Nat
   const handleEndAudience = () => {
+    if (isBanished) {
+      onConcludeAudience();
+      return;
+    }
+
+    // The 5th answer earns her farewell line before the audience ends.
+    if (!isClosing && askedCount >= NAT_INQUIRIES.length) {
+      setIsClosing(true);
+      setActiveResponseText(NAT_CLOSING_LINE);
+      setCurrentPose('warning');
+      try {
+        sound.playGhostWhisper();
+      } catch {}
+      return;
+    }
+
     try {
       sound.playMenuSelect();
     } catch {}
@@ -401,8 +402,10 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
 
   return (
     <div className="fixed inset-0 z-30 select-none animate-fade-in overflow-hidden pointer-events-none">
-      {/* Ambient Dimming Overlay */}
-      <div className="fixed inset-0 z-20 bg-black/20 backdrop-blur-[1px] pointer-events-none transition-opacity duration-700" />
+      {/* Ambient Dimming Overlay (2D only — the 3D scene supplies its own lighting) */}
+      {!is3DOverlay && (
+        <div className="fixed inset-0 z-20 bg-black/20 backdrop-blur-[1px] pointer-events-none transition-opacity duration-700" />
+      )}
 
       {/* Glitch & Static Overlay for Forbidden Silence / Taboo */}
       {isScreenGlitching && (
@@ -412,6 +415,16 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
           <div className="font-burmese text-rose-300 font-bold text-sm px-4 py-2 bg-black/80 rounded-none leading-[1.75]">
             [ပကတိတရား ချိုးဖောက်မှု • တားမြစ်ထားသော စကားလုံးကို ရေရွတ်ခြင်း]
           </div>
+        </div>
+      )}
+
+      {/* Soul Spent — Banishment Overlay */}
+      {isBanished && (
+        <div className="fixed inset-0 z-40 pointer-events-none bg-black/70 flex items-center justify-center">
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-rose-900/30 via-black/80 to-black" />
+          <p className="relative font-burmese text-lg md:text-xl text-rose-200/90 text-center px-8 leading-[1.75] tracking-wide">
+            မင်းရဲ့ ဝိညာဉ် ကုန်ခမ်းသွားပြီ... ၁၉၉၈ ခုနှစ် က မင်းကို သိမ်းပိုက်လိုက်ပြီ။
+          </p>
         </div>
       )}
 
@@ -430,7 +443,8 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
         }
       `}</style>
 
-      {/* Character Staging — Same Ground Plane, Leveled, Standing in Room */}
+      {/* Character Staging — hidden when the 3D scene already stages Nat */}
+      {!is3DOverlay && (
       <div className="fixed inset-x-0 bottom-0 top-14 z-30 pointer-events-none flex justify-between items-end px-8 md:px-16">
         {/* Left: Player Character (Selected Character) — No label box */}
         <div
@@ -475,6 +489,7 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
           </div>
         </div>
       </div>
+      )}
 
       {/* Bottom Zone: Interrogation Dialogue Box */}
       {!isOpeningComplete ? (
@@ -523,87 +538,69 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
           </div>
         </div>
       ) : (
-        /* Cross-Examination Presentation & Response Box */
+        /* The Rule of Five Questions */
         <div className="fixed bottom-4 inset-x-0 z-40 px-4 flex justify-center pointer-events-none">
-          <div className="w-full max-w-4xl bg-[#020504]/96 rounded-none p-5 backdrop-blur-md pointer-events-auto flex flex-col justify-between min-h-[220px]">
+          <div className="w-full max-w-4xl bg-[#020504]/96 rounded-none p-5 backdrop-blur-md pointer-events-auto flex flex-col justify-between min-h-[240px]">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {/* Left Column: Two-Tab Presentation Selector */}
+              {/* Left Column: The Five Questions */}
               <div className="flex flex-col h-full">
-                {/* Header */}
                 <div className="flex items-center justify-between pb-1 mb-2">
                   <div className="flex items-center gap-2">
                     <span className="w-2 h-2 rounded-none bg-[#4a7a60] animate-pulse" />
                     <span className="font-mono text-xs tracking-wider text-[#78b394] uppercase font-semibold">
-                      Cross-Examination
+                      Rule of Five Questions
                     </span>
                   </div>
                   <span className="font-mono text-[10px] text-[#4e6b5c] tabular-nums">
-                    {askedTopics.length} Presented • Keys [1-9]
+                    {askedCount}/{NAT_INQUIRIES.length} Asked • Keys [1-5]
                   </span>
                 </div>
 
-                {/* Tab Switcher */}
-                <div className="flex gap-2 pb-2 mb-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      try {
-                        sound.playMenuSelect();
-                      } catch {}
-                      setActiveTab('inventory');
-                    }}
-                    className={`px-3 py-1 rounded-none text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer ${
-                      activeTab === 'inventory'
-                        ? 'bg-[#18291f] text-emerald-300 font-bold'
-                        : 'text-[#628070] hover:text-[#9bc2ad]'
-                    }`}
-                  >
-                    Present Item ({inventory.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      try {
-                        sound.playMenuSelect();
-                      } catch {}
-                      setActiveTab('clues');
-                    }}
-                    className={`px-3 py-1 rounded-none text-xs font-mono uppercase tracking-wider transition-colors cursor-pointer ${
-                      activeTab === 'clues'
-                        ? 'bg-[#18291f] text-emerald-300 font-bold'
-                        : 'text-[#628070] hover:text-[#9bc2ad]'
-                    }`}
-                  >
-                    Inquire on Clue ({effectiveCaseNotes.length})
-                  </button>
-                </div>
+                <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+                  {NAT_INQUIRIES.map((inquiry, index) => {
+                    const asked = askedTopics.includes(inquiry.id);
+                    const cost = inquiry.mindCost ?? 10;
+                    const locked = asked || isBanished || isClosing;
 
-                {/* Dynamic Inquiry Buttons List */}
-                <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
-                  {activeList.length === 0 ? (
-                    <div className="p-3 text-center font-mono text-xs text-[#52705f] italic rounded-none bg-[#080e0a]">
-                      {activeTab === 'inventory'
-                        ? '[No carried items in inventory to present]'
-                        : '[No case notes or clues discovered yet to inquire about]'}
-                    </div>
-                  ) : (
-                    activeList.map((entry) => (
+                    return (
                       <button
-                        key={entry.id}
+                        key={inquiry.id}
                         type="button"
-                        onClick={() => handlePresentTarget(entry.id, activeTab)}
-                        className="w-full text-left p-2.5 rounded-none bg-[#0b140f] hover:bg-[#101c15] text-xs font-burmese text-[#b1d4c2] flex items-center justify-between transition-all cursor-pointer group active:scale-[0.99] leading-[1.75]"
+                        disabled={locked}
+                        onClick={() => handleAskInquiry(inquiry)}
+                        className={`w-full text-left p-2.5 rounded-none text-xs font-burmese flex items-start justify-between gap-2 transition-all leading-[1.75] ${
+                          locked
+                            ? 'bg-[#070d09] text-[#4f6a5b] cursor-not-allowed opacity-70'
+                            : 'bg-[#0b140f] hover:bg-[#101c15] text-[#b1d4c2] cursor-pointer group active:scale-[0.99]'
+                        }`}
                       >
-                        <span className="group-hover:text-[#e0f0e7] transition-colors flex items-center">
-                          <ChevronRight className="w-3.5 h-3.5 mr-1 text-[#6ea889] shrink-0" />
-                          <span>{activeTab === 'inventory' ? `ပစ္စည်းမေးမည်: ${entry.shortLabel}` : `မှတ်စုမေးမည်: ${entry.title}`}</span>
+                        <span className="flex items-start gap-1.5">
+                          <span
+                            className={`mt-0.5 shrink-0 w-4 h-4 flex items-center justify-center border text-[9px] font-mono ${
+                              asked
+                                ? 'border-[#2b3f34] text-[#4f6a5b]'
+                                : 'border-[#4a7a60]/60 text-[#8ec0a7]'
+                            }`}
+                          >
+                            {asked ? <Lock className="w-2.5 h-2.5" /> : index + 1}
+                          </span>
+                          {!asked && (
+                            <ChevronRight className="w-3.5 h-3.5 mt-0.5 text-[#6ea889] shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                          )}
+                          <span className={asked ? 'line-through decoration-[#365244]' : 'group-hover:text-[#e0f0e7] transition-colors'}>
+                            {inquiry.label}
+                          </span>
                         </span>
-                        <span className="text-[10px] font-mono tabular-nums text-[#ba2929] group-hover:text-[#fca5a5] transition-colors">
-                          -0.8%
+                        <span
+                          className={`shrink-0 text-[10px] font-mono tabular-nums ${
+                            locked ? 'text-[#4f6a5b]' : 'text-[#ba2929] group-hover:text-[#fca5a5]'
+                          }`}
+                        >
+                          {asked ? 'မေးပြီး' : `-${cost}`}
                         </span>
                       </button>
-                    ))
-                  )}
+                    );
+                  })}
                 </div>
               </div>
 
@@ -618,7 +615,7 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
                       </span>
                     </div>
                     <span className="font-mono text-[10px] text-[#4e6b5c] uppercase">
-                      Spoken Response
+                      {isBanished ? 'Soul Spent' : isClosing ? 'Farewell' : 'Spoken Response'}
                     </span>
                   </div>
 
@@ -631,17 +628,21 @@ export const NatDialogueView: React.FC<NatDialogueViewProps> = ({
                 </div>
 
                 {/* Footer Controls */}
-                <div className="flex items-center justify-between pt-2 mt-2">
+                <div className="flex items-center justify-between pt-2 mt-2 gap-3">
                   <div className="flex items-center gap-1.5 text-[10px] font-mono text-red-400/80">
-                    <AlertTriangle className="w-3.5 h-3.5 text-red-400 animate-pulse" />
-                    <span>Composure -1% / 8s</span>
+                    <AlertTriangle className="w-3.5 h-3.5 text-red-400 animate-pulse shrink-0" />
+                    <span className="font-burmese leading-tight">
+                      {isBanished
+                        ? 'ဝိညာဉ် ကုန်ခမ်းပြီ'
+                        : `မေးခွန်း ${remainingCount} ခု ကျန် • Composure -1 / 8s`}
+                    </span>
                   </div>
                   <button
                     type="button"
                     onClick={handleEndAudience}
-                    className="px-4 py-1.5 rounded-none bg-[#18261f] hover:bg-[#23382c] text-xs font-mono text-[#a3c2b2] hover:text-white uppercase tracking-wider transition-all cursor-pointer active:scale-95"
+                    className="shrink-0 px-4 py-1.5 rounded-none bg-[#18261f] hover:bg-[#23382c] text-xs font-mono text-[#a3c2b2] hover:text-white uppercase tracking-wider transition-all cursor-pointer active:scale-95"
                   >
-                    Conclude Audience [Enter ↵]
+                    {isBanished ? '၁၉၉၈ ထဲ နိုးထမည်' : isClosing ? 'ထွက်ခွာမည် [Enter ↵]' : 'Conclude Audience [Enter ↵]'}
                   </button>
                 </div>
               </div>

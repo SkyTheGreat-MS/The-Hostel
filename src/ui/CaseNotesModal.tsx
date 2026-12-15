@@ -167,7 +167,7 @@ export const MASTER_CLUES: Record<string, ClueData> = {
     location: 'အစောင့်နတ်စင်',
     category: 'side',
     description:
-      '[NOTE: Nat claimed the key was incinerated behind the mess hall. DEDUCTION: Contradicts Locker 32 notes confirming May carries the key around her neck—a deliberate deceit.] နတ်က သော့ကို ထမင်းစားဆောင်နောက်တွင် မီးရှို့ဖျက်ဆီးခဲ့သည်ဟု ဆိုသော်လည်း လော့ကာ ၃၂ မှတ်စုအရ မေ သည် သော့ကို လည်ပင်းတွင် ဆွဲထားလေ့ရှိသည်ဟု ဆိုထားသဖြင့် တမင်လှည့်စားထားခြင်း ဖြစ်သည်။',
+      '[DECEIT SUSPECTED] နတ်က သော့ကို ထမင်းစားဆောင်နောက်တွင် မီးရှို့ဖျက်ဆီးခဲ့သည်ဟု ဆိုသော်လည်း လော့ကာ ၃၂ မှတ်စုအရ မေ သည် သော့ကို လည်ပင်းတွင် ဆွဲထားလေ့ရှိသည်ဟု ဆိုထားသဖြင့် တမင်လှည့်စားထားခြင်း ဖြစ်သည်။',
   },
   nat_testimony_office_attack: {
     id: 'nat_testimony_office_attack',
@@ -184,6 +184,30 @@ export const MASTER_CLUES: Record<string, ClueData> = {
     category: 'side',
     description:
       '[NOTE: The dry mouth beneath the banyan tree cannot be spoken of. To name the pit is to drown within it.] ညောင်ပင်အောက်ရှိ ခြောက်သွေ့သော တွင်းပေါက်အကြောင်း မပြောသင့်ပေ။ ထိုတွင်းနက်ကို အမည်တပ်မိပါက ထိုတွင်းထဲသို့ နစ်မြုပ်သွားလိမ့်မည်။',
+  },
+  nat_clue_pacify_may: {
+    id: 'nat_clue_pacify_may',
+    title: 'နတ်သက်သေထွက်ဆိုချက် - မေကို ငြိမ်းချမ်းစေရန်',
+    location: 'အစောင့်နတ်စင်',
+    category: 'primary',
+    description:
+      '[NOTE: May mistakes everyone for her killer.] မေသည် လူတိုင်းကို သူမ၏ လူသတ်သမားအဖြစ် ထင်မှတ်နေသည်။ ဝရန်တာ ရေဒီယိုကို ပါဝါဖြည့်ပြီး ကိုဇော်၏ စာကို သူမအား ပေးအပ်မှသာ သူမ၏ အမျက်ဒေါသ ခေတ္တငြိမ်းသက်မည်။',
+  },
+  nat_clue_true_killer: {
+    id: 'nat_clue_true_killer',
+    title: 'နတ်သက်သေထွက်ဆိုချက် - မေ၏ အမှန်တရား လူသတ်သမား',
+    location: 'အစောင့်နတ်စင်',
+    category: 'primary',
+    description:
+      '[TRUTH: Ko Zaw did not kill May. Her roommate Sandar strangled her in Washroom Stall 3 after May discovered Sandar\'s secret affair.] ကိုဇော်သည် မေကို မသတ်ခဲ့ပါ။ အခန်းဖော် စန္ဒာသည် မေ သူမ၏ လျှို့ဝှက်အချစ်ရေးကို သိသွားပြီးနောက် ရေချိုးခန်း အခန်း ၃ တွင် လည်ပင်းညှစ်သတ်ခဲ့ခြင်း ဖြစ်သည်။',
+  },
+  nat_clue_subterranean_exit: {
+    id: 'nat_clue_subterranean_exit',
+    title: 'နတ်သက်သေထွက်ဆိုချက် - မြေအောက် လွတ်မြောက်လမ်း',
+    location: 'အစောင့်နတ်စင်',
+    category: 'primary',
+    description:
+      '[TRUTH: The courtyard gate cannot be opened.] ၂၀၂၆ သို့ ပြန်ရန် မေ၏ ဩဂုတ် ၁၂ ရက် တိပ်ခွေကို ယူဆောင်၍ မြေအောက်သို့ ဆင်းပြီး အခန်း ၁၀၁ အောက်ရှိ မုန်တိုင်းရေပြွန်သို့ သွားရမည်။ ခြံဝင်း ပင်မသံပန်းဂိတ်ကို ဖွင့်၍ မရနိုင်ပါ။',
   },
   clue_locker_14_found: {
     id: 'clue_locker_14_found',
