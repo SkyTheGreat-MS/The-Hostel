@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import { PointerLockControls, useGLTF } from '@react-three/drei';
+import { KTX2Loader } from 'three-stdlib';
 import {
   CapsuleCollider,
   CuboidCollider,
@@ -644,11 +645,41 @@ const RainField: React.FC = () => {
   );
 };
 
-useGLTF.preload('/models/hostel_floor.glb');
-useGLTF.preload('/models/may_enraged.glb');
-useGLTF.preload('/models/may_normal.glb');
-useGLTF.preload('/models/nat_shaded.glb');
-useGLTF.preload('/models/golok_machete.glb?v=2');
+let sharedKtx2Loader: KTX2Loader | null = null;
+const getSharedKtx2Loader = (): KTX2Loader | null => {
+  if (typeof document === 'undefined') return null;
+  if (!sharedKtx2Loader) {
+    sharedKtx2Loader = new KTX2Loader().setTranscoderPath('/basis/');
+    try {
+      const canvas = document.createElement('canvas');
+      const glCtx = canvas.getContext('webgl2') || canvas.getContext('webgl');
+      if (glCtx) {
+        const fakeRenderer = {
+          extensions: { has: (ext: string) => Boolean(glCtx.getExtension(ext)) },
+          capabilities: {
+            isWebGL2: typeof WebGL2RenderingContext !== 'undefined' && glCtx instanceof WebGL2RenderingContext,
+          },
+        } as unknown as THREE.WebGLRenderer;
+        sharedKtx2Loader.detectSupport(fakeRenderer);
+        glCtx.getExtension('WEBGL_lose_context')?.loseContext();
+      }
+    } catch {}
+  }
+  return sharedKtx2Loader;
+};
+
+const extendGltfLoader = (loader: { setKTX2Loader?: (ktx2: KTX2Loader) => void }) => {
+  const ktx2 = getSharedKtx2Loader();
+  if (ktx2 && typeof loader.setKTX2Loader === 'function') {
+    loader.setKTX2Loader(ktx2);
+  }
+};
+
+useGLTF.preload('/models/hostel_floor.glb', true, true, extendGltfLoader);
+useGLTF.preload('/models/may_enraged.glb', true, true, extendGltfLoader);
+useGLTF.preload('/models/may_normal.glb', true, true, extendGltfLoader);
+useGLTF.preload('/models/nat_shaded.glb', true, true, extendGltfLoader);
+useGLTF.preload('/models/golok_machete.glb?v=2', true, true, extendGltfLoader);
 
 export const Room4BScene: React.FC<Room4BSceneProps> = ({
   isInteractionPaused,
@@ -683,11 +714,11 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   altarLitCandlesOverride = null,
   onNatResummoned,
 }) => {
-  const gltf = useGLTF('/models/hostel_floor.glb');
-  const mayGltf = useGLTF('/models/may_enraged.glb');
-  const mayNormalGltf = useGLTF('/models/may_normal.glb');
-  const natGltf = useGLTF('/models/nat_shaded.glb');
-  const golokGltf = useGLTF('/models/golok_machete.glb?v=2');
+  const gltf = useGLTF('/models/hostel_floor.glb', true, true, extendGltfLoader);
+  const mayGltf = useGLTF('/models/may_enraged.glb', true, true, extendGltfLoader);
+  const mayNormalGltf = useGLTF('/models/may_normal.glb', true, true, extendGltfLoader);
+  const natGltf = useGLTF('/models/nat_shaded.glb', true, true, extendGltfLoader);
+  const golokGltf = useGLTF('/models/golok_machete.glb?v=2', true, true, extendGltfLoader);
   const { camera, scene, gl } = useThree();
 
   useEffect(() => {
@@ -1566,9 +1597,11 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           const cm = m.clone() as THREE.MeshStandardMaterial;
           cm.transparent = true;
           cm.depthWrite = true;
+          cm.forceSinglePass = true;
           cm.opacity = 0;
           cm.emissive = new THREE.Color('#8ec8db');
           cm.emissiveIntensity = 0.14;
+          cm.customProgramCacheKey = () => 'may_normal_moon_rim_v1';
           cm.onBeforeCompile = (shader) => {
             shader.fragmentShader = shader.fragmentShader.replace(
               '#include <dithering_fragment>',
@@ -1606,6 +1639,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           const cm = m.clone() as THREE.MeshStandardMaterial;
           cm.transparent = true;
           cm.depthWrite = true;
+          cm.forceSinglePass = true;
           cm.opacity = 0;
           cm.emissive = new THREE.Color('#f4d18c');
           cm.emissiveIntensity = 0.16;
@@ -1679,6 +1713,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     };
   }, []);
 
+  const natGroupRef = useRef<THREE.Group | null>(null);
   const mayGroupRef = useRef<THREE.Group | null>(null);
   const mayPhaseRef = useRef<'hidden' | 'peeking' | 'vanishing' | 'jumpscare' | 'climax'>('hidden');
   const caretakerLightRef = useRef<THREE.PointLight | null>(null);
@@ -1940,46 +1975,120 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     }
   }, [parts.wellChamberShell]);
 
-  // Pre-compile WebGL GPU shaders for all skinned/translucent ghost rigs on startup (behind loading/char select)
+  // Ensure Nat meshes bypass frustum culling so startup warmup uploads GPU buffers/textures before entering Prayer Room
+  useEffect(() => {
+    natGltf.scene.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        mesh.frustumCulled = false;
+        mesh.castShadow = false;
+      }
+    });
+  }, [natGltf]);
+
+  // Pre-compile WebGL GPU shaders, upload textures, and warm up VBO/VAO + driver pipelines on startup
   useEffect(() => {
     if (hasPrecompiledRef.current) return;
     hasPrecompiledRef.current = true;
+    let cancelled = false;
 
-    const mayDoorGroup = mayGroupRef.current;
-    const balWrapper = mayBalconyWrapperRef.current;
-    const balEnraged = mayBalconyEnragedGroupRef.current;
-    const balNormal = mayBalconyNormalGroupRef.current;
-    const wellMayGroup = wellMayGroupRef.current;
+    const warmup = async () => {
+      const mayDoorGroup = mayGroupRef.current;
+      const balWrapper = mayBalconyWrapperRef.current;
+      const balEnraged = mayBalconyEnragedGroupRef.current;
+      const balNormal = mayBalconyNormalGroupRef.current;
+      const wellMayGroup = wellMayGroupRef.current;
+      const natGroup = natGroupRef.current;
 
-    const prevDoorVis = mayDoorGroup?.visible ?? false;
-    const prevWrapperVis = balWrapper?.visible ?? false;
-    const prevEnragedVis = balEnraged?.visible ?? true;
-    const prevNormalVis = balNormal?.visible ?? false;
-    const prevWellMayVis = wellMayGroup?.visible ?? false;
-    const prevNormalOpacities = mayNormalRig.mats.map((e) => e.mat.opacity);
+      // 1. Pre-upload all character textures (baseColor, normal, metallicRoughness, emissive)
+      const texSet = new Set<THREE.Texture>();
+      const collectTextures = (root: THREE.Object3D | null) => {
+        if (!root) return;
+        root.traverse((obj) => {
+          const mesh = obj as THREE.Mesh;
+          if (!mesh.isMesh || !mesh.material) return;
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          for (const mat of mats) {
+            const m = mat as unknown as Record<string, unknown>;
+            for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) {
+              const t = m[key];
+              if (t && (t as THREE.Texture).isTexture) texSet.add(t as THREE.Texture);
+            }
+          }
+        });
+      };
+      collectTextures(mayRig.scene);
+      collectTextures(balconyEnragedRig.scene);
+      collectTextures(mayNormalRig.scene);
+      collectTextures(wellMayRig.scene);
+      collectTextures(natGltf.scene);
+      for (const tex of texSet) {
+        try {
+          gl.initTexture(tex);
+        } catch {}
+      }
 
-    if (mayDoorGroup) mayDoorGroup.visible = true;
-    if (balWrapper) balWrapper.visible = true;
-    if (balEnraged) balEnraged.visible = true;
-    if (balNormal) balNormal.visible = true;
-    if (wellMayGroup) wellMayGroup.visible = true;
-    for (const entry of mayNormalRig.mats) {
-      if (entry.mat.opacity <= 0) entry.mat.opacity = 0.5;
-    }
+      // 2. Temporarily make all character rigs visible for async compile + 1-frame main-target draw warmup
+      const prevDoorVis = mayDoorGroup?.visible ?? false;
+      const prevWrapperVis = balWrapper?.visible ?? false;
+      const prevEnragedVis = balEnraged?.visible ?? true;
+      const prevNormalVis = balNormal?.visible ?? false;
+      const prevWellMayVis = wellMayGroup?.visible ?? false;
+      const prevNatVis = natGroup?.visible ?? false;
+      const prevNormalOpacities = mayNormalRig.mats.map((e) => e.mat.opacity);
+      const prevWellMayOpacities = wellMayRig.mats.map((e) => e.mat.opacity);
 
-    try {
-      gl.compile(scene, camera);
-    } catch {}
+      const revealForWarmup = () => {
+        if (mayDoorGroup) mayDoorGroup.visible = true;
+        if (balWrapper) balWrapper.visible = true;
+        if (balEnraged) balEnraged.visible = true;
+        if (balNormal) balNormal.visible = true;
+        if (wellMayGroup) wellMayGroup.visible = true;
+        if (natGroup) natGroup.visible = true;
+        for (const entry of mayNormalRig.mats) {
+          if (entry.mat.opacity <= 0) entry.mat.opacity = 0.01;
+        }
+        for (const entry of wellMayRig.mats) {
+          if (entry.mat.opacity <= 0) entry.mat.opacity = 0.01;
+        }
+      };
 
-    if (mayDoorGroup) mayDoorGroup.visible = prevDoorVis;
-    if (balWrapper) balWrapper.visible = prevWrapperVis;
-    if (balEnraged) balEnraged.visible = prevEnragedVis;
-    if (balNormal) balNormal.visible = prevNormalVis;
-    if (wellMayGroup) wellMayGroup.visible = prevWellMayVis;
-    mayNormalRig.mats.forEach((entry, idx) => {
-      entry.mat.opacity = prevNormalOpacities[idx] ?? 0;
-    });
-  }, [gl, scene, camera, mayNormalRig]);
+      const restoreAfterWarmup = () => {
+        if (mayDoorGroup) mayDoorGroup.visible = prevDoorVis;
+        if (balWrapper) balWrapper.visible = prevWrapperVis;
+        if (balEnraged) balEnraged.visible = prevEnragedVis;
+        if (balNormal) balNormal.visible = prevNormalVis;
+        if (wellMayGroup) wellMayGroup.visible = prevWellMayVis;
+        if (natGroup) natGroup.visible = prevNatVis;
+        mayNormalRig.mats.forEach((entry, idx) => {
+          entry.mat.opacity = prevNormalOpacities[idx] ?? 0;
+        });
+        wellMayRig.mats.forEach((entry, idx) => {
+          entry.mat.opacity = prevWellMayOpacities[idx] ?? 0;
+        });
+      };
+
+      revealForWarmup();
+      try {
+        await gl.compileAsync(scene, camera);
+        if (!cancelled) {
+          revealForWarmup();
+          gl.render(scene, camera);
+        }
+      } catch {
+        try {
+          gl.compile(scene, camera);
+        } catch {}
+      } finally {
+        restoreAfterWarmup();
+      }
+    };
+
+    void warmup();
+    return () => {
+      cancelled = true;
+    };
+  }, [gl, scene, camera, mayRig, balconyEnragedRig, mayNormalRig, wellMayRig, natGltf]);
 
   // Explicit flat array of interactive target meshes + lightweight wall/stall occluders for fast non-recursive raycasting
   useEffect(() => {
@@ -5618,6 +5727,14 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         );
         mayGroupRef.current.rotation.y = Math.atan2(-fx, -fz);
         mayGroupRef.current.visible = true;
+        if (mayRevealLightRef.current) {
+          mayRevealLightRef.current.position.set(
+            mayGroupRef.current.position.x + 0.15,
+            mayGroupRef.current.position.y + 1.45,
+            mayGroupRef.current.position.z - 0.45
+          );
+          mayRevealLightRef.current.intensity = 0.55;
+        }
         for (const entry of mayRig.mats) {
           entry.mat.opacity = entry.baseOpacity;
         }
@@ -5647,6 +5764,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         if (jt >= 1.65) {
           mayPhaseRef.current = 'hidden';
           mayGroupRef.current.visible = false;
+          if (mayRevealLightRef.current) mayRevealLightRef.current.intensity = 0;
           mayCooldownUntilRef.current = elapsed + 45.0 + Math.random() * 15.0;
         }
       } else if (mayPhaseRef.current === 'hidden') {
@@ -5706,6 +5824,14 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
               mayFlashlightTimerRef.current = 0;
               mayVanishElapsedRef.current = 0;
               mayGroupRef.current.visible = true;
+              if (mayRevealLightRef.current) {
+                mayRevealLightRef.current.position.set(
+                  mayGroupRef.current.position.x + 0.15,
+                  mayGroupRef.current.position.y + 1.45,
+                  mayGroupRef.current.position.z - 0.45
+                );
+                mayRevealLightRef.current.intensity = 0.55;
+              }
               for (const entry of mayRig.mats) {
                 entry.mat.opacity = entry.baseOpacity;
               }
@@ -5719,6 +5845,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         if (mayResolved || !spot || (spot.id === 'room4b' && !isDoorOpen)) {
           mayPhaseRef.current = 'hidden';
           mayGroupRef.current.visible = false;
+          if (mayRevealLightRef.current) mayRevealLightRef.current.intensity = 0;
         } else {
           const distSpot = Math.hypot(
             camera.position.x - spot.headWorld[0],
@@ -5763,6 +5890,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         if (mayVanishElapsedRef.current >= 0.9) {
           mayPhaseRef.current = 'hidden';
           mayGroupRef.current.visible = false;
+          if (mayRevealLightRef.current) mayRevealLightRef.current.intensity = 0;
           const baseCd = hasTriggeredMayJumpscareRef.current ? 45.0 : 28.0;
           mayCooldownUntilRef.current = elapsed + baseCd + Math.random() * 17.0;
         }
@@ -5804,6 +5932,9 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           const faceYaw = Math.atan2(-(camera.position.x - mx), -(camera.position.z - mz));
           mayGroupRef.current.rotation.set(0, faceYaw, 0);
           mayGroupRef.current.visible = true;
+          if (mayRevealLightRef.current) {
+            mayRevealLightRef.current.position.set(mx + 0.15, 1.45, mz - 0.45);
+          }
           for (const entry of mayRig.mats) {
             entry.mat.opacity = entry.baseOpacity;
           }
@@ -5906,7 +6037,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           setClimaxDoorPassThrough(false);
           sound.playDoorSlam();
           if (mayRevealLightRef.current) {
-            mayRevealLightRef.current.intensity = 0.55;
+            mayRevealLightRef.current.intensity = 0;
           }
           if (mayGroupRef.current) {
             mayGroupRef.current.visible = false;
@@ -6267,17 +6398,27 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         />
       )}
 
-      {/* 3D Guardian Nat Manifestation above Prayer Altar */}
-      {(natSummoned || natSummonedProp || natAudienceConcluded) && (
-        <group position={[24.0, 0.65, -0.05]} rotation={[0, Math.PI, 0]} name="prayer_nat">
-          <primitive object={natGltf.scene} scale={1.15} />
-          <pointLight color="#f0c869" intensity={1.8} distance={4.5} decay={2} position={[0, 1.1, 0.4]} />
-          <mesh position={[0, 0.9, 0]} name="prayer_nat">
-            <boxGeometry args={[1.1, 2.0, 1.1]} />
-            <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-          </mesh>
-        </group>
-      )}
+      {/* 3D Guardian Nat Manifestation above Prayer Altar (always mounted to keep light/shader count constant) */}
+      <group
+        ref={natGroupRef}
+        position={[24.0, 0.65, -0.05]}
+        rotation={[0, Math.PI, 0]}
+        name="prayer_nat"
+        visible={Boolean(natSummoned || natSummonedProp || natAudienceConcluded)}
+      >
+        <primitive object={natGltf.scene} scale={1.15} />
+        <mesh position={[0, 0.9, 0]} name="prayer_nat">
+          <boxGeometry args={[1.1, 2.0, 1.1]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+        </mesh>
+      </group>
+      <pointLight
+        color="#f0c869"
+        intensity={natSummoned || natSummonedProp || natAudienceConcluded ? 1.8 : 0}
+        distance={4.5}
+        decay={2}
+        position={[24.0, 1.75, -0.45]}
+      />
 
       {/* Equipped First-Person Teak Plank Viewmodel (Stowable with H / 1) */}
       {hasStickInInventory && !isHiding && (
@@ -6612,15 +6753,15 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           )}
           <group ref={wellMayGroupRef} position={[-16.45, -8.2, -20.55]} rotation={[0, 1.15, 0]} visible={false}>
             <primitive object={wellMayRig.scene} />
-            <pointLight
-              ref={wellMayLightRef}
-              position={[0.25, 1.45, -0.25]}
-              color="#f5d28a"
-              intensity={0}
-              distance={5.5}
-              decay={1.45}
-            />
           </group>
+          <pointLight
+            ref={wellMayLightRef}
+            position={[-16.58, -6.75, -20.88]}
+            color="#f5d28a"
+            intensity={0}
+            distance={5.5}
+            decay={1.45}
+          />
           <pointLight position={[-15.6, -5.8, -21.0]} color="#6e96b3" intensity={0.45} distance={6.0} decay={1.8} />
           <pointLight position={[-7.9, -7.5, -21.0]} color="#b89868" intensity={0.32} distance={5.5} decay={1.8} />
           {parts.courtyardProps && <primitive object={parts.courtyardProps} />}
@@ -6949,28 +7090,26 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
             distance={6.5}
             decay={1.5}
           />
-          {(natSummoned || natSummonedProp || natAudienceConcluded) && (
-            <pointLight
-              position={[24.0, 1.45, 0.72]}
-              color="#79c7aa"
-              intensity={1.15}
-              distance={5.5}
-              decay={1.6}
-            />
-          )}
+          <pointLight
+            position={[24.0, 1.45, 0.72]}
+            color="#79c7aa"
+            intensity={natSummoned || natSummonedProp || natAudienceConcluded ? 1.15 : 0}
+            distance={5.5}
+            decay={1.6}
+          />
 
           {/* Enraged May Dynamic Doorway-Peeking Haunt */}
           <group ref={mayGroupRef} position={[0.36, 0.0, -2.52]} visible={false}>
             <primitive object={mayRig.scene} />
-            <pointLight
-              ref={mayRevealLightRef}
-              position={[0.15, 1.45, -0.45]}
-              color="#a6d2e6"
-              intensity={0.55}
-              distance={2.6}
-              decay={1.6}
-            />
           </group>
+          <pointLight
+            ref={mayRevealLightRef}
+            position={[0.51, 1.45, -2.97]}
+            color="#a6d2e6"
+            intensity={0}
+            distance={2.6}
+            decay={1.6}
+          />
 
           {/* Balcony Covered Structure, Vintage Bench Radio, Bulkhead Lamp & Permanently Mounted Spectral May */}
           {parts.balconyTinRoof && <primitive object={parts.balconyTinRoof} />}
@@ -6989,6 +7128,14 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
             distance={8.5}
             decay={1.45}
           />
+          <pointLight
+            ref={mayBalconyLightRef}
+            position={[29.1, 1.48, -4.1]}
+            color="#98cde0"
+            intensity={isBalconyMayRendered ? 1.45 : 0}
+            distance={4.2}
+            decay={1.5}
+          />
           <group
             ref={mayBalconyWrapperRef}
             name="balcony_may"
@@ -7006,14 +7153,6 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
               <cylinderGeometry args={[0.32, 0.32, 1.82, 8]} />
               <meshBasicMaterial transparent opacity={0} depthWrite={false} />
             </mesh>
-            <pointLight
-              ref={mayBalconyLightRef}
-              position={[-0.45, 1.48, 0.25]}
-              color="#98cde0"
-              intensity={isBalconyMayRendered ? 1.45 : 0}
-              distance={4.2}
-              decay={1.5}
-            />
           </group>
 
           {/* Hinged Room 4B Single Exit Door (North Wall, Left Hinge at [-0.45, 0, -2.5]) */}
