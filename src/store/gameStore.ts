@@ -278,7 +278,8 @@ export function chapterOneReducer(
     }
 
     case 'ADD_INVENTORY_ITEM': {
-      if (state.inventory.includes(action.payload)) return state;
+      const isStackable = action.payload === 'black_beeswax_candle';
+      if (!isStackable && state.inventory.includes(action.payload)) return state;
       const nextInv = [...state.inventory, action.payload];
       return {
         ...state,
@@ -292,7 +293,16 @@ export function chapterOneReducer(
     }
 
     case 'REMOVE_INVENTORY_ITEM': {
-      const nextInv = state.inventory.filter((item) => item !== action.payload);
+      let nextInv: string[];
+      if (action.payload === 'black_beeswax_candle') {
+        const idx = state.inventory.indexOf(action.payload);
+        nextInv =
+          idx === -1
+            ? state.inventory
+            : [...state.inventory.slice(0, idx), ...state.inventory.slice(idx + 1)];
+      } else {
+        nextInv = state.inventory.filter((item) => item !== action.payload);
+      }
       return {
         ...state,
         inventory: nextInv,

@@ -752,6 +752,17 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
     removeItem,
     advanceToChapter,
     removeInventoryItem,
+    blackCandlesCount,
+    setBlackCandlesCount,
+    locker09CandleTaken,
+    setLocker09CandleTaken,
+    locker09MatchboxTaken,
+    setLocker09MatchboxTaken,
+    caretakerCandle1Taken,
+    setCaretakerCandle1Taken,
+    caretakerCandle2Taken,
+    setCaretakerCandle2Taken,
+    altarCandlesPlaced: ctxAltarCandlesPlaced,
     resetProgress,
     resetChapterOneProgress,
     selectedMC,
@@ -1206,7 +1217,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
       setCorridorShadowScareTriggered(Boolean(save.corridorShadowScareTriggered));
       setChapter1Completed(Boolean(save.chapter1Completed));
       setNatAudienceConcluded(Boolean(save.natAudienceConcluded));
-      setRadioHasBatteries(false);
+      setRadioHasBatteries(Boolean(save.radioHasBatteries) && !(save.inventory || []).includes('battery_pair'));
       setRadioTuned(false);
       setMayResolved(Boolean(save.mayResolved));
       setKey14OnFloor(Boolean(save.key14OnFloor));
@@ -2877,6 +2888,17 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
                 document.exitPointerLock?.();
               }
               const resolve = selectedCharacter.resolveMultiplier ?? 1.0;
+              const resolvedCandlesCount = Math.max(
+                hasBlackCandlesCount,
+                blackCandlesCount,
+                inventory.filter((id) => id === 'black_beeswax_candle').length
+              );
+              const resolvedMatchesCount =
+                hasMatchesCount > 0 ? hasMatchesCount : inventory.includes('matchbox_three_stars') ? 3 : 0;
+              const resolvedCaretakerCandles = Boolean(
+                hasCaretakerCandles || (caretakerCandle1Taken && caretakerCandle2Taken)
+              );
+              const resolvedAltarPlaced = Math.max(altarCandlesPlaced, ctxAltarCandlesPlaced);
               const savedState = lockChapterOneAndSave(
                 selectedCharacter.id,
                 composure,
@@ -2891,10 +2913,10 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
                   askedNatTopics,
                   hasReadLocker32Note,
                   hasReadSandarLetters,
-                  hasCaretakerCandles,
-                  altarCandlesPlaced,
-                  hasMatchesCount,
-                  hasBlackCandlesCount,
+                  hasCaretakerCandles: resolvedCaretakerCandles,
+                  altarCandlesPlaced: resolvedAltarPlaced,
+                  hasMatchesCount: resolvedMatchesCount,
+                  hasBlackCandlesCount: resolvedCandlesCount,
                   hasBronzeBell,
                   desk4bLooted,
                 }
@@ -3856,9 +3878,21 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
           currentChapter={currentChapter}
           chapter1Completed={chapter1Completed}
           setPhase3Location={setPhase3Location}
-          hasCaretakerCandles={hasCaretakerCandles}
-          setHasCaretakerCandles={setHasCaretakerCandles}
-          setHasBlackCandlesCount={setHasBlackCandlesCount}
+          hasCaretakerCandles={
+            hasCaretakerCandles ||
+            (caretakerCandle1Taken && caretakerCandle2Taken) ||
+            inventory.filter((id) => id === 'black_beeswax_candle').length >= 3
+          }
+          setHasCaretakerCandles={(val) => {
+            setHasCaretakerCandles(val);
+            const next = typeof val === 'function' ? val(hasCaretakerCandles) : val;
+            setCaretakerCandle1Taken(next);
+            setCaretakerCandle2Taken(next);
+          }}
+          setHasBlackCandlesCount={(val) => {
+            setHasBlackCandlesCount(val);
+            setBlackCandlesCount(val);
+          }}
           setInventory={setInventory}
           hasBronzeBell={hasBronzeBell}
           setHasBronzeBell={setHasBronzeBell}
@@ -4479,11 +4513,30 @@ onTuned={() => {
             {/* ZOOM: LOCKER 09 INTERIOR */}
             {phase3Location === 'locker_09' && (
               <Locker09ZoomView
-                hasLocker09Candle={hasLocker09Candle}
-                hasLocker09Matchbox={hasLocker09Matchbox}
-                setHasLocker09Candle={setHasLocker09Candle}
-                setHasLocker09Matchbox={setHasLocker09Matchbox}
-                setHasBlackCandlesCount={setHasBlackCandlesCount}
+                hasLocker09Candle={
+                  hasLocker09Candle ||
+                  locker09CandleTaken ||
+                  inventory.filter((id) => id === 'black_beeswax_candle').length >= 3
+                }
+                hasLocker09Matchbox={
+                  hasLocker09Matchbox ||
+                  locker09MatchboxTaken ||
+                  inventory.includes('matchbox_three_stars')
+                }
+                setHasLocker09Candle={(val) => {
+                  setHasLocker09Candle(val);
+                  const next = typeof val === 'function' ? val(hasLocker09Candle) : val;
+                  setLocker09CandleTaken(next);
+                }}
+                setHasLocker09Matchbox={(val) => {
+                  setHasLocker09Matchbox(val);
+                  const next = typeof val === 'function' ? val(hasLocker09Matchbox) : val;
+                  setLocker09MatchboxTaken(next);
+                }}
+                setHasBlackCandlesCount={(val) => {
+                  setHasBlackCandlesCount(val);
+                  setBlackCandlesCount(val);
+                }}
                 setHasMatchesCount={setHasMatchesCount}
                 setInventory={setInventory}
                 setActiveMonologue={setActiveMonologue}

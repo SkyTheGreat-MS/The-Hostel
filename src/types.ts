@@ -379,6 +379,7 @@ export interface ChapterProgressSave {
   hasLocker09Matchbox?: boolean;
   hasCaretakerCandles?: boolean;
   caretakerDoorUnlocked?: boolean;
+  radioHasBatteries?: boolean;
   altarCandlesPlaced?: number;
   altarBellPlaced?: boolean;
   natSummoned?: boolean;

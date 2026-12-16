@@ -458,13 +458,12 @@ class PrologBridgeService {
     }
 
     if (trimmed === 'take_locker_09_candle') {
-      const alreadyHas =
-        this.state.inventory.includes('black_beeswax_candle') ||
-        this.inMemoryFacts.has('player_has(black_beeswax_candle)');
-      if (alreadyHas) return false;
+      const alreadyTaken = this.inMemoryFacts.has('locker_09_candle_taken');
+      if (alreadyTaken) return false;
+      this.inMemoryFacts.add('locker_09_candle_taken');
       this.inMemoryFacts.add('player_has(black_beeswax_candle)');
       this.state.inventory.push('black_beeswax_candle');
-      if (this.state.inventory.includes('matchbox_three_stars')) {
+      if (this.inMemoryFacts.has('locker_09_matchbox_taken') || this.state.inventory.includes('matchbox_three_stars')) {
         this.inMemoryFacts.add('locker_09_looted');
       }
       try {
@@ -474,13 +473,15 @@ class PrologBridgeService {
     }
 
     if (trimmed === 'take_locker_09_matchbox') {
-      const alreadyHas =
+      const alreadyTaken =
+        this.inMemoryFacts.has('locker_09_matchbox_taken') ||
         this.state.inventory.includes('matchbox_three_stars') ||
         this.inMemoryFacts.has('player_has(matchbox_three_stars)');
-      if (alreadyHas) return false;
+      if (alreadyTaken) return false;
+      this.inMemoryFacts.add('locker_09_matchbox_taken');
       this.inMemoryFacts.add('player_has(matchbox_three_stars)');
       this.state.inventory.push('matchbox_three_stars');
-      if (this.state.inventory.includes('black_beeswax_candle')) {
+      if (this.inMemoryFacts.has('locker_09_candle_taken') || this.state.inventory.includes('black_beeswax_candle')) {
         this.inMemoryFacts.add('locker_09_looted');
       }
       try {
@@ -491,6 +492,7 @@ class PrologBridgeService {
 
     if (trimmed === 'take_locker_10_batteries') {
       const alreadyHas =
+        this.inMemoryFacts.has('clue_discovered(battery_pair_acquired)') ||
         this.state.inventory.includes('battery_pair') ||
         this.inMemoryFacts.has('player_has(battery_pair)');
       if (alreadyHas) return false;

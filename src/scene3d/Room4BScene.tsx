@@ -746,6 +746,20 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     removeInventoryItem,
     blackCandlesCount,
     setBlackCandlesCount,
+    locker09CandleTaken,
+    setLocker09CandleTaken,
+    locker09MatchboxTaken,
+    setLocker09MatchboxTaken,
+    locker10BatteriesTaken,
+    setLocker10BatteriesTaken,
+    caretakerCandle1Taken,
+    setCaretakerCandle1Taken,
+    caretakerCandle2Taken,
+    setCaretakerCandle2Taken,
+    altarCandlesPlaced: placedCandlesCount,
+    setAltarCandlesPlaced: setPlacedCandlesCount,
+    altarCandlesLit: litCandlesCount,
+    setAltarCandlesLit: setLitCandlesCount,
     discoveredClues: _discoveredClues,
     addDiscoveredClue,
     desk4bLooted,
@@ -1771,11 +1785,8 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   );
   const [isBalconyDoorOpen, setIsBalconyDoorOpen] = useState(false);
   const [caretakerDoorOpen, setCaretakerDoorOpen] = useState(false);
-  const [caretakerCandle1Taken, setCaretakerCandle1Taken] = useState(false);
-  const [caretakerCandle2Taken, setCaretakerCandle2Taken] = useState(false);
-  const [locker09CandleTaken, setLocker09CandleTaken] = useState(false);
-  const [placedCandlesCount, setPlacedCandlesCount] = useState(0);
-  const [litCandlesCount, setLitCandlesCount] = useState(0);
+  const candleInventoryCount = inventory.filter((id) => id === 'black_beeswax_candle').length;
+  const effectiveBlackCandlesCount = Math.max(blackCandlesCount, candleInventoryCount);
   const [natSummoned, setNatSummoned] = useState(false);
   const altarFlameLightRef = useRef<THREE.PointLight | null>(null);
 
@@ -2402,7 +2413,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       case 'prayer_candle_1':
       case 'prayer_candle_2':
       case 'prayer_candle_3':
-        if (activeHeldItem === 'black_beeswax_candle' && blackCandlesCount > 0 && placedCandlesCount < 3) {
+        if (activeHeldItem === 'black_beeswax_candle' && effectiveBlackCandlesCount > 0 && placedCandlesCount < 3) {
           return {
             id: targetId,
             label: `[E] Place Candle (${placedCandlesCount}/3)`,
@@ -3254,7 +3265,8 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       await PrologBridge.setLocation('locker_09');
       onThoughtSubtitle(
         opening
-          ? inventory.includes('black_beeswax_candle') && inventory.includes('matchbox_three_stars')
+          ? (locker09CandleTaken || candleInventoryCount >= 3) &&
+            (locker09MatchboxTaken || inventory.includes('matchbox_three_stars'))
             ? MONOLOGUE_LINES.LOCKER_09_EMPTIED
             : '— လော့ကာ ၀၉ တံခါး ပွင့်သွားသည်... အထဲစင်ပေါ်တွင် အနက်ရောင် ပျားဖယောင်းတိုင်တစ်တိုင်နှင့် ကြယ် ၃ လုံး မီးခြစ်ဆံဗူး တင်ထားသည်။ —'
           : '— လော့ကာ ၀၉ တံခါးကို ပြန်ပိတ်လိုက်သည်။ —'
@@ -3263,10 +3275,11 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     }
 
     if (targetId === 'locker_09_candle') {
+      if (locker09CandleTaken || candleInventoryCount >= 3) return;
       const taken = await PrologBridge.queryOnce('take_locker_09_candle.');
       setLocker09CandleTaken(true);
       addInventoryItem('black_beeswax_candle');
-      setBlackCandlesCount((c) => Math.min(3, c + 1));
+      setBlackCandlesCount((c) => Math.min(3, Math.max(c, candleInventoryCount) + 1));
       sound.playItemPickup();
       if (taken) {
         onThoughtSubtitle(
@@ -3277,7 +3290,9 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     }
 
     if (targetId === 'locker_09_matchbox') {
+      if (locker09MatchboxTaken || inventory.includes('matchbox_three_stars')) return;
       const taken = await PrologBridge.queryOnce('take_locker_09_matchbox.');
+      setLocker09MatchboxTaken(true);
       addInventoryItem('matchbox_three_stars');
       sound.playPaperRustle();
       setTimeout(() => sound.playItemPickup(), 90);
@@ -3294,9 +3309,14 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       setLocker10Open(opening);
       sound.playLockerDoorOpen();
       await PrologBridge.setLocation('locker_10');
+      const batteriesAlreadyGone =
+        locker10BatteriesTaken ||
+        radioHasBatteries ||
+        discoveredClues.includes('battery_pair_acquired') ||
+        inventory.includes('battery_pair');
       onThoughtSubtitle(
         opening
-          ? inventory.includes('battery_pair')
+          ? batteriesAlreadyGone
             ? '— လော့ကာ ၁၀ တံခါး ပွင့်သွားသည်... စင်ပေါ်တွင် ဓာတုဗေဒ မှတ်စုစာအုပ်ဟောင်းတစ်အုပ်သာ ကျန်တော့သည်။ —'
             : '— လော့ကာ ၁၀ တံခါး ပွင့်သွားသည်... အထဲတွင် ဖယောင်းစက္ကူပတ် D-cell ဓာတ်ခဲ ၂ လုံးနှင့် ရေစိုနေသည့် ဓာတုဗေဒ မှတ်စုစာအုပ်တစ်အုပ် ရှိနေသည်။ —'
           : '— လော့ကာ ၁၀ တံခါးကို ပြန်ပိတ်လိုက်သည်။ —'
@@ -3305,7 +3325,16 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     }
 
     if (targetId === 'locker_10_batteries') {
+      if (
+        locker10BatteriesTaken ||
+        radioHasBatteries ||
+        discoveredClues.includes('battery_pair_acquired') ||
+        inventory.includes('battery_pair')
+      ) {
+        return;
+      }
       const taken = await PrologBridge.queryOnce('take_locker_10_batteries.');
+      setLocker10BatteriesTaken(true);
       addInventoryItem('battery_pair');
       addDiscoveredClue('battery_pair_acquired');
       sound.playPaperRustle();
@@ -3505,16 +3534,17 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     }
 
     if (targetId === 'caretaker_candle_1' || targetId === 'caretaker_candle_2') {
+      if (candleInventoryCount >= 3) return;
       if (targetId === 'caretaker_candle_1' && !caretakerCandle1Taken) {
         setCaretakerCandle1Taken(true);
         addInventoryItem('black_beeswax_candle');
-        setBlackCandlesCount((c) => Math.min(3, c + 1));
+        setBlackCandlesCount((c) => Math.min(3, Math.max(c, candleInventoryCount) + 1));
         sound.playItemCollect();
         onThoughtSubtitle('— စင်ပေါ်မှ အနက်ရောင် ပျားဖယောင်းတိုင် (၁ တိုင်) ကို ယူလိုက်သည်။ —');
       } else if (targetId === 'caretaker_candle_2' && !caretakerCandle2Taken) {
         setCaretakerCandle2Taken(true);
         addInventoryItem('black_beeswax_candle');
-        setBlackCandlesCount((c) => Math.min(3, c + 1));
+        setBlackCandlesCount((c) => Math.min(3, Math.max(c, candleInventoryCount) + 1));
         sound.playItemCollect();
         onThoughtSubtitle('— စင်ပေါ်မှ အနက်ရောင် ပျားဖယောင်းတိုင် (၁ တိုင်) ကို ယူလိုက်သည်။ —');
       }
@@ -3875,13 +3905,13 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       target === 'prayer_altar';
 
     if (activeHeldItem === 'black_beeswax_candle' && isAltarTarget) {
-      if (placedCandlesCount < 3 && blackCandlesCount > 0) {
+      if (placedCandlesCount < 3 && effectiveBlackCandlesCount > 0) {
         const nextPlaced = placedCandlesCount + 1;
-        const nextBag = Math.max(0, blackCandlesCount - 1);
+        const nextBag = Math.max(0, effectiveBlackCandlesCount - 1);
         setPlacedCandlesCount(nextPlaced);
         setBlackCandlesCount(nextBag);
+        removeInventoryItem('black_beeswax_candle');
         if (nextBag === 0) {
-          removeInventoryItem('black_beeswax_candle');
           setHeldItem(null);
         }
         await PrologBridge.queryOnce('place_altar_candle.');
@@ -6871,14 +6901,20 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           {parts.lockerPadlock32 && !locker32Unlocked && (
             <primitive object={parts.lockerPadlock32} />
           )}
-          {parts.locker09Candle && !locker09CandleTaken && (
+          {parts.locker09Candle &&
+            !locker09CandleTaken &&
+            candleInventoryCount < 3 && (
               <primitive object={parts.locker09Candle} />
             )}
           {parts.locker09Matchbox &&
+            !locker09MatchboxTaken &&
             !inventory.includes('matchbox_three_stars') && (
               <primitive object={parts.locker09Matchbox} />
             )}
           {parts.locker10Batteries &&
+            !locker10BatteriesTaken &&
+            !radioHasBatteries &&
+            !discoveredClues.includes('battery_pair_acquired') &&
             !inventory.includes('battery_pair') && (
               <primitive object={parts.locker10Batteries} />
             )}
@@ -6912,12 +6948,16 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           {parts.caretakerBronzeBell && !inventory.includes('bronze_prayer_bell') && (
             <primitive object={parts.caretakerBronzeBell} />
           )}
-          {parts.caretakerCandle1 && !caretakerCandle1Taken && (
-            <primitive object={parts.caretakerCandle1} />
-          )}
-          {parts.caretakerCandle2 && !caretakerCandle2Taken && (
-            <primitive object={parts.caretakerCandle2} />
-          )}
+          {parts.caretakerCandle1 &&
+            !caretakerCandle1Taken &&
+            candleInventoryCount < 3 && (
+              <primitive object={parts.caretakerCandle1} />
+            )}
+          {parts.caretakerCandle2 &&
+            !caretakerCandle2Taken &&
+            candleInventoryCount < 3 && (
+              <primitive object={parts.caretakerCandle2} />
+            )}
           <pointLight
             ref={caretakerLightRef}
             position={[19.2, 2.22, -7.1]}

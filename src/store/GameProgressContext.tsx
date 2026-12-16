@@ -38,6 +38,20 @@ export interface GameProgressContextType {
   setInventory: (val: string[] | ((prev: string[]) => string[])) => void;
   blackCandlesCount: number;
   setBlackCandlesCount: (val: number | ((prev: number) => number)) => void;
+  locker09CandleTaken: boolean;
+  setLocker09CandleTaken: (val: boolean | ((prev: boolean) => boolean)) => void;
+  locker09MatchboxTaken: boolean;
+  setLocker09MatchboxTaken: (val: boolean | ((prev: boolean) => boolean)) => void;
+  locker10BatteriesTaken: boolean;
+  setLocker10BatteriesTaken: (val: boolean | ((prev: boolean) => boolean)) => void;
+  caretakerCandle1Taken: boolean;
+  setCaretakerCandle1Taken: (val: boolean | ((prev: boolean) => boolean)) => void;
+  caretakerCandle2Taken: boolean;
+  setCaretakerCandle2Taken: (val: boolean | ((prev: boolean) => boolean)) => void;
+  altarCandlesPlaced: number;
+  setAltarCandlesPlaced: (val: number | ((prev: number) => number)) => void;
+  altarCandlesLit: number;
+  setAltarCandlesLit: (val: number | ((prev: number) => number)) => void;
   is3DMode: boolean;
   setIs3DMode: (val: boolean | ((prev: boolean) => boolean)) => void;
   activeInspectSubScene: Room4BSubScene;
@@ -131,6 +145,16 @@ export interface GameProgressContextType {
 }
 
 const STORAGE_KEY = 'spirits_labyrinth_progress_v1';
+const STACKABLE_ITEMS = new Set(['black_beeswax_candle']);
+
+function readSavedJson(key: string): Record<string, any> | null {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
 const GameProgressContext = createContext<GameProgressContextType | null>(null);
 
@@ -375,18 +399,74 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
   const [activeInspectSubScene, setActiveInspectSubScene] = useState<Room4BSubScene>('main');
   const [selectedInventoryItem, setSelectedInventoryItem] = useState<string | null>(null);
   const [blackCandlesCount, setBlackCandlesCount] = useState<number>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (typeof parsed.blackCandlesCount === 'number') return parsed.blackCandlesCount;
-      }
-      const active = localStorage.getItem('spirits_labyrinth_active_save');
-      if (active) {
-        const parsedAct = JSON.parse(active);
-        if (typeof parsedAct.hasBlackCandlesCount === 'number') return parsedAct.hasBlackCandlesCount;
-      }
-    } catch {}
+    const parsed = readSavedJson(STORAGE_KEY);
+    if (parsed && typeof parsed.blackCandlesCount === 'number') return parsed.blackCandlesCount;
+    const active = readSavedJson('spirits_labyrinth_active_save');
+    if (active && typeof active.hasBlackCandlesCount === 'number') return active.hasBlackCandlesCount;
+    return 0;
+  });
+
+  const [locker09CandleTaken, setLocker09CandleTaken] = useState<boolean>(() => {
+    const parsed = readSavedJson(STORAGE_KEY);
+    if (parsed && typeof parsed.locker09CandleTaken === 'boolean') return parsed.locker09CandleTaken;
+    const active = readSavedJson('spirits_labyrinth_active_save');
+    if (active && typeof active.hasLocker09Candle === 'boolean') return active.hasLocker09Candle;
+    return false;
+  });
+
+  const [locker09MatchboxTaken, setLocker09MatchboxTaken] = useState<boolean>(() => {
+    const parsed = readSavedJson(STORAGE_KEY);
+    if (parsed && typeof parsed.locker09MatchboxTaken === 'boolean') return parsed.locker09MatchboxTaken;
+    const active = readSavedJson('spirits_labyrinth_active_save');
+    if (active) {
+      if (typeof active.hasLocker09Matchbox === 'boolean') return active.hasLocker09Matchbox;
+      if (Array.isArray(active.inventory) && active.inventory.includes('matchbox_three_stars')) return true;
+    }
+    return false;
+  });
+
+  const [locker10BatteriesTaken, setLocker10BatteriesTaken] = useState<boolean>(() => {
+    const parsed = readSavedJson(STORAGE_KEY);
+    if (parsed && typeof parsed.locker10BatteriesTaken === 'boolean') return parsed.locker10BatteriesTaken;
+    if (parsed && Array.isArray(parsed.discoveredClues) && parsed.discoveredClues.includes('battery_pair_acquired')) return true;
+    const active = readSavedJson('spirits_labyrinth_active_save');
+    if (active) {
+      if (active.radioHasBatteries) return true;
+      if (Array.isArray(active.discoveredClues) && active.discoveredClues.includes('battery_pair_acquired')) return true;
+      if (Array.isArray(active.inventory) && active.inventory.includes('battery_pair')) return true;
+    }
+    return false;
+  });
+
+  const [caretakerCandle1Taken, setCaretakerCandle1Taken] = useState<boolean>(() => {
+    const parsed = readSavedJson(STORAGE_KEY);
+    if (parsed && typeof parsed.caretakerCandle1Taken === 'boolean') return parsed.caretakerCandle1Taken;
+    const active = readSavedJson('spirits_labyrinth_active_save');
+    if (active && typeof active.hasCaretakerCandles === 'boolean') return active.hasCaretakerCandles;
+    return false;
+  });
+
+  const [caretakerCandle2Taken, setCaretakerCandle2Taken] = useState<boolean>(() => {
+    const parsed = readSavedJson(STORAGE_KEY);
+    if (parsed && typeof parsed.caretakerCandle2Taken === 'boolean') return parsed.caretakerCandle2Taken;
+    const active = readSavedJson('spirits_labyrinth_active_save');
+    if (active && typeof active.hasCaretakerCandles === 'boolean') return active.hasCaretakerCandles;
+    return false;
+  });
+
+  const [altarCandlesPlaced, setAltarCandlesPlaced] = useState<number>(() => {
+    const parsed = readSavedJson(STORAGE_KEY);
+    if (parsed && typeof parsed.altarCandlesPlaced === 'number') return parsed.altarCandlesPlaced;
+    const active = readSavedJson('spirits_labyrinth_active_save');
+    if (active && typeof active.altarCandlesPlaced === 'number') return active.altarCandlesPlaced;
+    return 0;
+  });
+
+  const [altarCandlesLit, setAltarCandlesLit] = useState<number>(() => {
+    const parsed = readSavedJson(STORAGE_KEY);
+    if (parsed && typeof parsed.altarCandlesLit === 'number') return parsed.altarCandlesLit;
+    const active = readSavedJson('spirits_labyrinth_active_save');
+    if (active && typeof active.altarCandlesLit === 'number') return active.altarCandlesLit;
     return 0;
   });
   const [is3DMode, setIs3DModeState] = useState<boolean>(() => {
@@ -986,6 +1066,13 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
           discoveredClues,
           inventory,
           blackCandlesCount,
+          locker09CandleTaken,
+          locker09MatchboxTaken,
+          locker10BatteriesTaken,
+          caretakerCandle1Taken,
+          caretakerCandle2Taken,
+          altarCandlesPlaced,
+          altarCandlesLit,
           deskMugMoved,
           desk4bLooted,
           mayResolved,
@@ -1032,6 +1119,13 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
     discoveredClues,
     inventory,
     blackCandlesCount,
+    locker09CandleTaken,
+    locker09MatchboxTaken,
+    locker10BatteriesTaken,
+    caretakerCandle1Taken,
+    caretakerCandle2Taken,
+    altarCandlesPlaced,
+    altarCandlesLit,
     deskMugMoved,
     desk4bLooted,
     mayResolved,
@@ -1101,6 +1195,13 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setDiscoveredClues([]);
     setInventory([]);
     setBlackCandlesCount(0);
+    setLocker09CandleTaken(false);
+    setLocker09MatchboxTaken(false);
+    setLocker10BatteriesTaken(false);
+    setCaretakerCandle1Taken(false);
+    setCaretakerCandle2Taken(false);
+    setAltarCandlesPlaced(0);
+    setAltarCandlesLit(0);
     setActiveInspectSubScene('main');
     setSelectedInventoryItem(null);
     setDeskMugMoved(false);
@@ -1164,6 +1265,13 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
     setDiscoveredClues([]);
     setInventory([]);
     setBlackCandlesCount(0);
+    setLocker09CandleTaken(false);
+    setLocker09MatchboxTaken(false);
+    setLocker10BatteriesTaken(false);
+    setCaretakerCandle1Taken(false);
+    setCaretakerCandle2Taken(false);
+    setAltarCandlesPlaced(0);
+    setAltarCandlesLit(0);
     setActiveInspectSubScene('main');
     setSelectedInventoryItem(null);
     setDeskMugMoved(false);
@@ -1256,10 +1364,13 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const addInventoryItem = (itemId: string) => {
     setInventory((prev) => {
-      if (!prev.includes(itemId)) {
-        try {
-          PrologBridge.queryOnce(`assertz(player_has(${itemId}))`);
-        } catch {}
+      const alreadyHas = prev.includes(itemId);
+      if (!alreadyHas || STACKABLE_ITEMS.has(itemId)) {
+        if (!alreadyHas) {
+          try {
+            PrologBridge.queryOnce(`assertz(player_has(${itemId}))`);
+          } catch {}
+        }
         return [...prev, itemId];
       }
       return prev;
@@ -1267,10 +1378,22 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
   };
 
   const removeInventoryItem = (itemId: string) => {
-    try {
-      PrologBridge.queryOnce(`retractall(player_has(${itemId}))`);
-    } catch {}
-    setInventory((prev) => prev.filter((i) => i !== itemId));
+    setInventory((prev) => {
+      let nextInv: string[];
+      if (STACKABLE_ITEMS.has(itemId)) {
+        const idx = prev.indexOf(itemId);
+        if (idx === -1) return prev;
+        nextInv = [...prev.slice(0, idx), ...prev.slice(idx + 1)];
+      } else {
+        nextInv = prev.filter((i) => i !== itemId);
+      }
+      if (!nextInv.includes(itemId)) {
+        try {
+          PrologBridge.queryOnce(`retractall(player_has(${itemId}))`);
+        } catch {}
+      }
+      return nextInv;
+    });
   };
 
   const hasInventoryItem = (itemId: string): boolean => {
@@ -1336,6 +1459,20 @@ export const GameProgressProvider: React.FC<{ children: React.ReactNode }> = ({ 
         hasInventoryItem,
         blackCandlesCount,
         setBlackCandlesCount,
+        locker09CandleTaken,
+        setLocker09CandleTaken,
+        locker09MatchboxTaken,
+        setLocker09MatchboxTaken,
+        locker10BatteriesTaken,
+        setLocker10BatteriesTaken,
+        caretakerCandle1Taken,
+        setCaretakerCandle1Taken,
+        caretakerCandle2Taken,
+        setCaretakerCandle2Taken,
+        altarCandlesPlaced,
+        setAltarCandlesPlaced,
+        altarCandlesLit,
+        setAltarCandlesLit,
         is3DMode,
         setIs3DMode,
         activeInspectSubScene,
@@ -1457,6 +1594,20 @@ export function useGameStore() {
       hasInventoryItem: (_itemId: string) => false,
       blackCandlesCount: 0,
       setBlackCandlesCount: (_val: number | ((prev: number) => number)) => {},
+      locker09CandleTaken: false,
+      setLocker09CandleTaken: (_val: boolean | ((prev: boolean) => boolean)) => {},
+      locker09MatchboxTaken: false,
+      setLocker09MatchboxTaken: (_val: boolean | ((prev: boolean) => boolean)) => {},
+      locker10BatteriesTaken: false,
+      setLocker10BatteriesTaken: (_val: boolean | ((prev: boolean) => boolean)) => {},
+      caretakerCandle1Taken: false,
+      setCaretakerCandle1Taken: (_val: boolean | ((prev: boolean) => boolean)) => {},
+      caretakerCandle2Taken: false,
+      setCaretakerCandle2Taken: (_val: boolean | ((prev: boolean) => boolean)) => {},
+      altarCandlesPlaced: 0,
+      setAltarCandlesPlaced: (_val: number | ((prev: number) => number)) => {},
+      altarCandlesLit: 0,
+      setAltarCandlesLit: (_val: number | ((prev: number) => number)) => {},
       is3DMode: false,
       setIs3DMode: (_val: boolean | ((prev: boolean) => boolean)) => {},
       locker14Unlocked: false,
