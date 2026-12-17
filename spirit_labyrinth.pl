@@ -1,720 +1,1261 @@
-:- module(spirit_labyrinth, [
-    % Game State & Lifecycle Predicates
-    reset_game/0,
-    select_character/1,
-    explore/1,
-    accuse/3,
-    perform_rite/1,
-    resolve_ending/1,
-    get_game_state/1,
-    run_tests/0,
-
-    % Core Mechanic Predicates
-    consume_turn/1,
-    apply_composure_damage/2,
-    modify_grief/1,
-    check_fail_conditions/0,
-    deduce_guardian_pair/2,
-    decode_riddle/2,
-    pair_trusted_fact/2,
-
-    % State & Knowledge Facts (Inspectable over HTTP/JSON API)
-    chapter/1,
-    exploration_count/1,
+:- module(game_kb, [
+    init_game_state/0,
+    current_location/1,
+    inventory/1,
+    has_item/1,
+    clue_discovered/1,
+    door_state/2,
+    composure/1,
     time_remaining/1,
+    move_to/1,
+    pickup_item/1,
+    inspect_target/2,
+    unlock_exit_door/0,
+    deduct_composure/1,
+    restart_chapter_one/0,
+    unlock_caretaker_office/1,
+    perform_nat_awakening/0,
+    caretaker_door/1,
+    chapter_1_completed/0,
+    unlocked_location/1,
+    altar_candle_count/1,
+    altar_bell_placed/1,
+    nat_summoned/1,
+    chapter/1,
+    % Chapter 2 Phase 1 Interrogation & Law of Reality exports
+    topic_unlocked/1,
+    topic_exhausted/1,
+    nat_persistent_state/1,
+    unlock_topic_by_clue/2,
+    evaluate_nat_query/3,
+    nat_topic_meta/3,
+    nat_knows/3,
+    query_nat_about/3,
+    query_nat/3,
+    inquiry_count/1,
+    apply_inquiry_strain/0,
+    increment_inquiry_counter/0,
+    nat_summoned/0,
+    nat_consulted/0,
+    nat_inquiry_made/1,
+    learned_clue/1,
+    taboo_triggered/1,
+    deduction_unlocked/1,
+    nat_statement/4,
+    ask_nat/3,
+    conclude_nat_audience/0,
+    nat_audience_concluded/0,
+    check_deductions/0,
+    detect_key_deceit/0,
+    detect_pacification_method/0,
+    apply_composure_damage/2,
+    advance_chapter_phase/2,
+    chapter_phase/2,
+    % Chapter 2 Caretaker Room Blackout & Quickslot Inventory exports
+    caretaker_power_killed/0,
+    caretaker_spectral_climax/0,
+    trigger_caretaker_climax/0,
+    can_perform_altar_rite/0,
+    room_state/2,
+    inspect_location/2,
+    get_quickslot_inventory/1,
+    player_has/1,
+    prefix_up_to/3,
+    item_display_meta/3,
+    get_player_inventory_labels/1,
+    scene_background/2,
+    % Section 8: Investigator Tension/Resolve & Time Bank Rollover exports
+    selected_investigator/1,
+    investigator_stat/3,
+    current_chapter/1,
+    player_time_remaining/1,
     player_composure/1,
-    mama_may_grief/1,
-    selected_mc/1,
-    composure_state/1,
-    game_over/1,
-    discovered_clue/1,
-    decoded_cipher/1,
-    deduced_choice/2,
-    used_unverified_claim/2,
-    decode_choice/2,
-    correct_decode/2,
-    trusted_fact/2,
-    misread_fact/2,
-    rite_performed/1,
-    final_accusation/3,
-    ending_reached/1,
-
-    % Static Entities & Rules
-    mc/4,
-    fear_multiplier/3,
-    hostel_location/4,
-    clue_data/4,
-    hint_pair/3,
-    true_index/2,
-    victim_utterance/3,
-    decode_options/2,
-    spirit_fact/2
+    init_investigation/1,
+    advance_chapter_with_rollover/1,
+    apply_fear_shock/1,
+    apply_relief_recovery/1,
+    % Section 9: Caretaker Mechanical Padlock & Nat Dialogue Step exports
+    caretaker_latch_unlocked/0,
+    nat_dialogue_step/1,
+    attempt_caretaker_combination/1,
+    advance_nat_dialogue/0,
+    % Section 10: Chapter 2 Caretaker Return & Movement exports
+    path/2,
+    leave_caretaker_office/0,
+    % Section 11: Room 4B Desk Letter Loot Chain & Balcony Handover
+    desk_4b_looted/0,
+    take_desk_letter/0,
+    may_accepts_handover/0,
+    may_resolved/0,
+    handover_letter/0,
+    pickup_key_14/0,
+    floor_has/1,
+    % Section 12: Locker 14 Padlock & Interior
+    locker_unlocked/1,
+    unlock_locker_14/0,
+    % Section 13: Stairway Exit Accordion Gate & Chapter 3 Escape
+    stairway_gate_unlocked/0,
+    escaped_interior/0,
+    unlock_stairway_gate/0,
+    % Section 14: Chapter 3 Courtyard & Garage Topology, State & Items
+    garage_drained/0,
+    drain_garage/0,
+    take_garage_item/1,
+    can_take_garage_item/1,
+    take_locker_tape/0,
+    can_take_locker_item/1,
+    take_stairway_key/0,
+    % Section 15: Chapter 3 Banyan Wellhead Rigging & Well Descent
+    well_roots_severed/0,
+    well_pulley_rigged/0,
+    well_rope_rigged/0,
+    well_descent_ready/0,
+    cut_banyan_roots/0,
+    mount_well_pulley/0,
+    rig_well_rope/0,
+    descend_into_well/0,
+    % Section 16: Chapter 3 Well Interior Cassette Puzzle & Conduit Unlock
+    cassette_inserted/0,
+    cassette_played/0,
+    conduit_unlocked/0,
+    insert_cassette_tape/0,
+    play_cassette_tape/0,
+    unlock_storm_conduit/0,
+    chapter3_completed/0
 ]).
 
-/** <module> Hostel 1998: Spirit Labyrinth - Core Prolog Logic Engine
- *
- * Backend Prolog knowledge base and rule evaluation engine for THE SPIRIT'S LABYRINTH.
- * 
- * Individual predicates are exposed for decoupled execution via local HTTP/JSON API
- * and TypeScript bindings. The monolithic terminal loop has been retired to dev_terminal_test.pl.
- *
- * PREMISE:
- * Six college friends perform a nat-calling ritual that summons Mama May,
- * a woman murdered in the hostel in 1998. When the ritual glass shatters,
- * the selected Main Character (MC) falls unconscious and is trapped ALONE
- * in the 1998 temporal echo of the hostel.
- *
- * Ground Truth:
- * - Victim: Mama May
- * - Killer: Sandar (Mama May's roommate)
- * - Cause: Strangled
- * - Location: Old Dried Well
- * - Red Herring Suspect: Ko Zaw (Boyfriend - innocent)
- * - Twist Connection: Aye Aye (2026 friend) is Sandar's niece.
- */
+:- dynamic current_location/1.
+:- dynamic inventory/1.
+:- dynamic clue_discovered/1.
+:- dynamic door_state/2.
+:- dynamic composure/1.
+:- dynamic time_remaining/1.
+:- dynamic subscene_state/2.
+:- dynamic caretaker_door/1.
+:- dynamic altar_candle_count/1.
+:- dynamic altar_bell_placed/1.
+:- dynamic nat_summoned/1.
+:- dynamic chapter/1.
+:- dynamic chapter_phase/2.
+:- dynamic locker_unlocked/1.
+:- dynamic stairway_gate_unlocked/0.
+:- dynamic escaped_interior/0.
+:- dynamic chapter_1_completed/0.
+:- dynamic chapter3_completed/0.
+:- dynamic unlocked_location/1.
 
-:- use_module(library(plunit)).
+% Chapter 2 Guardian Nat Interrogation & Law of Reality Dynamic State
+:- dynamic topic_unlocked/1.
+:- dynamic topic_exhausted/1.
+:- dynamic nat_persistent_state/1.
+:- dynamic nat_knows/3.
+:- dynamic nat_summoned/0.
+:- dynamic nat_consulted/0.
+:- dynamic nat_audience_concluded/0.
+:- dynamic nat_inquiry_made/1.
+:- dynamic learned_clue/1.
+:- dynamic taboo_triggered/1.
+:- dynamic deduction_unlocked/1.
+:- dynamic inquiry_count/1.
 
-/* ==========================================================================
-   DYNAMIC STATE DECLARATIONS
-   ========================================================================== */
+% Chapter 2 Caretaker Blackout & Inventory Dynamic State
+:- dynamic caretaker_power_killed/0.
+:- dynamic caretaker_spectral_climax/0.
+:- dynamic room_state/2.
+:- dynamic player_has/1.
 
-:- dynamic chapter/1.                % Active chapter number (default: 1)
-:- dynamic exploration_count/1.      % Number of wander choices in Chapter 1 (default: 0)
-:- dynamic time_remaining/1.          % Turns left before 2026 anchor fades (default: 20)
-:- dynamic player_composure/1.        % Composure percentage (0-100, default: 100)
-:- dynamic mama_may_grief/1.          % Grief level (0-100, default: 50)
-:- dynamic selected_mc/1.             % Chosen character id
-:- dynamic composure_state/1.         % normal, shaken (<=70), panicking (<=40), broken (<=0)
-:- dynamic game_over/1.               % time_expired, composure_zero, grief_overflow, resolved(Ending)
+% Investigator Tension & Resolve, Time Bank, and Dynamic Vitals
+:- dynamic selected_investigator/1.
+:- dynamic investigator_stat/3.
+:- dynamic current_chapter/1.
+:- dynamic player_time_remaining/1.
+:- dynamic player_composure/1.
 
-% Clue & Investigation State
-:- dynamic discovered_clue/1.         % clue id
-:- dynamic decoded_cipher/1.          % cipher id
-:- dynamic deduced_choice/2.          % deduced_choice(PairId, ChosenIndex)
-:- dynamic used_unverified_claim/2.   % used_unverified_claim(PairId, Statement)
-:- dynamic decode_choice/2.           % decode_choice(Topic, Meaning)
-:- dynamic correct_decode/2.          % correct_decode(Topic, Meaning)
-:- dynamic trusted_fact/2.            % trusted_fact(Topic, Meaning)
-:- dynamic misread_fact/2.            % misread_fact(Topic, WrongMeaning)
-:- dynamic rite_performed/1.          % yes / no
-:- dynamic final_accusation/3.        % final_accusation(Killer, Cause, Location)
-:- dynamic ending_reached/1.          % Final resolved ending symbol
+% Caretaker Mechanical Latch & Nat Dialogue Step Tracking
+:- dynamic caretaker_latch_unlocked/0.
+:- dynamic nat_dialogue_step/1.
 
-/* ==========================================================================
-   GROUND TRUTH FACTS & ENTITIES
-   ========================================================================== */
+% Room 4B Desk Letter Loot Chain State & Balcony May Handover
+:- dynamic desk_4b_looted/0.
+:- dynamic may_resolved/0.
+:- dynamic floor_has/1.
 
-spirit_fact(victim_name, mama_may).
-spirit_fact(true_killer, sandar).              % Mama May's roommate
-spirit_fact(true_cause, strangled).
-spirit_fact(true_body_location, dried_well).
-spirit_fact(red_herring_suspect, ko_zaw).      % Mama May's boyfriend — innocent
-spirit_fact(secret_connection, aye_aye, sandar). % Aye Aye is Sandar's niece — twist
+% Locker 14 Padlock & Interior Dynamic State
+:- dynamic locker_unlocked/1.
+:- dynamic locker_14_looted/0.
 
-is_victim(mama_may).
-is_other_nat(hostel_guardian).
+% Chapter 3 Courtyard & Garage Dynamic State
+:- dynamic garage_drained/0.
 
-/* ==========================================================================
-   MC ARCHETYPES & FEAR MULTIPLIERS
-   ========================================================================== */
+% Chapter 3 Banyan Wellhead Rigging Dynamic State
+:- dynamic well_roots_severed/0.
+:- dynamic well_pulley_rigged/0.
+:- dynamic well_rope_rigged/0.
 
-% mc(Id, Name, ArchetypeTag, Description)
-mc(thazin,    'Thazin',    'Skeptic',    'Calculates probability, struggles when confronted by supernatural manifestations.').
-mc(min_khant, 'Min Khant', 'Protector',  'Steadfast against physical danger, vulnerable to betrayal and moral dread.').
-mc(htet,      'Htet',      'Archivist',  'Keen eye for documents and ciphers, physically frail in tense confrontations.').
-mc(aye_aye,   'Aye Aye',   'Kin-Bound',  'Deeply attuned to emotional resonance, carrying unseen familial ties to 1998.').
-mc(kyaw_swar, 'Kyaw Swar', 'Daredevil',  'Bold and impulsive, quick to act but easily unhinged by quiet psychological torment.').
-mc(su_su,     'Su Su',     'Intuitive',  'Spiritually receptive, hears spirit whispers clearly but bears high mental fatigue.').
+% Chapter 3 Well Interior Dynamic State
+:- dynamic cassette_inserted/0.
+:- dynamic cassette_played/0.
+:- dynamic conduit_unlocked/0.
 
-% fear_multiplier(MC_Id, TriggerType, Multiplier)
-% Triggers: supernatural_direct, physical_threat, betrayal
-fear_multiplier(thazin,    supernatural_direct, 1.5).
-fear_multiplier(thazin,    physical_threat,     0.8).
-fear_multiplier(thazin,    betrayal,            1.0).
+% Top-level defaults for interactive evaluation & bridge queries
+:- assertz(nat_persistent_state(dormant)).
+:- assertz(composure(100)).
+:- assertz(current_location(room_4b_main)).
+:- assertz(chapter(1)).
+:- assertz(chapter_phase(1, 1)).
+:- assertz(current_chapter(1)).
+:- assertz(time_remaining(600)).
+:- assertz(player_composure(100)).
+:- assertz(player_time_remaining(600)).
+:- assertz(door_state(room_4b_door, locked)).
+:- assertz(door_state(stairwell_exit_gate, locked)).
+:- assertz(caretaker_door(locked)).
+:- assertz(nat_dialogue_step(1)).
+:- assertz(inquiry_count(0)).
 
-fear_multiplier(min_khant, supernatural_direct, 1.0).
-fear_multiplier(min_khant, physical_threat,     0.6).
-fear_multiplier(min_khant, betrayal,            1.5).
+% ==============================================================================
+% 1. WORLD TOPOLOGY (Phase 1, 2, and 3 Navigation Graph)
+% ==============================================================================
 
-fear_multiplier(htet,      supernatural_direct, 0.9).
-fear_multiplier(htet,      physical_threat,     1.4).
-fear_multiplier(htet,      betrayal,            0.8).
+% Room 4B Interior Locations
+location(room_4b_main).
+location(room_4b_desk).
+location(room_4b_wardrobe_footing).
+location(room_4b_door).
 
-fear_multiplier(aye_aye,   supernatural_direct, 1.4).
-fear_multiplier(aye_aye,   physical_threat,     1.2).
-fear_multiplier(aye_aye,   betrayal,            1.5).
+% Pathway 326 & West Wing Locations
+location(pathway_326_threshold).
+location(west_split_landing).
+location(stairwell_gate).
+location(washroom_main).
+location(washroom_basin).
+location(washroom_stall).
+location(washroom_rope).
+location(washroom_mirror).
 
-fear_multiplier(kyaw_swar, supernatural_direct, 1.2).
-fear_multiplier(kyaw_swar, physical_threat,     0.7).
-fear_multiplier(kyaw_swar, betrayal,            1.1).
+% East Wing Locations
+location(east_fork).
+location(lockers_main).
+location(locker_32).
+location(locker_09).
+location(locker_14).
+location(locker_spider).
+location(caretaker_door_keypad).
+location(caretaker_office_main).
+location(prayer_room_main).
+location(prayer_altar).
+location(balcony_326).
+location(balcony).
 
-fear_multiplier(su_su,     supernatural_direct, 0.7).
-fear_multiplier(su_su,     physical_threat,     1.4).
-fear_multiplier(su_su,     betrayal,            1.2).
+% Chapter 3 Exterior & Garage Locations
+location(hostel_outer_grounds).
+location(compound_iron_gate).
+location(garage_subterranean).
+location(banyan_wellhead).
+location(locker_14_interior).
+location(well_interior_deep).
+location(room_101_seance_flashback).
 
-/* ==========================================================================
-   DISCOVERABLE CLUES IN 1998 HOSTEL
-   ========================================================================== */
+% Bidirectional and Directional Passages
+connected(room_4b_main, room_4b_desk).
+connected(room_4b_desk, room_4b_main).
 
-% location(Id, Name, Description, TurnCost)
-hostel_location(dorm_room_4b,      'Dormitory Room 4B',         'Mama May and Sandar shared quarters in 1998.', 2).
-hostel_location(hostel_laundry,    'Basement Laundry Basin',    'Smells of stale soap, lye, and stagnant puddle water.', 2).
-hostel_location(caretaker_office,  'Caretaker Old Office',      'Dusty shelves, rusted keyrings, and locked wooden chests.', 2).
-hostel_location(courtyard_shrine,  'Courtyard Nat Shrine',      'A weather-beaten wooden shrine facing an overgrown dried stone well.', 2).
-hostel_location(common_hall,       'Hostel Common Hallway',     'Notice boards from 1998 with student logs and torn posters.', 1).
+connected(room_4b_main, room_4b_wardrobe_footing).
+connected(room_4b_wardrobe_footing, room_4b_main).
 
-% clue_data(ClueId, LocationId, Title, Details)
-clue_data(diary_page, dorm_room_4b,
-    'Torn Diary Page (Aug 1998)',
-    'A handwritten entry by Mama May: "Ko Zaw yelled at the tea shop today when I wore magenta. He passionately detests the color pink—he says it makes him physically ill."').
+connected(room_4b_main, room_4b_door).
+connected(room_4b_door, room_4b_main).
 
-clue_data(pink_shirt, hostel_laundry,
-    'Stained Pink Silk Longyi & Blouse',
-    'Found buried beneath lye powder in laundry vat #3. Faint blood traces linger on the cuffs. The size tag matches a woman of Sandar\'s build.').
+% Exiting Room 4B into Pathway 326 (Requires unlocked door)
+can_traverse(room_4b_main, pathway_326_threshold) :-
+    door_state(room_4b_door, unlocked).
 
-clue_data(caesar_chest, caretaker_office,
-    'Iron-Banded Box with Caesar Cipher',
-    'A locked lockbox inscribed with shifted Burmese script: "VHFUHW: 5000 NBDWV SDLG WR VHDO WKH GULHG ZHOO DQG EXUB WKH ERGB (Shift 3)". Decoded receipt: 5,000 kyats paid by Room 4B tenant (Sandar) to caretaker to seal dried well.').
+% Re-entering Room 4B from Hallway Threshold
+can_traverse(pathway_326_threshold, room_4b_main) :-
+    door_state(room_4b_door, unlocked).
 
-clue_data(broken_rosary, courtyard_shrine,
-    'Shattered Bodhi Prayer Beads',
-    'Scattered wooden beads coated in red wax. A devotional item left by frightened students in 1998. (Pure red herring with no investigative payoff).').
+% Pathway 326 Split Navigation
+can_traverse(pathway_326_threshold, west_split_landing).
+can_traverse(west_split_landing, pathway_326_threshold).
 
-clue_data(room_4b_log, common_hall,
-    '1998 Residence Roster Log',
-    'Official hostel ledger recording that Mama May and Sandar were close friends and roommates. Notations describe Sandar frequently braiding Mama May\'s hair before night assemblies.').
+% Split Landing Branches (Left = Washroom, Right = Stairs Down)
+can_traverse(west_split_landing, washroom_main).
+can_traverse(washroom_main, west_split_landing).
 
-clue_data(antique_locket, dorm_room_4b,
-    'Silver Filigree Locket',
-    'Concealed behind loose teak baseboard. Contains a photo of Sandar holding an infant: "For Aunt Sandar, from Aye Aye\'s mother, July 1998." (Secret connection to 2026 friend Aye Aye).').
+can_traverse(west_split_landing, stairwell_gate).
+can_traverse(stairwell_gate, west_split_landing).
 
-clue_data(glitch_body_glimpse, common_hall,
-    'Glitching Spectral Silhouette',
-    'A fleeting manifestation of Mama May\'s restless spirit glitching between 1998 and 2026 before dissolving into mist near the corridor.').
+% Washroom Sub-Scene Navigation
+can_traverse(washroom_main, washroom_basin).
+can_traverse(washroom_basin, washroom_main).
 
-% Semantic relationships
-clue_points_to(diary_page, ko_zaw_hates_pink).
-clue_points_to(pink_shirt, killer_wore_pink).
-clue_points_to(caesar_chest, sandar_bribed_to_seal_well).
-clue_points_to(broken_rosary, red_herring_no_payoff).
-clue_points_to(room_4b_log, sandar_braided_hair).
-clue_points_to(antique_locket, aye_aye_kin_of_killer).
-clue_points_to(glitch_body_glimpse, shadow_event_manifestation).
+can_traverse(washroom_main, washroom_stall).
+can_traverse(washroom_stall, washroom_main).
 
-/* ==========================================================================
-   THE GUARDIAN'S PAIRED HINTS (IDENTIFY + DECODE SYSTEM, PART 1)
-   ========================================================================== */
+can_traverse(washroom_main, washroom_rope).
+can_traverse(washroom_rope, washroom_main).
 
-/**
- * The Hostel Guardian Nat speaks in PAIRS where EXACTLY ONE is true.
- * Testing the MC's discernment against physical evidence.
- */
-hint_pair(1,
-    'Ko Zaw killed her in a fit of jealous fury.',
-    'The pink shirt found in the laundry belongs to the killer.').
-true_index(1, 2). % Pink shirt is true. Combined with diary (Ko Zaw hates pink), disproves Ko Zaw.
+can_traverse(washroom_main, washroom_mirror).
+can_traverse(washroom_mirror, washroom_main).
 
-hint_pair(2,
-    'Her body was dropped down into the old dried courtyard well.',
-    'Her body rests beneath the roots of the ancient mango tree.').
-true_index(2, 1). % Well is true.
+% East Wing Fork Navigation
+can_traverse(pathway_326_threshold, east_fork).
+can_traverse(east_fork, pathway_326_threshold).
 
-hint_pair(3,
-    'She met her end by a silver hairpin driven into her temple.',
-    'Hands that once touched her with sisterly warmth choked her breath away.').
-true_index(3, 2). % Strangled is true.
+% East Wing Branches
+can_traverse(east_fork, lockers_main).
+can_traverse(lockers_main, east_fork).
 
-/* ==========================================================================
-   MAMA MAY'S RIDDLES (IDENTIFY + DECODE SYSTEM, PART 2)
-   ========================================================================== */
+can_traverse(lockers_main, locker_32) :- has_item(small_brass_key_32).
+can_traverse(locker_32, lockers_main).
 
-/**
- * Mama May CANNOT lie, but speaks in poetic/symbolic riddles.
- * Must be decoded against physical clues.
- */
-victim_utterance(cause_of_death,
-    'Hands that once gently braided my long hair closed around my throat instead.',
-    strangled).
+can_traverse(lockers_main, locker_09).
+can_traverse(locker_09, lockers_main).
 
-victim_utterance(killer_identity,
-    'She wore my favorite rose-silk shawl while scrubbing crimson from her sleeves in the dead of night.',
-    sandar).
+can_traverse(lockers_main, locker_14).
+can_traverse(locker_14, lockers_main).
 
-victim_utterance(body_location,
-    'Where the stone mouth swallowed monsoon rains and now lies dry in the shadow of the shrine, I sleep in cold stone.',
-    dried_well).
+can_traverse(lockers_main, locker_spider).
+can_traverse(locker_spider, lockers_main).
 
-% decode_options(Topic, [Option(MeaningKey, DisplayText)])
-decode_options(cause_of_death, [
-    option(strangled, 'She was manually strangled by someone who used to braid her hair.'),
-    option(poisoned,  'She was poisoned by a cup of jasmine tea laced with datura.'),
-    option(drowned,   'She was drowned in the monsoon rainwater reservoir.')
-]).
+can_traverse(east_fork, caretaker_door_keypad).
+can_traverse(caretaker_door_keypad, east_fork).
 
-decode_options(killer_identity, [
-    option(sandar,           'Her roommate Sandar, who wore her rose shawl and shared her room.'),
-    option(ko_zaw,           'Her boyfriend Ko Zaw, trying to hide a violent confrontation.'),
-    option(hostel_caretaker, 'The old hostel caretaker, acting on orders from university elders.')
-]).
+can_traverse(caretaker_door_keypad, caretaker_office_main) :-
+    caretaker_door(unlocked).
+can_traverse(caretaker_office_main, east_fork).
+can_traverse(caretaker_office, east_fork).
 
-decode_options(body_location, [
-    option(dried_well,      'The old dried well in the overgrown courtyard behind the shrine.'),
-    option(mango_tree,      'Deep underground beneath the roots of the ancient courtyard mango tree.'),
-    option(dorm_floorboard, 'Concealed within the double ceiling cavity above Room 4B.')
-]).
+can_traverse(east_fork, prayer_room_main).
+can_traverse(prayer_room_main, east_fork).
 
-/* ==========================================================================
-   TURN, COMPOSURE, AND GRIEF ENGINE
-   ========================================================================== */
+can_traverse(prayer_room_main, prayer_altar).
+can_traverse(prayer_altar, prayer_room_main).
 
-%% reset_game
-%  Initializes all state variables for a clean playthrough.
-reset_game :-
+% Traversal from Stairway Gate to Outer Grounds (requires stairway gate unlocked)
+can_traverse(stairwell_gate, hostel_outer_grounds) :-
+    stairway_gate_unlocked.
+can_traverse(hostel_outer_grounds, stairwell_gate).
+
+% Courtyard Hub Connections
+can_traverse(hostel_outer_grounds, compound_iron_gate).
+can_traverse(compound_iron_gate, hostel_outer_grounds).
+
+can_traverse(hostel_outer_grounds, garage_subterranean).
+can_traverse(garage_subterranean, hostel_outer_grounds).
+
+can_traverse(hostel_outer_grounds, banyan_wellhead).
+can_traverse(banyan_wellhead, hostel_outer_grounds).
+
+% Locker 14 Interior Navigation (requires locker 14 unlocked)
+can_traverse(locker_14, locker_14_interior) :-
+    locker_unlocked(14).
+can_traverse(locker_14_interior, locker_14).
+
+% Descent is only traversable when the complete rigging setup is prepared
+can_traverse(banyan_wellhead, well_interior_deep) :-
+    well_descent_ready.
+can_traverse(well_interior_deep, banyan_wellhead).
+
+can_traverse(well_interior_deep, room_101_seance_flashback) :-
+    conduit_unlocked.
+can_traverse(room_101_seance_flashback, well_interior_deep).
+
+% Path-based traversal for chapter movements
+can_traverse(From, To) :-
+    path(From, To).
+
+% Fallback traversal for standard connections
+can_traverse(From, To) :-
+    connected(From, To).
+
+% ==============================================================================
+% 2. ITEMS & TOOLS REGISTRATION
+% ==============================================================================
+
+item(bobby_pin, room_4b_desk, 'A bent steel hairpin; ideal for pin-tumbler lock picking.').
+item(wooden_bat, room_4b_wardrobe_footing, 'A solid teak timber baseboard; blunt force tool.').
+item(small_brass_key_32, washroom_basin, 'A small brass key stamped with 32, taken from a soaked uniform.').
+item(coiled_nylon_rope, washroom_rope, 'Weathered nylon-jute packing rope looped over the drainage pipe.').
+item(black_beeswax_candle, locker_09, 'A heavy taper molded from dark beeswax.').
+item(matchbox_three_stars, locker_09, 'A damp wooden matchbox with red phosphorus striking strip.').
+item(bronze_prayer_bell, caretaker_office_main, 'A ceremonial temple bell made of cast bronze.').
+% Chapter 1's conclusion has its own authoritative ritual items.  They are
+% deliberately distinct from Locker Bay supplies.
+item(brass_bell, caretaker_office_main, 'A ceremonial altar bell from the Caretaker archive.').
+item(tallow_candles_black, caretaker_office_main, 'Black altar tallow candles from the Caretaker archive.').
+item(letter_ko_zaw, room_4b_desk, 'Creased lined paper addressed to May in hasty, elegant Burmese script. Hidden beneath a wooden inkstand.').
+item(key_14, balcony_floor, 'A tarnished brass key stamped with the number 14. Tied with frayed nylon string.').
+item(battery_pair, locker_10, 'Two zinc-carbon D-cell batteries for transistor radio.').
+% Chapter 3 Registered Items
+item(cassette_tape_may, locker_14_interior, 'Unlabeled micro-cassette tape dated 1998.08.12. Left behind by Ko Zaw.').
+/* --- Stairway Gate Key Item --- */
+item(key_stairway_gate, locker_14_interior, 'A heavy iron key stamped with "STAIRWAY EXTR" for the ground floor security gate.').
+item(iron_pulley, garage_subterranean, 'Heavy cast-iron pulley wheel with an open bronze suspension hook.').
+item(rusty_machete, garage_subterranean, 'Blackened steel groundskeeper clearing machete with a rubber-grip handle.').
+
+% ==============================================================================
+% 3. INITIALIZATION & RESTART ROUTINES
+% ==============================================================================
+
+init_game_state :-
+    retractall(desk_4b_looted),
+    retractall(may_resolved),
+    retractall(floor_has(_)),
+    retractall(locker_unlocked(_)),
+    retractall(locker_14_looted),
+    retractall(stairway_gate_unlocked),
+    retractall(escaped_interior),
+    retractall(garage_drained),
+    retractall(well_roots_severed),
+    retractall(well_pulley_rigged),
+    retractall(well_rope_rigged),
+    retractall(cassette_inserted),
+    retractall(cassette_played),
+    retractall(conduit_unlocked),
+    retractall(current_location(_)),
+    retractall(inventory(_)),
+    retractall(clue_discovered(_)),
+    retractall(door_state(_, _)),
+    retractall(composure(_)),
+    retractall(time_remaining(_)),
+    retractall(subscene_state(_, _)),
+    retractall(caretaker_door(_)),
+    retractall(altar_candle_count(_)),
+    retractall(altar_bell_placed(_)),
+    retractall(nat_summoned),
+    retractall(nat_summoned(_)),
+    retractall(nat_consulted),
+    retractall(nat_audience_concluded),
+    retractall(nat_inquiry_made(_)),
+    retractall(learned_clue(_)),
+    retractall(taboo_triggered(_)),
+    retractall(deduction_unlocked(_)),
     retractall(chapter(_)),
-    retractall(exploration_count(_)),
-    retractall(time_remaining(_)),
+    retractall(chapter_phase(_, _)),
+    retractall(current_chapter(_)),
+    retractall(chapter_1_completed),
+    retractall(chapter3_completed),
+    retractall(unlocked_location(_)),
+    retractall(caretaker_power_killed),
+    retractall(caretaker_spectral_climax),
+    retractall(room_state(_, _)),
+    retractall(player_has(_)),
+    retractall(caretaker_latch_unlocked),
+    retractall(nat_dialogue_step(_)),
+    retractall(topic_unlocked(_)),
+    retractall(topic_exhausted(_)),
+    retractall(nat_persistent_state(_)),
+    retractall(inquiry_count(_)),
+    retractall(player_time_remaining(_)),
     retractall(player_composure(_)),
-    retractall(mama_may_grief(_)),
-    retractall(selected_mc(_)),
-    retractall(composure_state(_)),
-    retractall(game_over(_)),
-    retractall(discovered_clue(_)),
-    retractall(decoded_cipher(_)),
-    retractall(deduced_choice(_, _)),
-    retractall(used_unverified_claim(_, _)),
-    retractall(decode_choice(_, _)),
-    retractall(correct_decode(_, _)),
-    retractall(trusted_fact(_, _)),
-    retractall(misread_fact(_, _)),
-    retractall(rite_performed(_)),
-    retractall(final_accusation(_, _, _)),
-    retractall(ending_reached(_)),
+    retractall(selected_investigator(_)),
+    
+    assertz(current_location(room_4b_main)),
+    assertz(inventory([])),
+    assertz(door_state(room_4b_door, locked)),
+    assertz(door_state(stairwell_exit_gate, locked)),
+    assertz(caretaker_door(locked)),
+    assertz(altar_candle_count(0)),
+    assertz(altar_bell_placed(false)),
+    assertz(nat_persistent_state(dormant)),
+    assertz(nat_summoned(false)),
+    assertz(nat_dialogue_step(1)),
+    assertz(inquiry_count(0)),
     assertz(chapter(1)),
-    assertz(exploration_count(0)),
-    assertz(time_remaining(20)),
+    assertz(chapter_phase(1, 1)),
+    assertz(current_chapter(1)),
+    assertz(composure(100)),
+    assertz(time_remaining(600)), % 10:00 Countdown
     assertz(player_composure(100)),
-    assertz(mama_may_grief(50)),
-    assertz(selected_mc(thazin)),
-    assertz(composure_state(normal)).
+    assertz(player_time_remaining(600)),
+    assertz(subscene_state(desk_mug_moved, false)),
+    assertz(subscene_state(stall_horror_triggered, false)).
 
-%% select_character(+MC_Id)
-select_character(MC_Id) :-
-    mc(MC_Id, _, _, _),
-    retractall(selected_mc(_)),
-    assertz(selected_mc(MC_Id)).
+restart_chapter_one :-
+    init_game_state.
 
-%% consume_turn(+Amount)
-%  Decrements time remaining and triggers fail check.
-consume_turn(Amount) :-
-    time_remaining(T),
-    NewT is max(0, T - Amount),
-    retractall(time_remaining(_)),
-    assertz(time_remaining(NewT)),
-    check_fail_conditions.
+% ==============================================================================
+% 4. ACTIONS: MOVEMENT & INVENTORY
+% ==============================================================================
 
-%% apply_composure_damage(+BaseDamage, +TriggerType)
-%  Applies archetype-specific fear multiplier, updates composure, updates state tags.
-apply_composure_damage(BaseDamage, TriggerType) :-
-    ( selected_mc(MC) -> true ; MC = thazin ),
-    ( fear_multiplier(MC, TriggerType, Mult) -> true ; Mult = 1.0 ),
-    Damage is round(BaseDamage * Mult),
-    player_composure(CurrentC),
-    NewC is max(0, CurrentC - Damage),
+has_item(Item) :-
+    inventory(Inv),
+    member(Item, Inv).
+
+move_to(Destination) :-
+    current_location(Current),
+    can_traverse(Current, Destination),
+    retract(current_location(Current)),
+    assertz(current_location(Destination)).
+
+pickup_item(Item) :-
+    current_location(Loc),
+    item(Item, Loc, _),
+    \+ has_item(Item),
+    inventory(Inv),
+    retract(inventory(Inv)),
+    assertz(inventory([Item | Inv])).
+
+% ==============================================================================
+% 5. ACTIONS: INSPECTIONS, CLUES, & COMPOSURE DAMAGE
+% ==============================================================================
+
+% Moving the tea mug on the desk reveals the hairpin
+inspect_target(ceramic_mug, desk_mug_moved) :-
+    current_location(room_4b_desk),
+    subscene_state(desk_mug_moved, false),
+    retract(subscene_state(desk_mug_moved, false)),
+    assertz(subscene_state(desk_mug_moved, true)),
+    assertz(clue_discovered(hairpin_revealed)).
+
+% Room 4B Desk Loot Chain: Taking Ko Zaw's secret letter
+take_desk_letter :-
+    \+ desk_4b_looted,
+    assertz(player_has(letter_ko_zaw)),
+    assertz(desk_4b_looted),
+    ( inventory(Inv) ->
+        retract(inventory(Inv)),
+        assertz(inventory([letter_ko_zaw | Inv]))
+    ;
+        assertz(inventory([letter_ko_zaw]))
+    ).
+
+% May Handover Prerequisite Check: May only accepts handover if player possesses Ko Zaw's letter and is not yet resolved
+may_accepts_handover :-
+    \+ may_resolved,
+    (player_has(letter_ko_zaw) ; has_item(letter_ko_zaw)).
+
+% May Handover Execution: Consumes Ko Zaw's letter, resolves May's spirit, drops Key 14 on balcony floor
+handover_letter :-
+    may_accepts_handover,
+    retractall(player_has(letter_ko_zaw)),
+    retractall(player_has(clue_letter_4b)),
+    ( inventory(Inv) ->
+        delete(Inv, letter_ko_zaw, Inv1),
+        delete(Inv1, clue_letter_4b, NewInv),
+        retract(inventory(Inv)),
+        assertz(inventory(NewInv))
+    ;
+        true
+    ),
+    assertz(may_resolved),
+    assertz(floor_has(key_14)).
+
+% Key 14 Pickup Action: Takes Key 14 from the balcony floor into player inventory
+pickup_key_14 :-
+    floor_has(key_14),
+    retractall(floor_has(key_14)),
+    assertz(player_has(key_14)),
+    ( inventory(Inv) ->
+        retract(inventory(Inv)),
+        assertz(inventory([key_14 | Inv]))
+    ;
+        assertz(inventory([key_14]))
+    ).
+
+% Inspecting the bloodstained third stall door
+inspect_target(bloodstained_stall, stall_checked) :-
+    current_location(washroom_stall),
+    (   subscene_state(stall_horror_triggered, false)
+    ->  retract(subscene_state(stall_horror_triggered, false)),
+        assertz(subscene_state(stall_horror_triggered, true)),
+        deduct_composure(5),
+        assertz(clue_discovered(washroom_stall_echo))
+    ;   true
+    ).
+
+% Inspecting the cracked mirror reveals the locker scribble
+inspect_target(cracked_mirror, mirror_cleaned) :-
+    current_location(washroom_mirror),
+    assertz(clue_discovered(locker_14_1998)).
+
+% Inspecting the ground floor stairwell gate
+inspect_target(accordion_gate, gate_padlock_inspected) :-
+    current_location(stairwell_gate),
+    assertz(clue_discovered(gate_padlocked_from_outside)).
+
+% Composure deduction logic
+deduct_composure(Amount) :-
+    (   composure(Current)
+    ->  NewVal is max(0, Current - Amount),
+        retract(composure(Current)),
+        assertz(composure(NewVal))
+    ;   NewVal is max(0, 100 - Amount),
+        assertz(composure(NewVal))
+    ).
+
+% ==============================================================================
+% 6. PUZZLE SOLVING: UNLOCKING ROOM 4B DOOR
+% ==============================================================================
+
+% Stealth pin-tumbler unlock method
+unlock_exit_door :-
+    current_location(room_4b_door),
+    has_item(bobby_pin),
+    door_state(room_4b_door, locked),
+    retract(door_state(room_4b_door, locked)),
+    assertz(door_state(room_4b_door, unlocked)),
+    assertz(clue_discovered(picked_lock_silently)).
+
+% Forced timber unlock method
+unlock_exit_door :-
+    current_location(room_4b_door),
+    has_item(wooden_bat),
+    door_state(room_4b_door, locked),
+    retract(door_state(room_4b_door, locked)),
+    assertz(door_state(room_4b_door, unlocked)),
+    deduct_composure(10), % Penalty for loud blunt-force entry
+    assertz(clue_discovered(forced_lock_with_timber)).
+
+% ==============================================================================
+% 7. PHASE 3: CARETAKER KEYPAD & NAT AWAKENING
+% ==============================================================================
+
+% Password verification rule
+unlock_caretaker_office(InputCode) :-
+    InputCode == '290418',
+    retractall(caretaker_door(_)),
+    assertz(caretaker_door(unlocked)).
+
+% Altar lighting and item consumption rule
+perform_nat_awakening :-
+    has_item(black_beeswax_candle),
+    has_item(matchbox_three_stars),
+    has_item(bronze_prayer_bell),
+    % Purge ritual items from inventory
+    inventory(Inv),
+    delete(Inv, black_beeswax_candle, Inv1),
+    delete(Inv1, matchbox_three_stars, Inv2),
+    delete(Inv2, bronze_prayer_bell, FinalInv),
+    retract(inventory(Inv)),
+    assertz(inventory(FinalInv)),
+    assertz(nat_summoned),
+    retractall(nat_summoned(_)),
+    assertz(nat_summoned(true)),
+    retractall(chapter(_)),
+    assertz(chapter(2)),
+    retractall(chapter_phase(_, _)),
+    assertz(chapter_phase(2, 1)).
+
+% ==============================================================================
+% 8. CHAPTER 2: GUARDIAN NAT INTERROGATION & LAW OF REALITY
+% ==============================================================================
+
+% Initial knowledge base
+nat_persistent_state(summoned).
+
+% Clue discovery unlocks topics
+unlock_topic_by_clue(clue_locker_14_found, locker_14_key).
+unlock_topic_by_clue(clue_broken_locket_found, broken_locket).
+unlock_topic_by_clue(clue_warden_notes_found, warden_ledger).
+unlock_topic_by_clue(clue_well_rumor, banyan_well).
+
+% Topic availability rules
+topic_unlocked(may_identity).
+topic_unlocked(TopicId) :-
+    unlock_topic_by_clue(ClueId, TopicId),
+    (clue_discovered(ClueId) ; learned_clue(ClueId)).
+
+% Question evaluation rules
+evaluate_nat_query(TopicId, Tier, ResponseText) :-
+    nat_persistent_state(summoned),
+    nat_topic_meta(TopicId, Tier, ResponseText),
+    assertz(topic_exhausted(TopicId)),
+    (   Tier == unknown
+    ->  apply_fear_shock(2)
+    ;   Tier == forbidden_taboo
+    ->  apply_fear_shock(5)
+    ;   true
+    ),
+    (   TopicId == locker_14_key
+    ->  assertz(learned_clue(clue_key_incinerator_lie))
+    ;   TopicId == broken_locket
+    ->  assertz(learned_clue(clue_shame_of_the_neck))
+    ;   TopicId == may_identity
+    ->  assertz(learned_clue(clue_may_strangled_1998))
+    ;   TopicId == banyan_well
+    ->  assertz(taboo_triggered(taboo_banyan_well_invoked))
+    ;   true
+    ),
+    check_deductions.
+
+% Prolog Knowledge Meta
+nat_topic_meta(may_identity, truth, 'Her name was May. A warden\'s favorite, choke-strangled in the quiet dark of monsoon week. Her grievance anchors this entire floor.').
+nat_topic_meta(locker_14_key, deceit, 'The key was cast into the incinerator behind the mess hall. You will never hold it.').
+nat_topic_meta(broken_locket, truth, 'The pendant of appeasement... He ripped it from her collar before the silence took her. Return it to her sight, and her fury will pause.').
+nat_topic_meta(warden_ledger, unknown, '...The ink of mortal bureaucrats does not echo in the spirit veil. I know nothing of his papers.').
+nat_topic_meta(banyan_well, forbidden_taboo, '...The dry mouth beneath the roots cannot be named! Utter it again and I shall leave you to her claws!').
+
+% ==============================================================================
+% GUARDIAN NAT CROSS-EXAMINATION & EPISTEMIC KNOWLEDGE BASE
+% ==============================================================================
+
+% nat_knows(TargetId, Tier, ResponseText)
+nat_knows(compass, unknown, '...The spin of cold needles means nothing to the unseen. Take that toy away.').
+nat_knows(magnetic_compass, unknown, '...The spin of cold needles means nothing to the unseen. Take that toy away.').
+nat_knows(bobby_pin, unknown, '...').
+nat_knows(brass_key, deceit, 'That tooth of brass belongs to the dead girl’s locker, yet its sister key was melted to ash behind the mess hall. You chase hollow metal.').
+nat_knows(small_brass_key_32, deceit, 'That tooth of brass belongs to the dead girl’s locker, yet its sister key was melted to ash behind the mess hall. You chase hollow metal.').
+nat_knows(clue_ko_zaw_letters, truth, 'Stolen words written in hurried ink... May looked where her eyes should have turned away. The bond between dorm sisters withered the night those letters were uncovered.').
+nat_knows(sandar_kozaw_letters, truth, 'Stolen words written in hurried ink... May looked where her eyes should have turned away. The bond between dorm sisters withered the night those letters were uncovered.').
+nat_knows(clue_physics_chem_notes_1998, truth, 'Formulas written by a trembling hand. She spent her final study hours plotting an escape beyond the curfew gate... before the corridor was barricaded.').
+nat_knows(clue_banyan_well, forbidden_taboo, '...DO NOT SPEAK OF THE WELL! The roots drink deep from the dark. Name it again and I will extinguish these candles myself!').
+nat_knows(clue_well_rumor, forbidden_taboo, '...DO NOT SPEAK OF THE WELL! The roots drink deep from the dark. Name it again and I will extinguish these candles myself!').
+
+% Interrogate Nat (repeatable)
+query_nat(TargetId, Tier, ResponseText) :-
+    nat_knows(TargetId, Tier, ResponseText), !,
+    apply_inquiry_strain,
+    (   Tier == forbidden_taboo
+    ->  apply_fear_shock(5)
+    ;   Tier == unknown
+    ->  apply_fear_shock(2)
+    ;   assertz(learned_clue(TargetId))
+    ),
+    increment_inquiry_counter,
+    check_deductions.
+
+% Fallback when target is not in the Nat's knowledge base at all
+query_nat(_UnknownTarget, unknown, '...') :-
+    apply_inquiry_strain,
+    apply_fear_shock(2),
+    increment_inquiry_counter.
+
+% Deduct 0.8% base composure per question (scaled by Tension)
+apply_inquiry_strain :-
+    (
+        selected_investigator(CharId),
+        investigator_stat(CharId, Tension, _)
+    ->
+        Strain is 0.8 * Tension
+    ;
+        Strain is 0.8
+    ),
+    (player_composure(Current) -> true ; (composure(C) -> Current = C ; Current = 100)),
+    NewComp is max(0, Current - Strain),
     retractall(player_composure(_)),
-    assertz(player_composure(NewC)),
-    update_composure_tag(NewC),
-    check_fail_conditions.
+    assertz(player_composure(NewComp)),
+    retractall(composure(_)),
+    assertz(composure(NewComp)).
 
-update_composure_tag(C) :-
-    retractall(composure_state(_)),
-    ( C =< 0  -> assertz(composure_state(broken))
-    ; C =< 40 -> assertz(composure_state(panicking))
-    ; C =< 70 -> assertz(composure_state(shaken))
-    ; assertz(composure_state(normal))
+increment_inquiry_counter :-
+    (   inquiry_count(C)
+    ->  Next is C + 1,
+        retractall(inquiry_count(_)),
+        assertz(inquiry_count(Next))
+    ;   assertz(inquiry_count(1))
     ).
 
-%% modify_grief(+Amount)
-%  Updates Mama May's grief, clamped to [0, 100].
-modify_grief(Amount) :-
-    mama_may_grief(CurrentG),
-    NewG is max(0, min(100, CurrentG + Amount)),
-    retractall(mama_may_grief(_)),
-    assertz(mama_may_grief(NewG)),
-    check_fail_conditions.
+% Bridge for query_nat_about/3 compatibility
+query_nat_about(TargetId, Tier, ResponseText) :-
+    query_nat(TargetId, Tier, ResponseText).
 
-%% check_fail_conditions
-%  Asserts game_over state if threshold bounds are breached.
-check_fail_conditions :-
-    ( game_over(_) -> true
-    ; time_remaining(0) ->
-        assertz(game_over(time_expired))
-    ; player_composure(0) ->
-        assertz(game_over(composure_zero))
-    ; mama_may_grief(100) ->
-        assertz(game_over(grief_overflow))
-    ; true
-    ).
 
-/* ==========================================================================
-   GUARDIAN INTERACTION LOGIC
-   ========================================================================== */
+% Legacy nat_statement/4 mapping for backward compatibility
+nat_statement(may_identity, truth, clue_may_strangled_1998, 'Her name was May. A warden\'s favorite, choke-strangled in the quiet dark of monsoon week. Her grievance anchors this entire floor.').
+nat_statement(locker_14_key, deceit, clue_key_incinerator_lie, 'The key was thrown into the incinerator behind the mess hall. You will never open it.').
+nat_statement(caretaker_attack, truth, clue_may_mistaken_identity, 'She guards what was taken from her. The one who silenced her fled toward the courtyard. Until her neck is freed of shame, every living soul looks like her murderer.').
+nat_statement(broken_locket, truth, clue_shame_of_the_neck, 'The pendant of appeasement... He ripped it from her collar before the silence took her. Return it to her sight, and her fury will pause.').
+nat_statement(warden_ledger, unknown, clue_warden_notes_found, '...The ink of mortal bureaucrats does not echo in the spirit veil. I know nothing of his papers.').
+nat_statement(banyan_well, forbidden_silence, taboo_banyan_well_invoked, '...The dry mouth beneath the banyan tree cannot be spoken of. To name the pit is to drown within it.').
 
-%% deduce_guardian_pair(+PairId, +ChosenIndex)
-%  Evaluates player's chosen statement from the Guardian's pair.
-deduce_guardian_pair(PairId, ChosenIndex) :-
-    retractall(deduced_choice(PairId, _)),
-    assertz(deduced_choice(PairId, ChosenIndex)),
-    true_index(PairId, TrueIdx),
-    hint_pair(PairId, Stmt1, Stmt2),
-    ( ChosenIndex =:= TrueIdx ->
-        modify_grief(-5)
-    ; ( ChosenIndex =:= 1 -> WrongStmt = Stmt1 ; WrongStmt = Stmt2 ),
-      retractall(used_unverified_claim(PairId, _)),
-      assertz(used_unverified_claim(PairId, WrongStmt)),
-      modify_grief(10),
-      apply_composure_damage(15, betrayal)
-    ).
-
-%% pair_trusted_fact(+PairId, -Statement)
-%  Succeeds only if player chose the true half of Guardian's pair.
-pair_trusted_fact(PairId, Statement) :-
-    deduced_choice(PairId, ChosenIdx),
-    true_index(PairId, ChosenIdx),
-    hint_pair(PairId, Stmt1, Stmt2),
-    ( ChosenIdx =:= 1 -> Statement = Stmt1 ; Statement = Stmt2 ).
-
-/* ==========================================================================
-   MAMA MAY RIDDLE INTERACTION LOGIC
-   ========================================================================== */
-
-%% decode_riddle(+Topic, +ChosenMeaning)
-%  Evaluates riddle interpretation.
-decode_riddle(Topic, ChosenMeaning) :-
-    retractall(decode_choice(Topic, _)),
-    assertz(decode_choice(Topic, ChosenMeaning)),
-    victim_utterance(Topic, _, TrueMeaning),
-    ( ChosenMeaning == TrueMeaning ->
-        retractall(trusted_fact(Topic, _)),
-        retractall(correct_decode(Topic, _)),
-        assertz(trusted_fact(Topic, TrueMeaning)),
-        assertz(correct_decode(Topic, TrueMeaning)),
-        modify_grief(-10)
-    ; retractall(misread_fact(Topic, _)),
-      assertz(misread_fact(Topic, ChosenMeaning)),
-      modify_grief(15)
-    ).
-
-/* ==========================================================================
-   ACCUSATION & ENDING RESOLUTION
-   ========================================================================== */
-
-%% accusation_valid(?Killer, ?Cause, ?Location)
-%  Succeeds if all 3 elements are correctly deduced and grounded in evidence.
-accusation_valid(Killer, Cause, Location) :-
-    spirit_fact(true_killer, TrueK),
-    spirit_fact(true_cause, TrueC),
-    spirit_fact(true_body_location, TrueL),
-    Killer == TrueK,
-    Cause == TrueC,
-    Location == TrueL,
-    % Verify grounding in trusted facts, guardian pairs, or discovered clues
-    ( trusted_fact(killer_identity, Killer) ; pair_trusted_fact(1, _) ; discovered_clue(caesar_chest) ),
-    ( trusted_fact(cause_of_death, Cause)   ; pair_trusted_fact(3, _) ),
-    ( trusted_fact(body_location, Location) ; pair_trusted_fact(2, _) ; discovered_clue(caesar_chest) ).
-
-%% resolve_ending(-Ending)
-%  Determines narrative outcome based on fail conditions and evidence state.
-resolve_ending(Ending) :-
-    % 1. Fail conditions take precedence
-    ( game_over(Reason), Reason \= resolved(_) ->
-        Ending = Reason
-    % 2. Accusation and rite checks
-    ; final_accusation(Killer, Cause, Loc),
-      accusation_valid(Killer, Cause, Loc),
-      rite_performed(yes) ->
-        ( discovered_clue(antique_locket) ->
-            Ending = twist_ending
-        ; mama_may_grief(G), G =< 30 ->
-            Ending = true_rest
-        ; used_unverified_claim(_, _) ->
-            Ending = deceived
-        ; misread_fact(_, _) ->
-            Ending = misunderstood
-        ; Ending = true_rest
-        )
-    % 3. Contaminated by unverified claim from Guardian
-    ; used_unverified_claim(_, _) ->
-        Ending = deceived
-    % 4. Contaminated by misread riddle
-    ; misread_fact(_, _) ->
-        Ending = misunderstood
-    % 5. Default fallback
-    ; Ending = deceived
+% ask_nat(+TopicId, -Veracity, -ResponseText) - backward compatible bridge
+ask_nat(TopicId, Veracity, ResponseText) :-
+    nat_summoned,
+    nat_statement(TopicId, Veracity, ClueAtom, ResponseText),
+    assertz(nat_inquiry_made(TopicId)),
+    assertz(topic_exhausted(TopicId)),
+    (   (Veracity == forbidden_silence ; Veracity == forbidden_taboo)
+    ->  assertz(taboo_triggered(ClueAtom)),
+        apply_composure_damage(5, supernatural_shock)
+    ;   Veracity == unknown
+    ->  apply_composure_damage(2, supernatural_shock),
+        assertz(learned_clue(ClueAtom))
+    ;   assertz(learned_clue(ClueAtom))
     ),
-    retractall(ending_reached(_)),
-    assertz(ending_reached(Ending)).
+    check_deductions.
 
-/* ==========================================================================
-   INVESTIGATION & GAME LOOP ACTIONS
-   ========================================================================== */
+% Audience Conclusion: locks chapter phase and routes player to East Fork
+conclude_nat_audience :-
+    (nat_summoned ; true),
+    assertz(nat_consulted),
+    retractall(nat_audience_concluded),
+    assertz(nat_audience_concluded),
+    retractall(current_location(_)),
+    assertz(current_location(east_fork)),
+    retractall(current_chapter(_)),
+    assertz(current_chapter(2)),
+    advance_chapter_phase(2, 2).
 
-%% explore(+LocationId)
-%  In Chapter 1, exploring is a fixed narrative sequence.
-%  After 3 exploration choices, triggers the shadow event and updates to Chapter 2.
-explore(LocationId) :-
-    chapter(1), !,
-    hostel_location(LocationId, LocName, _, _),
-    format('~n[CHAPTER 1 WANDER] Exploring ~w...~n', [LocName]),
-    consume_turn(1),
-    ( exploration_count(Count) -> true ; Count = 0 ),
-    NewCount is Count + 1,
-    retractall(exploration_count(_)),
-    assertz(exploration_count(NewCount)),
-    ( NewCount >= 3 ->
-        format('~n*** SHADOW EVENT TRIGGERED ***~n', []),
-        format('A distorted spectral silhouette flickers at the edge of the corridor!~n', []),
-        ( discovered_clue(glitch_body_glimpse) -> true
-        ; assertz(discovered_clue(glitch_body_glimpse)),
-          format('  * DISCOVERED: Glitching Spectral Silhouette~n', [])
-        ),
-        retractall(chapter(_)),
-        assertz(chapter(2)),
-        format('State updated to Chapter 2: The Guardian Labyrinth Unlocked.~n', [])
-    ; format('You wander the desolate corridors of August 1998 (~w/3 wander actions).~n', [NewCount])
+% Composure Damage Bridge
+apply_composure_damage(Amount, _Reason) :-
+    deduct_composure(Amount).
+
+% Chapter Phase Progression Bridge
+advance_chapter_phase(Chapter, Phase) :-
+    retractall(chapter(_)),
+    assertz(chapter(Chapter)),
+    retractall(chapter_phase(_, _)),
+    assertz(chapter_phase(Chapter, Phase)).
+
+% Cross-Reference Deduction Engine
+% Check for unlocked deductions
+check_deductions :-
+    detect_key_deceit,
+    detect_pacification_method, !.
+check_deductions :-
+    ( detect_key_deceit -> true ; true ),
+    ( detect_pacification_method -> true ; true ).
+
+% Detecting the Nat's lie about Locker 14 key:
+% Requires: player knows the incinerator claim AND found Sandar's note in Locker 32
+detect_key_deceit :-
+    learned_clue(clue_key_incinerator_lie),
+    learned_clue(clue_sandar_notes_read),
+    \+ deduction_unlocked(nat_lied_about_key),
+    assertz(deduction_unlocked(nat_lied_about_key)).
+
+% Deducing how to safely bypass May in Caretaker's office:
+% Requires: knowing May mistakes people for her killer + finding the broken jade pendant context
+detect_pacification_method :-
+    learned_clue(clue_may_mistaken_identity),
+    learned_clue(clue_shame_of_the_neck),
+    \+ deduction_unlocked(pacify_may_requirement),
+    assertz(deduction_unlocked(pacify_may_requirement)).
+
+% ==============================================================================
+% 6. CHAPTER 2 CARETAKER ROOM BLACKOUT & EXPANDED INVENTORY RULES
+% ==============================================================================
+
+% The Caretaker ledger is the sole Chapter 1 completion gate.  Locker Bay
+% candles and notes are intentionally not part of this rule.
+inspect_target(caretaker_ledger, chapter_1_concluded) :-
+    current_location(Location),
+    member(Location, [caretaker_office, caretaker_office_main]),
+    has_item(brass_bell),
+    has_item(tallow_candles_black),
+    (clue_discovered(caretaker_ledger) -> true ; assertz(clue_discovered(caretaker_ledger))),
+    retractall(chapter(_)),
+    assertz(chapter(2)),
+    retractall(current_chapter(_)),
+    assertz(current_chapter(2)),
+    (chapter_1_completed -> true ; assertz(chapter_1_completed)),
+    (unlocked_location(altar_room) -> true ; assertz(unlocked_location(altar_room))).
+
+inspect_target(caretaker_ledger, ritual_items_missing) :-
+    current_location(Location),
+    member(Location, [caretaker_office, caretaker_office_main]),
+    (\+ has_item(brass_bell) ; \+ has_item(tallow_candles_black)).
+
+% Climax trigger in Caretaker's Office
+trigger_caretaker_climax :-
+    assertz(caretaker_spectral_climax),
+    assertz(caretaker_power_killed),
+    retractall(current_location(_)),
+    assertz(current_location(east_fork)).
+
+% Room inspection in Caretaker's Office (supports dark_abandoned_office and state_abandoned_blackout)
+inspect_location(caretaker_office, dark_abandoned_office) :-
+    (caretaker_spectral_climax ; (chapter(CurrentChapter), CurrentChapter >= 2)),
+    !,
+    (caretaker_power_killed -> true ; assertz(caretaker_power_killed)).
+
+inspect_location(caretaker_office, state_abandoned_blackout) :-
+    (caretaker_spectral_climax ; (chapter(CurrentChapter), CurrentChapter >= 2)),
+    !,
+    (caretaker_power_killed -> true ; assertz(caretaker_power_killed)).
+
+inspect_location(caretaker_office, active_investigation) :-
+    \+ caretaker_spectral_climax.
+
+inspect_location(caretaker_office, state_chapter_1_active) :-
+    \+ caretaker_spectral_climax.
+
+inspect_location(caretaker_office_main, Outcome) :-
+    inspect_location(caretaker_office, Outcome).
+
+% Verification of altar rite readiness (requires 3 candles, bronze bell, and matchbox)
+can_perform_altar_rite :-
+    (player_has(bronze_prayer_bell) ; has_item(bronze_prayer_bell)),
+    (player_has(matchbox_three_stars) ; has_item(matchbox_three_stars)),
+    (
+        (findall(C, (player_has(black_beeswax_candle) ; has_item(black_beeswax_candle)), Candles), length(Candles, N), N >= 3)
+    ;
+        (altar_candle_count(Count), Count >= 3)
     ).
 
-%% explore(+LocationId)
-%  In Chapter 2+, standard full investigation searches rooms and finds clues.
-explore(LocationId) :-
-    hostel_location(LocationId, LocName, _, TurnCost),
-    format('~n[INVESTIGATION] Searching ~w (Cost: ~w turns)...~n', [LocName, TurnCost]),
-    consume_turn(TurnCost),
-    findall(ClueId, clue_data(ClueId, LocationId, _, _), Clues),
-    discover_clues(Clues).
+% Scene asset mapping for caretaker office post-climax
+scene_background(caretaker_office, 'assets/scenes/caretaker_spectral_climax.jpg') :-
+    caretaker_spectral_climax, !.
 
-discover_clues([]).
-discover_clues([ClueId|Rest]) :-
-    clue_data(ClueId, _, Title, Details),
-    ( discovered_clue(ClueId) ->
-        format('  - (Already noted) ~w~n', [Title])
-    ; assertz(discovered_clue(ClueId)),
-      format('  * DISCOVERED: ~w~n    "~w"~n', [Title, Details]),
-      ( ClueId == caesar_chest ->
-          assertz(decoded_cipher(caesar_chest)),
-          format('    >> Caesar cipher decoded (Shift 3): Confirms Sandar paid 5000 Kyats to caretaker.~n', [])
-      ; true
-      ),
-      apply_composure_damage(5, supernatural_direct)
+scene_background(caretaker_office, 'assets/scenes/caretaker_office_normal.jpg').
+
+scene_background(caretaker_office_main, Asset) :-
+    scene_background(caretaker_office, Asset).
+
+% Permitted travel paths for Chapter 2
+path(caretaker_office, east_fork) :-
+    ( current_chapter(2) ; (chapter(C), C >= 2) ).
+path(caretaker_office_main, east_fork) :-
+    ( current_chapter(2) ; (chapter(C), C >= 2) ).
+
+% Balcony (Pathway 326) scene background & movement rules
+scene_background(balcony_326, 'assets/scenes/balcony_rain_night.jpg').
+scene_background(balcony, 'assets/scenes/balcony_rain_night.jpg').
+
+path(east_fork, balcony_326) :-
+    ( current_chapter(2) ; chapter(2) ; (current_chapter(C), C >= 2) ; (chapter(C), C >= 2) ),
+    nat_audience_concluded.
+path(balcony_326, east_fork).
+
+path(east_fork, balcony) :-
+    ( current_chapter(2) ; chapter(2) ; (current_chapter(C), C >= 2) ; (chapter(C), C >= 2) ),
+    nat_audience_concluded.
+path(balcony, east_fork).
+
+% Action to leave caretaker office
+leave_caretaker_office :-
+    current_location(caretaker_office),
+    retractall(current_location(_)),
+    assertz(current_location(east_fork)).
+leave_caretaker_office :-
+    current_location(caretaker_office_main),
+    retractall(current_location(_)),
+    assertz(current_location(east_fork)).
+
+% Inventory quick-slot helper (first 3 items)
+get_quickslot_inventory(QuickList) :-
+    findall(Item, player_has(Item), FullList),
+    prefix_up_to(3, FullList, QuickList).
+
+player_has(Item) :-
+    has_item(Item).
+
+prefix_up_to(N, List, Prefix) :-
+    length(Prefix, Len),
+    Len =< N,
+    append(Prefix, _, List),
+    (Len =:= N ; length(List, Len)), !.
+
+% ==============================================================================
+% 7. SHORT DISPLAY METADATA & LABELED INVENTORY QUERIES
+% ==============================================================================
+
+% item_display_meta(ItemId, ShortLabel, IconType)
+item_display_meta(bobby_pin, 'Pin 4B', pin).
+item_display_meta(wooden_table_leg, 'Wood', club).
+item_display_meta(wooden_bat, 'Wood', club).
+item_display_meta(brass_key, 'Key 32', key).
+item_display_meta(small_brass_key_32, 'Key 32', key).
+item_display_meta(nylon_rope, 'Rope', rope).
+item_display_meta(coiled_nylon_rope, 'Rope', rope).
+item_display_meta(black_beeswax_candle, 'Candle', candle).
+item_display_meta(matchbox_three_stars, 'Match', match).
+item_display_meta(bronze_prayer_bell, 'Bell', bell).
+item_display_meta(magnetic_compass, 'Compass', compass).
+item_display_meta(cassette_tape_may, 'Tape 1998', tape).
+item_display_meta(key_stairway_gate, 'Gate Key', key).
+item_display_meta(iron_pulley, 'Pulley', gear).
+item_display_meta(rusty_machete, 'Machete', blade).
+item_display_meta(letter_ko_zaw, 'Letter', mail).
+item_display_meta(key_14, 'Key 14', key).
+item_display_meta(battery_pair, 'Battery', zap).
+
+% Inventory query returning short labels directly
+get_player_inventory_labels(LabeledItems) :-
+    findall([Id, Label], (player_has(Id), item_display_meta(Id, Label, _)), LabeledItems).
+
+% ==============================================================================
+% 8. INVESTIGATOR TENSION/RESOLVE STATS & TIME BANK ROLLOVER SYSTEM
+% ==============================================================================
+
+% investigator_stat(CharId, TensionMultiplier, ResolveMultiplier)
+investigator_stat(moe_stheinkha, 1.2, 0.9).
+investigator_stat(ye_yint_hein, 1.3, 1.4).
+investigator_stat(may_jewel, 0.8, 1.3).
+investigator_stat(yin_min_htike, 0.8, 0.8).
+investigator_stat(hsu_myat_shein, 1.4, 1.5).
+investigator_stat(mona, 1.0, 1.0).
+
+% Backward-compatibility aliases
+investigator_stat(thazin, 1.2, 0.9).
+investigator_stat(kyaw_swar, 1.3, 1.4).
+investigator_stat(su_su, 0.8, 1.3).
+investigator_stat(htet, 0.8, 0.8).
+investigator_stat(aye_aye, 1.4, 1.5).
+investigator_stat(min_khant, 1.0, 1.0).
+
+% Initialize investigation for chosen character
+init_investigation(CharId) :-
+    retractall(selected_investigator(_)),
+    assertz(selected_investigator(CharId)),
+    retractall(current_chapter(_)),
+    assertz(current_chapter(1)),
+    retractall(chapter(_)),
+    assertz(chapter(1)),
+    retractall(player_time_remaining(_)),
+    assertz(player_time_remaining(600)),
+    retractall(time_remaining(_)),
+    assertz(time_remaining(600)),
+    retractall(player_composure(_)),
+    assertz(player_composure(100)),
+    retractall(composure(_)),
+    assertz(composure(100)).
+
+% Advance chapter with 10-minute rollover time bank and resolve composure recovery
+advance_chapter_with_rollover(NextChapter) :-
+    (player_time_remaining(RemainingTime) -> true ; (time_remaining(TR) -> RemainingTime = TR ; RemainingTime = 0)),
+    BankedTime is max(0, RemainingTime),
+    NewTime is 600 + BankedTime,
+    retractall(player_time_remaining(_)),
+    assertz(player_time_remaining(NewTime)),
+    retractall(time_remaining(_)),
+    assertz(time_remaining(NewTime)),
+    % Apply chapter completion relief recovery (+20 scaled by resolve)
+    (
+        selected_investigator(CharId),
+        investigator_stat(CharId, _, Resolve)
+    ->
+        RecoveryVal is round(20 * Resolve)
+    ;
+        RecoveryVal is 20
     ),
-    discover_clues(Rest).
+    (player_composure(CurrComp) -> true ; (composure(C) -> CurrComp = C ; CurrComp = 100)),
+    NewComp is min(100, CurrComp + RecoveryVal),
+    retractall(player_composure(_)),
+    assertz(player_composure(NewComp)),
+    retractall(composure(_)),
+    assertz(composure(NewComp)),
+    retractall(current_chapter(_)),
+    assertz(current_chapter(NextChapter)),
+    retractall(chapter(_)),
+    assertz(chapter(NextChapter)).
 
-%% perform_rite(+Choice)
-perform_rite(Choice) :-
-    retractall(rite_performed(_)),
-    assertz(rite_performed(Choice)),
-    consume_turn(1).
+% Apply fear shock scaled by investigator's tensionMultiplier
+apply_fear_shock(BaseShock) :-
+    (
+        selected_investigator(CharId),
+        investigator_stat(CharId, Tension, _)
+    ->
+        Damage is round(BaseShock * Tension)
+    ;
+        Damage is BaseShock
+    ),
+    (player_composure(CurrComp) -> true ; (composure(C) -> CurrComp = C ; CurrComp = 100)),
+    NewComp is max(0, CurrComp - Damage),
+    retractall(player_composure(_)),
+    assertz(player_composure(NewComp)),
+    retractall(composure(_)),
+    assertz(composure(NewComp)).
 
-%% accuse(+Killer, +Cause, +Location)
-accuse(Killer, Cause, Location) :-
-    retractall(final_accusation(_, _, _)),
-    assertz(final_accusation(Killer, Cause, Location)),
-    consume_turn(1).
+% Apply relief recovery scaled by investigator's resolveMultiplier
+apply_relief_recovery(BaseRecovery) :-
+    (
+        selected_investigator(CharId),
+        investigator_stat(CharId, _, Resolve)
+    ->
+        Recovery is round(BaseRecovery * Resolve)
+    ;
+        Recovery is BaseRecovery
+    ),
+    (player_composure(CurrComp) -> true ; (composure(C) -> CurrComp = C ; CurrComp = 100)),
+    NewComp is min(100, CurrComp + Recovery),
+    retractall(player_composure(_)),
+    assertz(player_composure(NewComp)),
+    retractall(composure(_)),
+    assertz(composure(NewComp)).
 
-/* ==========================================================================
-   STATE INSPECTION & JSON SERIALIZATION HELPER
-   ========================================================================== */
+% ==============================================================================
+% 9. CARETAKER MECHANICAL LATCH & NAT DIALOGUE STEP TRACKING
+% ==============================================================================
 
-%% get_game_state(-StateDict)
-%  Serializes the current in-memory Prolog state into a structured key-value dict
-%  for consumption by local HTTP/JSON APIs and TypeScript bindings.
-get_game_state(State) :-
-    ( chapter(Chap)         -> true ; Chap = 1 ),
-    ( exploration_count(EC) -> true ; EC = 0 ),
-    ( time_remaining(T)     -> true ; T = 20 ),
-    ( player_composure(C)   -> true ; C = 100 ),
-    ( mama_may_grief(G)     -> true ; G = 50 ),
-    ( selected_mc(MC)       -> true ; MC = thazin ),
-    ( composure_state(CS)   -> true ; CS = normal ),
-    ( game_over(GO)         -> true ; GO = null ),
-    ( ending_reached(End)   -> true ; End = null ),
-    ( rite_performed(Rite)  -> true ; Rite = null ),
-    findall(Clue, discovered_clue(Clue), Clues),
-    findall(Ciph, decoded_cipher(Ciph), Ciphers),
-    findall(P-Choice, deduced_choice(P, Choice), DChoices),
-    findall(P-Stmt, used_unverified_claim(P, Stmt), UVClaims),
-    findall(Top-Mean, decode_choice(Top, Mean), DDecodes),
-    findall(Top-Mean, trusted_fact(Top, Mean), TFacts),
-    findall(Top-Mean, misread_fact(Top, Mean), MFacts),
-    State = state{
-        chapter: Chap,
-        exploration_count: EC,
-        time_remaining: T,
-        player_composure: C,
-        mama_may_grief: G,
-        selected_mc: MC,
-        composure_state: CS,
-        game_over: GO,
-        ending_reached: End,
-        rite_performed: Rite,
-        discovered_clues: Clues,
-        decoded_ciphers: Ciphers,
-        deduced_choices: DChoices,
-        unverified_claims: UVClaims,
-        decode_choices: DDecodes,
-        trusted_facts: TFacts,
-        misread_facts: MFacts
-    }.
+% Validate 6-digit mechanical combination
+attempt_caretaker_combination([2, 9, 0, 4, 1, 8]) :-
+    \+ caretaker_latch_unlocked,
+    assertz(caretaker_latch_unlocked),
+    retractall(caretaker_door(_)),
+    assertz(caretaker_door(unlocked)).
 
-/* ==========================================================================
-   NOTE: Interactive Terminal CLI Loop Retired
-   The CLI terminal test harness is located in dev_terminal_test.pl.
-   The primary player experience is driven by the routed web application.
-   ========================================================================== */
+% Advance Nat dialogue step
+advance_nat_dialogue :-
+    (nat_dialogue_step(Current) -> true ; Current = 1),
+    Next is Current + 1,
+    retractall(nat_dialogue_step(_)),
+    assertz(nat_dialogue_step(Next)).
 
-/* ==========================================================================
-   PLUNIT TEST SUITE
-   ========================================================================== */
+% ==============================================================================
+% 12. LOCKER 14 UNLOCK
+% ==============================================================================
 
-:- begin_tests(spirit_labyrinth).
+unlock_locker_14 :-
+    (player_has(key_14) ; has_item(key_14)),
+    \+ locker_unlocked(14),
+    retractall(player_has(key_14)),
+    ( inventory(Inv) ->
+        delete(Inv, key_14, NewInv),
+        retract(inventory(Inv)),
+        assertz(inventory(NewInv))
+    ;
+        true
+    ),
+    assertz(locker_unlocked(14)).
 
-test(composure_threshold_transitions) :-
-    reset_game,
-    select_character(thazin),
-    player_composure(100),
-    composure_state(normal),
-    % Damage 35 -> Composure 100 - (35 * 0.8) = 72 -> normal
-    apply_composure_damage(35, physical_threat),
-    player_composure(C1),
-    assertion(C1 =:= 72),
-    assertion(composure_state(normal)),
-    % Damage to drop <= 70 -> shaken
-    apply_composure_damage(5, physical_threat),
-    player_composure(C2),
-    assertion(C2 =:= 68),
-    assertion(composure_state(shaken)),
-    % Damage to drop <= 40 -> panicking
-    apply_composure_damage(40, physical_threat),
-    player_composure(C3),
-    assertion(C3 =:= 36),
-    assertion(composure_state(panicking)),
-    % Damage to drop <= 0 -> broken & game_over(composure_zero)
-    apply_composure_damage(50, physical_threat),
-    player_composure(0),
-    assertion(composure_state(broken)),
-    assertion(game_over(composure_zero)).
+% ==============================================================================
+% 13. STAIRWAY EXIT ACCORDION GATE & CHAPTER 3 ESCAPE
+% ==============================================================================
 
-test(turn_consumption_time_expired) :-
-    reset_game,
-    time_remaining(20),
-    consume_turn(15),
-    time_remaining(5),
-    \+ game_over(_),
-    consume_turn(10),
-    time_remaining(0),
-    assertion(game_over(time_expired)).
+unlock_stairway_gate :-
+    (player_has(key_stairway_gate) ; has_item(key_stairway_gate)),
+    \+ stairway_gate_unlocked,
+    retractall(player_has(key_stairway_gate)),
+    ( inventory(Inv) ->
+        delete(Inv, key_stairway_gate, NewInv),
+        retract(inventory(Inv)),
+        assertz(inventory(NewInv))
+    ;
+        true
+    ),
+    assertz(stairway_gate_unlocked),
+    assertz(escaped_interior).
 
-test(grief_overflow_trigger) :-
-    reset_game,
-    mama_may_grief(50),
-    modify_grief(30),
-    mama_may_grief(80),
-    \+ game_over(_),
-    modify_grief(30),
-    mama_may_grief(100),
-    assertion(game_over(grief_overflow)).
+% ==============================================================================
+% 14. CHAPTER 3: GARAGE FLOODWATER & ITEM RETRIEVAL RULES
+% ==============================================================================
 
-test(guardian_pair_vs_mama_may_misread_distinction) :-
-    reset_game,
-    % Guardian pair 1: index 2 is true, index 1 is false ('Ko Zaw killed her')
-    deduce_guardian_pair(1, 1),
-    assertion(used_unverified_claim(1, 'Ko Zaw killed her.')),
-    \+ pair_trusted_fact(1, _),
-    \+ misread_fact(_, _),
-    % Decode riddle incorrectly
-    decode_riddle(cause_of_death, poisoned),
-    assertion(misread_fact(cause_of_death, poisoned)),
-    \+ trusted_fact(cause_of_death, _),
-    % Ensure used_unverified_claim did NOT get asserted by riddle decode
-    \+ used_unverified_claim(cause_of_death, _).
+% Draining the subterranean garage floodwater
+drain_garage :-
+    current_location(garage_subterranean),
+    \+ garage_drained,
+    assertz(garage_drained).
 
-test(ending_time_expired_priority) :-
-    reset_game,
-    assertz(game_over(time_expired)),
-    resolve_ending(Ending),
-    assertion(Ending == time_expired).
+% Locker 14: Taking May's cassette tape
+take_locker_tape :-
+    current_location(locker_14_interior),
+    locker_unlocked(14),
+    \+ locker_14_looted,
+    assertz(player_has(cassette_tape_may)),
+    assertz(locker_14_looted),
+    ( inventory(Inv) ->
+        retract(inventory(Inv)),
+        assertz(inventory([cassette_tape_may | Inv]))
+    ;
+        assertz(inventory([cassette_tape_may]))
+    ).
 
-test(ending_composure_zero_priority) :-
-    reset_game,
-    assertz(game_over(composure_zero)),
-    resolve_ending(Ending),
-    assertion(Ending == composure_zero).
+% Ensure it can be taken from Locker 14 interior along with the tape
+can_take_locker_item(key_stairway_gate) :-
+    current_location(locker_14_interior),
+    locker_unlocked(14),
+    \+ player_has(key_stairway_gate).
 
-test(ending_grief_overflow_priority) :-
-    reset_game,
-    assertz(game_over(grief_overflow)),
-    resolve_ending(Ending),
-    assertion(Ending == grief_overflow).
+take_stairway_key :-
+    current_location(locker_14_interior),
+    locker_unlocked(14),
+    \+ player_has(key_stairway_gate),
+    assertz(player_has(key_stairway_gate)),
+    ( inventory(Inv) ->
+        retract(inventory(Inv)),
+        assertz(inventory([key_stairway_gate | Inv]))
+    ;
+        assertz(inventory([key_stairway_gate]))
+    ).
 
-test(ending_true_rest) :-
-    reset_game,
-    % Setup valid accusation facts
-    assertz(trusted_fact(killer_identity, sandar)),
-    assertz(trusted_fact(cause_of_death, strangled)),
-    assertz(trusted_fact(body_location, dried_well)),
-    assertz(final_accusation(sandar, strangled, dried_well)),
-    assertz(rite_performed(yes)),
-    retractall(mama_may_grief(_)),
-    assertz(mama_may_grief(0)),
-    resolve_ending(Ending),
-    assertion(Ending == true_rest).
+% Garage Items: Checking pickup eligibility
+can_take_garage_item(Item) :-
+    current_location(garage_subterranean),
+    garage_drained,
+    member(Item, [iron_pulley, rusty_machete]),
+    \+ player_has(Item).
 
-test(ending_twist_ending_priority) :-
-    reset_game,
-    assertz(trusted_fact(killer_identity, sandar)),
-    assertz(trusted_fact(cause_of_death, strangled)),
-    assertz(trusted_fact(body_location, dried_well)),
-    assertz(discovered_clue(antique_locket)), % Twist clue!
-    assertz(final_accusation(sandar, strangled, dried_well)),
-    assertz(rite_performed(yes)),
-    retractall(mama_may_grief(_)),
-    assertz(mama_may_grief(0)),
-    resolve_ending(Ending),
-    assertion(Ending == twist_ending).
+% Garage Items: Taking pulley or machete
+take_garage_item(Item) :-
+    can_take_garage_item(Item),
+    assertz(player_has(Item)),
+    ( inventory(Inv) ->
+        retract(inventory(Inv)),
+        assertz(inventory([Item | Inv]))
+    ;
+        assertz(inventory([Item]))
+    ).
 
-test(ending_deceived_due_to_unverified_guardian_claim) :-
-    reset_game,
-    assertz(used_unverified_claim(1, 'Ko Zaw killed her.')),
-    assertz(final_accusation(ko_zaw, strangled, dried_well)),
-    assertz(rite_performed(yes)),
-    resolve_ending(Ending),
-    assertion(Ending == deceived).
+% ==============================================================================
+% 15. CHAPTER 3: BANYAN WELLHEAD RIGGING & DESCENT PUZZLE
+% ==============================================================================
 
-test(ending_misunderstood_due_to_misread_riddle) :-
-    reset_game,
-    assertz(misread_fact(cause_of_death, poisoned)),
-    assertz(final_accusation(sandar, poisoned, dried_well)),
-    assertz(rite_performed(yes)),
-    resolve_ending(Ending),
-    assertion(Ending == misunderstood).
+% Step 1: Chop the constricting aerial roots with the groundskeeper's machete
+cut_banyan_roots :-
+    current_location(banyan_wellhead),
+    \+ well_roots_severed,
+    ( player_has(rusty_machete) ; has_item(rusty_machete) ),
+    assertz(well_roots_severed).
 
-test(chapter_1_exploration_shadow_event_transition) :-
-    reset_game,
-    assertion(chapter(1)),
-    assertion(exploration_count(0)),
-    explore(dorm_room_4b),
-    assertion(chapter(1)),
-    assertion(exploration_count(1)),
-    explore(common_hall),
-    assertion(chapter(1)),
-    assertion(exploration_count(2)),
-    explore(courtyard_shrine),
-    assertion(chapter(2)),
-    assertion(discovered_clue(glitch_body_glimpse)).
+% Step 2: Mount the heavy cast-iron pulley onto the ancient branch eye-bolt
+mount_well_pulley :-
+    current_location(banyan_wellhead),
+    well_roots_severed,
+    \+ well_pulley_rigged,
+    ( player_has(iron_pulley) ; has_item(iron_pulley) ),
+    assertz(well_pulley_rigged),
+    retractall(player_has(iron_pulley)),
+    ( inventory(Inv) -> delete(Inv, iron_pulley, NewInv), retract(inventory(Inv)), assertz(inventory(NewInv)) ; true ).
 
-:- end_tests(spirit_labyrinth).
+% Step 3: Thread the nylon rope through the pulley wheel
+rig_well_rope :-
+    current_location(banyan_wellhead),
+    well_pulley_rigged,
+    \+ well_rope_rigged,
+    ( player_has(coiled_nylon_rope) ; has_item(coiled_nylon_rope) ; player_has(nylon_rope) ; has_item(nylon_rope) ),
+    assertz(well_rope_rigged),
+    retractall(player_has(coiled_nylon_rope)),
+    retractall(player_has(nylon_rope)),
+    ( inventory(Inv) -> 
+        delete(Inv, coiled_nylon_rope, I1), 
+        delete(I1, nylon_rope, NewInv), 
+        retract(inventory(Inv)), 
+        assertz(inventory(NewInv)) 
+    ; true ).
 
-%% run_tests
-%  Runs all plunit tests defined in the module.
-run_tests :-
-    run_tests(spirit_labyrinth).
+% Verification check for well descent readiness
+well_descent_ready :-
+    well_roots_severed,
+    well_pulley_rigged,
+    well_rope_rigged.
+
+% Descend down the rope
+descend_into_well :-
+    well_descent_ready,
+    retractall(current_location(_)),
+    assertz(current_location(well_interior_deep)).
+
+% ==============================================================================
+% 16. CHAPTER 3: WELL INTERIOR CASSETTE PUZZLE & CONDUIT UNLOCK
+% ==============================================================================
+
+% Insert cassette tape into the portable player found on the well floor
+insert_cassette_tape :-
+    current_location(well_interior_deep),
+    \+ cassette_inserted,
+    ( player_has(cassette_tape_may) ; has_item(cassette_tape_may) ),
+    assertz(cassette_inserted),
+    retractall(player_has(cassette_tape_may)),
+    ( inventory(Inv) -> delete(Inv, cassette_tape_may, NewInv), retract(inventory(Inv)), assertz(inventory(NewInv)) ; true ).
+
+% Play the inserted cassette tape to reveal the final message & unlock the storm culvert
+play_cassette_tape :-
+    current_location(well_interior_deep),
+    cassette_inserted,
+    \+ cassette_played,
+    assertz(cassette_played),
+    assertz(conduit_unlocked).
+
+% Unlatch or force the storm culvert drainage gate once the tape has been played
+unlock_storm_conduit :-
+    current_location(well_interior_deep),
+    cassette_played,
+    \+ conduit_unlocked,
+    assertz(conduit_unlocked).
+
+
+
+

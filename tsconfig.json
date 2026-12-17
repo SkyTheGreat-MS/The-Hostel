@@ -1,5 +1,7 @@
 {
   "compilerOptions": {
+    "noImplicitAny": false,
+    "skipDefaultLibCheck": true,
     "target": "ES2022",
     "experimentalDecorators": true,
     "useDefineForClassFields": false,
@@ -16,6 +18,9 @@
     "allowJs": true,
     "jsx": "react-jsx",
     "paths": {
+      "@/assets/*": [
+        "./public/assets/*"
+      ],
       "@/*": [
         "./*"
       ]

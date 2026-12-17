@@ -4,7 +4,9 @@ import { GameProgressProvider } from './context/GameProgressContext';
 import { MainMenu } from './components/MainMenu';
 import { ChapterSelect } from './pages/ChapterSelect';
 import { ChapterOne } from './pages/ChapterOne';
+import { ChapterTwo } from './pages/ChapterTwo';
 import { ChapterStub } from './pages/ChapterStub';
+import { hasActiveChapterThreeSave } from './gameStore';
 
 // Optional Diagnostic Modal components (retained for verification & dev testing)
 import { TestRunner } from './components/TestRunner';
@@ -42,7 +44,7 @@ const MainMenuRoute: React.FC = () => {
       </div>
 
       <MainMenu
-        title="THE SPIRIT'S LABYRINTH"
+        title="THE HOSTEL"
         subtitle="A 1998 BURMESE FOLK-HORROR INVESTIGATION"
         footerPrompt="Press Enter to Continue"
         showRain={true}
@@ -135,43 +137,33 @@ export default function App() {
           {/* Chapter 1 Gameplay (Playable) */}
           <Route path="/chapters/1" element={<ChapterOne />} />
 
-          {/* Chapter 2 Stub (Guarded) */}
-          <Route
-            path="/chapters/2"
-            element={
-              <ChapterStub
-                chapterNumber={2}
-                title="Chapter 2"
-                subtitle="Chapter 2 — Understanding"
-                tagline="CORRESPONDENCE OF THE CARETAKER & CAESAR CIPHERS"
-                scopeSummary="Deepen the communion with the hostel spirits. Cross-reference the dormitory ledger with the Caretaker's sealed records to decipher the true conspiracy."
-                plannedFeatures={[
-                  'Cross-referencing the hostel ledger with the Caretaker old office files',
-                  'Interactive multi-layer Caesar cipher decoding puzzles with shift keys',
-                  'Advanced Guardian Nat paired logic puzzles with nested contradictions',
-                  'Uncovering the 5,000 Kyats payoff trail to seal the dried courtyard well',
-                ]}
-              />
-            }
-          />
+          {/* Chapter 2 Gameplay (Playable via Active Save) */}
+          <Route path="/chapters/2" element={<ChapterTwo />} />
 
-          {/* Chapter 3 Stub (Guarded) */}
+          {/* Unified Game Route Alias */}
+          <Route path="/game" element={<ChapterTwo />} />
+
+          {/* Chapter 3 Route (Playable when unlocked, else Stub) */}
           <Route
             path="/chapters/3"
             element={
-              <ChapterStub
-                chapterNumber={3}
-                title="Chapter 3"
-                subtitle="Chapter 3 — The Ritual"
-                tagline="THE DRIED WELL CONFRONTATION & TWIST OF KINSHIP"
-                scopeSummary="The dried well ceremony. Perform the ultimate Nat pacification rite, face the killer's bloodline connection, and sever the 28-year curse."
-                plannedFeatures={[
-                  'Descent to the overgrown courtyard Nat shrine and sealed dried well',
-                  'High-stakes psychological confrontation with the Thaye spirit',
-                  'Secret kinship revelation connecting Aye Aye to Aunt Sandar',
-                  'Branching ritual endings: True Rest, Bloodline Twist, or Eternal Loop',
-                ]}
-              />
+              hasActiveChapterThreeSave() ? (
+                <ChapterTwo />
+              ) : (
+                <ChapterStub
+                  chapterNumber={3}
+                  title="Chapter 3"
+                  subtitle="Chapter 3 — The Ritual"
+                  tagline="THE DRIED WELL CONFRONTATION & TWIST OF KINSHIP"
+                  scopeSummary="The dried well ceremony. Perform the ultimate Nat pacification rite, face the killer's bloodline connection, and sever the 28-year curse."
+                  plannedFeatures={[
+                    'Descent to the overgrown courtyard Nat shrine and sealed dried well',
+                    'High-stakes psychological confrontation with the Thaye spirit',
+                    'Secret kinship revelation connecting Aye Aye to Aunt Sandar',
+                    'Branching ritual endings: True Rest, Bloodline Twist, or Eternal Loop',
+                  ]}
+                />
+              )
             }
           />
 

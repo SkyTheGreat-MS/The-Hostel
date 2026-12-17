@@ -1,20 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LilyBorder } from './LilyBorder';
 import { sound } from '../audioEngine';
-import {
-  Play,
-  RotateCcw,
-  LogOut,
-  Volume2,
-  VolumeX,
-  ShieldAlert,
-} from 'lucide-react';
+import { Volume2, VolumeX, RotateCcw } from 'lucide-react';
 
-interface PauseModalProps {
+export interface PauseModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onRestart?: () => void;
   onRestartChapter?: () => void;
+  onQuit?: () => void;
   chapterNumber?: number;
   chapterTitle?: string;
 }
@@ -22,136 +16,130 @@ interface PauseModalProps {
 export const PauseModal: React.FC<PauseModalProps> = ({
   isOpen,
   onClose,
+  onRestart,
   onRestartChapter,
-  chapterNumber = 1,
-  chapterTitle = 'Blind Start',
+  onQuit,
 }) => {
   const navigate = useNavigate();
-  const [isMuted, setIsMuted] = React.useState<boolean>(sound.getMuted());
+  const [isMuted, setIsMuted] = useState<boolean>(() => sound.getMuted());
+  const [showSettings, setShowSettings] = useState<boolean>(false);
 
   if (!isOpen) return null;
-
-  const toggleSound = () => {
-    const nextMuted = sound.toggleMute();
-    setIsMuted(nextMuted);
-  };
-
-  const handleExitToMenu = () => {
-    sound.playPaperRustle();
-    onClose();
-    navigate('/');
-  };
-
-  const handleExitToChapters = () => {
-    sound.playPaperRustle();
-    onClose();
-    navigate('/chapters');
-  };
 
   const handleResume = () => {
     sound.playPaperRustle();
     onClose();
   };
 
+  const handleToggleAudio = () => {
+    const nextMuted = sound.toggleMute();
+    setIsMuted(nextMuted);
+  };
+
+  const handleReturnToMainMenu = () => {
+    sound.playPaperRustle();
+    onClose();
+    if (onQuit) {
+      onQuit();
+    } else {
+      navigate('/');
+    }
+  };
+
+  const handleRestartAction = onRestart || onRestartChapter;
+
   return (
     <div
       id="pause-modal-overlay"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 select-none animate-fade-in"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleResume();
+      }}
     >
-      <div className="w-full max-w-md">
-        <LilyBorder className="w-full bg-red-950/95 border-2 border-red-900/90 rounded-2xl p-6 sm:p-8 shadow-2xl backdrop-blur-md">
-          {/* Header */}
-          <div className="text-center pb-4 border-b border-red-900/60 mb-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-black/60 border border-red-800/80 rounded-full text-xs font-mono text-amber-300 mb-2">
-              <ShieldAlert className="w-3.5 h-3.5 text-amber-400" />
-              <span>INVESTIGATION PAUSED</span>
+      <div className="relative w-full max-w-md bg-[#060b08]/96 rounded-none p-6 flex flex-col items-center">
+        {/* Modal Content */}
+        <h2 className="font-burmese font-bold text-base sm:text-lg text-[#b1d4c2] tracking-wide mb-6 text-center leading-[1.75]">
+          စုံစမ်းစစ်ဆေးမှုကို ခေတ္တရပ်ထားသည်
+        </h2>
+
+        <div className="w-full space-y-3">
+          <button
+            onClick={handleResume}
+            className="w-full py-2.5 px-4 rounded-none bg-[#193828] hover:bg-[#29543e] text-[#e0f0e7] font-burmese text-sm tracking-wide transition-colors cursor-pointer shadow-none leading-[1.75]"
+          >
+            စုံစမ်းစစ်ဆေးမှု ပြန်လည်စတင်မည်
+          </button>
+
+          <button
+            onClick={() => setShowSettings((prev) => !prev)}
+            className="w-full py-2.5 px-4 rounded-none bg-[#0b140f] hover:bg-[#101c15] text-[#b1d4c2] hover:text-[#e0f0e7] font-burmese text-sm tracking-wide transition-colors flex items-center justify-between cursor-pointer leading-[1.75]"
+          >
+            <span>အသံနှင့် မျက်နှာပြင် ဆက်တင်များ</span>
+            <div className="flex items-center gap-1.5 text-xs font-burmese leading-[1.75]">
+              {isMuted ? (
+                <span className="text-[#ba2929]">[အသံပိတ်ထားသည်]</span>
+              ) : (
+                <span className="text-[#6ea889]">[အသံဖွင့်ထားသည်]</span>
+              )}
             </div>
-            <h2 className="text-2xl sm:text-3xl font-bebas font-black text-amber-100 tracking-wider">
-              THE SPIRIT&apos;S LABYRINTH
-            </h2>
-            <p className="text-xs font-mono text-red-300/80 mt-1">
-              Chapter {chapterNumber}: {chapterTitle} • August 1998
-            </p>
-          </div>
+          </button>
 
-          {/* Action Menu Buttons */}
-          <div className="space-y-3">
-            {/* Resume */}
-            <button
-              id="pause-resume-btn"
-              onClick={handleResume}
-              className="w-full py-3 px-4 bg-red-900/70 hover:bg-red-800/90 border border-red-700/80 rounded-xl text-amber-100 font-bebas text-lg tracking-widest flex items-center justify-center gap-2 transition-all shadow-md active:scale-[0.98] cursor-pointer"
-            >
-              <Play className="w-4 h-4 text-amber-300 fill-amber-300" />
-              <span>RESUME INVESTIGATION</span>
-            </button>
-
-            {/* Audio Toggle */}
-            <button
-              id="pause-audio-btn"
-              onClick={toggleSound}
-              className="w-full py-2.5 px-4 bg-black/60 hover:bg-black/80 border border-red-900/60 rounded-xl text-neutral-200 text-xs sm:text-sm flex items-center justify-between transition-all cursor-pointer"
-            >
-              <span className="font-sans text-neutral-300">Monsoon &amp; Spirit Audio</span>
-              <div className="flex items-center gap-2 text-amber-300">
-                {isMuted ? (
-                  <>
-                    <VolumeX className="w-4 h-4 text-red-400" />
-                    <span className="text-xs font-mono text-red-400">[MUTED]</span>
-                  </>
-                ) : (
-                  <>
-                    <Volume2 className="w-4 h-4 text-amber-400" />
-                    <span className="text-xs font-mono text-emerald-400">[ACTIVE]</span>
-                  </>
-                )}
+          {showSettings && (
+            <div className="p-3.5 rounded-none bg-[#020504]/90 space-y-2.5 text-xs font-burmese text-[#b1d4c2] leading-[1.75]">
+              <div className="flex items-center justify-between">
+                <span>နောက်ခံနှင့် အသံသက်ရောက်မှုများ -</span>
+                <button
+                  onClick={handleToggleAudio}
+                  className="px-2.5 py-1 rounded-none bg-[#0b140f] hover:bg-[#101c15] text-[#6ea889] hover:text-[#b1d4c2] flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  {isMuted ? (
+                    <>
+                      <VolumeX className="w-3.5 h-3.5 text-[#ba2929]" />
+                      <span>အသံဖွင့်မည်</span>
+                    </>
+                  ) : (
+                    <>
+                      <Volume2 className="w-3.5 h-3.5 text-[#6ea889]" />
+                      <span>အသံပိတ်မည်</span>
+                    </>
+                  )}
+                </button>
               </div>
-            </button>
+              <div className="text-[10px] text-[#447d60] pt-1">
+                မျက်နှာပြင် - 16:9 • ၁၉၉၈ မိုးရာသီ အငွေ့အသက်
+              </div>
+            </div>
+          )}
 
-            {/* Restart Chapter */}
-            {onRestartChapter && (
-              <button
-                id="pause-restart-btn"
-                onClick={() => {
-                  sound.playPaperRustle();
-                  onRestartChapter();
-                  onClose();
-                }}
-                className="w-full py-2.5 px-4 bg-black/60 hover:bg-black/80 border border-red-900/60 rounded-xl text-neutral-300 hover:text-amber-200 font-bebas tracking-wider text-base flex items-center justify-center gap-2 transition-all cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>RESTART CHAPTER 1</span>
-              </button>
-            )}
-
-            {/* Chapter Showcase */}
+          {handleRestartAction && (
             <button
-              id="pause-chapters-btn"
-              onClick={handleExitToChapters}
-              className="w-full py-2.5 px-4 bg-black/60 hover:bg-black/80 border border-red-900/60 rounded-xl text-neutral-300 hover:text-amber-200 font-bebas tracking-wider text-base flex items-center justify-center gap-2 transition-all cursor-pointer"
+              onClick={() => {
+                sound.playPaperRustle();
+                onClose();
+                handleRestartAction();
+              }}
+              className="w-full py-2 px-4 rounded-none bg-[#0b140f] hover:bg-[#101c15] text-[#6ea889] hover:text-[#b1d4c2] font-burmese text-xs tracking-wide transition-colors flex items-center justify-center gap-2 cursor-pointer leading-[1.75]"
             >
-              <span>CHAPTER SHOWCASE</span>
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>အခန်းကို အစမှ ပြန်စမည်</span>
             </button>
+          )}
 
-            {/* Save & Exit to Menu */}
-            <button
-              id="pause-exit-btn"
-              onClick={handleExitToMenu}
-              className="w-full py-3 px-4 bg-neutral-950 hover:bg-neutral-900 border border-red-900/80 rounded-xl text-amber-200/90 font-bebas tracking-widest text-lg flex items-center justify-center gap-2 transition-all shadow-md active:scale-[0.98] cursor-pointer mt-2"
-            >
-              <LogOut className="w-4 h-4 text-red-400" />
-              <span>SAVE &amp; EXIT TO MAIN MENU</span>
-            </button>
-          </div>
+          <button
+            onClick={handleReturnToMainMenu}
+            className="w-full py-2.5 px-4 rounded-none bg-[#1a0404]/80 hover:bg-[#330808] text-[#fca5a5] font-burmese text-sm tracking-wide transition-colors cursor-pointer shadow-none leading-[1.75]"
+          >
+            အခန်းရွေးချယ်မှုသို့ ပြန်ထွက်မည်
+          </button>
+        </div>
 
-          {/* Footer Note */}
-          <div className="mt-5 pt-3 border-t border-red-900/40 text-center">
-            <p className="text-[11px] font-mono text-neutral-400">
-              [ESC] or [RESUME] to return to the 1998 hostel
-            </p>
-          </div>
-        </LilyBorder>
+        <p className="text-[10px] font-burmese text-[#447d60] mt-5 leading-[1.75]">
+          ပြန်စတင်ရန် <span className="font-mono">[ESC]</span> ကို နှိပ်ပါ
+        </p>
       </div>
     </div>
   );
 };
+
+export const PauseMenuModal = PauseModal;
+export default PauseModal;

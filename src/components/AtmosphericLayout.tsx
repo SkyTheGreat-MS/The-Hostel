@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { sound } from '../audioEngine';
+import { getAssetBackground, DEFAULT_BACKGROUND_JPG } from '../utils/assets';
 import {
   Volume2,
   VolumeX,
@@ -18,23 +19,37 @@ export interface AtmosphericLayoutProps {
   showBackNav?: boolean;
   backTo?: string;
   backLabel?: string;
+  /** Simple JPG background path (e.g. '/assets/main_menu.jpg', '/assets/chapter_1.jpg') */
+  backgroundImage?: string;
+  /** Hide the page-level background when a child (e.g. the VN engine) owns the scene image. */
+  hideBackground?: boolean;
+  /** Deprecated legacy prop preserved for backward compatibility */
   scene?: 'hallway' | 'seance' | 'chapter3';
+  chapterNumber?: number;
   colorGrade?: 'monsoon_green' | 'guttering_wax' | 'archive_1998';
+  fullBleed?: boolean;
 }
 
 export const AtmosphericLayout: React.FC<AtmosphericLayoutProps> = ({
   children,
-  headerTitle = "THE SPIRIT'S LABYRINTH",
-  headerSubtitle = 'HOSTEL 1998 • TEMPORAL INVESTIGATION',
+  headerTitle = "ဝိညာဉ်၏ ဝင်္ကပါ",
+  headerSubtitle = 'ဟော်စတယ် ၁၉၉၈ • အချိန်ကာလ စုံစမ်းစစ်ဆေးမှု',
   showRain = true,
   showBackNav = true,
   backTo = '/chapters',
-  backLabel = 'Back to Chapters',
-  scene = 'hallway',
+  backLabel = 'အခန်းများသို့ ပြန်သွားရန်',
+  backgroundImage,
+  hideBackground = false,
+  scene,
+  chapterNumber,
   colorGrade = 'monsoon_green',
+  fullBleed = false,
 }) => {
   const [isMuted, setIsMuted] = useState<boolean>(sound.getMuted());
   const navigate = useNavigate();
+
+  // Determine effective background path
+  const effectiveBg = backgroundImage || (chapterNumber ? `/assets/chapter_${chapterNumber}.jpg` : '/assets/main_menu.jpg');
 
   const toggleSound = () => {
     const nextMuted = !isMuted;
@@ -55,74 +70,26 @@ export const AtmosphericLayout: React.FC<AtmosphericLayoutProps> = ({
   };
 
   return (
-    <div className="relative w-full min-h-screen bg-[#050b09] text-stone-200 overflow-x-hidden font-sans selection:bg-amber-900/60 selection:text-amber-100 flex flex-col">
-      {/* 1. Background Atmosphere Canvas */}
-      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
-        {scene === 'seance' ? (
-          <div className={`w-full h-full bg-[#080705] relative overflow-hidden ${getColorGradeClass()}`}>
-            <svg className="w-full h-full absolute inset-0" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
-              <defs>
-                <radialGradient id="cand-bloom" cx="42%" cy="58%" r="45%">
-                  <stop offset="0%" stopColor="#fef08a" stopOpacity="0.35" />
-                  <stop offset="25%" stopColor="#f97316" stopOpacity="0.18" />
-                  <stop offset="60%" stopColor="#7c2d12" stopOpacity="0.06" />
-                  <stop offset="100%" stopColor="#000000" stopOpacity="0" />
-                </radialGradient>
-                <linearGradient id="tbl-wood" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#291a10" />
-                  <stop offset="50%" stopColor="#190f09" />
-                  <stop offset="100%" stopColor="#0c0704" />
-                </linearGradient>
-              </defs>
-              <rect width="1920" height="1080" fill="#0a0806" />
-              <circle cx="800" cy="620" r="600" fill="url(#cand-bloom)" />
-              <polygon points="280,680 1640,680 1850,1080 70,1080" fill="url(#tbl-wood)" />
-              <line x1="280" y1="680" x2="1640" y2="680" stroke="#78350f" strokeWidth="4" opacity="0.6" />
-            </svg>
-          </div>
-        ) : (
-          /* UIT Pathway 326 Corridor */
-          <div className={`w-full h-full bg-[#050b09] relative overflow-hidden ${getColorGradeClass()}`}>
-            <svg className="w-full h-full absolute inset-0 opacity-60" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
-              <defs>
-                <linearGradient id="lay-floor-grad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#0b1714" />
-                  <stop offset="45%" stopColor="#122521" />
-                  <stop offset="85%" stopColor="#0e1d1a" />
-                  <stop offset="100%" stopColor="#050a08" />
-                </linearGradient>
-                <linearGradient id="lay-left-wall" x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor="#162c26" />
-                  <stop offset="70%" stopColor="#11221d" />
-                  <stop offset="100%" stopColor="#091411" />
-                </linearGradient>
-                <linearGradient id="lay-right-wall" x1="1" y1="0" x2="0" y2="0">
-                  <stop offset="0%" stopColor="#183029" />
-                  <stop offset="70%" stopColor="#11221d" />
-                  <stop offset="100%" stopColor="#091411" />
-                </linearGradient>
-                <radialGradient id="lay-lantern-glow" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#fbbf24" stopOpacity="0.45" />
-                  <stop offset="30%" stopColor="#d97706" stopOpacity="0.25" />
-                  <stop offset="70%" stopColor="#92400e" stopOpacity="0.08" />
-                  <stop offset="100%" stopColor="#000000" stopOpacity="0" />
-                </radialGradient>
-              </defs>
-              {/* Floor */}
-              <polygon points="0,1080 1920,1080 1020,490 900,490" fill="url(#lay-floor-grad)" />
-              {/* Left & Right Walls */}
-              <polygon points="0,0 0,1080 900,490 900,240" fill="url(#lay-left-wall)" />
-              <polygon points="1920,0 1920,1080 1020,490 1020,240" fill="url(#lay-right-wall)" />
-              {/* Roof Truss */}
-              <polygon points="0,0 1920,0 1020,240 900,240" fill="#08100e" />
-              {/* End Door Portal */}
-              <polygon points="900,490 1020,490 1020,310 900,310" fill="#132a24" />
-              {/* Mid-right room warm glow */}
-              <circle cx="1220" cy="510" r="140" fill="url(#lay-lantern-glow)" />
-            </svg>
-          </div>
-        )}
-      </div>
+    <div
+      className={`relative w-full ${
+        fullBleed ? 'h-screen overflow-hidden' : 'min-h-screen overflow-x-hidden'
+      } bg-[#020504] text-[#b1d4c2] font-burmese selection:bg-[#193828] selection:text-[#e0f0e7] flex flex-col`}
+    >
+      {/* 1. Background Atmosphere Image from Assets */}
+      {!hideBackground && (
+        <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+          <img
+            src={getAssetBackground(effectiveBg)}
+            alt="နောက်ခံ ရုပ်ပုံ"
+            onError={(e) => {
+              e.currentTarget.src = DEFAULT_BACKGROUND_JPG;
+            }}
+            className={`w-full h-full object-cover select-none pointer-events-none transition-opacity duration-700 ${getColorGradeClass()}`}
+          />
+          {/* Cinematic vignette & shadow overlay for text readability */}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/75 pointer-events-none" />
+        </div>
+      )}
 
       {/* 2. Monsoon Rain Effect */}
       {showRain && (
@@ -161,73 +128,76 @@ export const AtmosphericLayout: React.FC<AtmosphericLayoutProps> = ({
       <div className="fixed inset-0 pointer-events-none z-[4] bg-[radial-gradient(circle_at_center,transparent_30%,rgba(3,6,4,0.7)_70%,rgba(1,3,2,0.94)_100%)]" />
 
       {/* 5. Top Bar Header */}
-      <header className="relative z-20 w-full border-b border-stone-800/80 bg-stone-950/70 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between shadow-2xl">
-        <div className="flex items-center gap-3.5">
-          <Link
-            to="/"
-            className="group flex items-center gap-2.5 text-stone-400 hover:text-amber-400 transition-colors"
-            title="Return to Main Menu"
-          >
-            <div className="w-8 h-8 rounded-lg bg-stone-900 border border-stone-700/70 flex items-center justify-center group-hover:border-amber-500/60 group-hover:bg-amber-950/40 transition-all shadow-md">
-              <Ghost className="w-4 h-4 text-amber-500/80 group-hover:text-amber-400 transition-colors" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm sm:text-base font-bold tracking-widest font-bebas text-stone-200 group-hover:text-amber-200 transition-colors">
-                  {headerTitle}
-                </span>
-                <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-amber-950/80 border border-amber-800/60 text-amber-300">
-                  1998 ECHO
+      {!fullBleed && (
+        <header className="relative z-20 w-full bg-[#060b08]/90 backdrop-blur-md px-4 sm:px-8 py-3.5 flex items-center justify-between">
+          <div className="flex items-center gap-3.5">
+            <Link
+              to="/"
+              className="group flex items-center gap-2.5 text-[#6ea889] hover:text-[#b1d4c2] transition-colors"
+              title="ပင်မမီနူးသို့ ပြန်သွားရန်"
+            >
+              <div className="w-8 h-8 rounded-none bg-[#060b08]/85 flex items-center justify-center group-hover:bg-[#0b140f] transition-colors">
+                <Ghost className="w-4 h-4 text-[#6ea889] group-hover:text-[#b1d4c2] transition-colors" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm sm:text-base font-bold tracking-wider font-cinzel text-[#b1d4c2] group-hover:text-[#e0f0e7] transition-colors">
+                    {headerTitle}
+                  </span>
+                </div>
+                <span className="text-[11px] text-[#447d60] font-mono hidden sm:block">
+                  {headerSubtitle}
                 </span>
               </div>
-              <span className="text-[11px] text-stone-400 font-mono hidden sm:block">
-                {headerSubtitle}
-              </span>
-            </div>
-          </Link>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {showBackNav && (
-            <Link
-              to={backTo}
-              onClick={() => sound.playMenuSelect()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-stone-900/90 border border-stone-700/80 text-xs font-mono text-stone-300 hover:text-amber-300 hover:border-amber-600/70 hover:bg-stone-800 transition-all shadow-sm"
-            >
-              <Compass className="w-3.5 h-3.5 text-amber-500" />
-              <span>{backLabel}</span>
             </Link>
-          )}
+          </div>
 
-          <button
-            onClick={toggleSound}
-            aria-label={isMuted ? 'Unmute Audio' : 'Mute Audio'}
-            className={`p-2 rounded-lg border transition-all ${
-              isMuted
-                ? 'bg-stone-900/80 border-stone-800 text-stone-500 hover:text-stone-300'
-                : 'bg-amber-950/40 border-amber-700/50 text-amber-400 hover:bg-amber-900/50'
-            }`}
-          >
-            {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-          </button>
-        </div>
-      </header>
+          <div className="flex items-center gap-3">
+            {showBackNav && (
+              <Link
+                to={backTo}
+                onClick={() => sound.playMenuSelect()}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-none bg-[#020504]/60 backdrop-blur-sm text-xs font-burmese text-[#b1d4c2] hover:text-[#e0f0e7] hover:bg-[#060b08]/90 transition-colors leading-[1.75]"
+              >
+                <Compass className="w-3.5 h-3.5 text-[#6ea889]" />
+                <span>{backLabel}</span>
+              </Link>
+            )}
+
+            <button
+              onClick={toggleSound}
+              aria-label={isMuted ? 'အသံဖွင့်ရန်' : 'အသံပိတ်ရန်'}
+              className="p-2 rounded-none bg-[#020504]/60 backdrop-blur-sm text-[#6ea889] hover:text-[#b1d4c2] hover:bg-[#060b08]/90 transition-colors cursor-pointer"
+            >
+              {isMuted ? <VolumeX className="w-4 h-4 text-[#447d60]" /> : <Volume2 className="w-4 h-4" />}
+            </button>
+          </div>
+        </header>
+      )}
 
       {/* 6. Main Content Area */}
-      <main className="relative z-10 flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col">
+      <main
+        className={`relative z-10 flex-1 w-full flex flex-col ${
+          fullBleed
+            ? 'h-full p-0 max-w-none overflow-hidden'
+            : 'max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8'
+        }`}
+      >
         {children}
       </main>
 
       {/* 7. Footer Seal & Subtle Timestamp */}
-      <footer className="relative z-20 w-full border-t border-stone-900/80 bg-black/60 backdrop-blur-sm px-6 py-2.5 flex items-center justify-between text-[11px] font-mono text-stone-400">
-        <div className="flex items-center gap-2">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500/80 animate-pulse" />
-          <span>NAT REALM STRAND: ACTIVE</span>
-        </div>
-        <div>
-          <span>BURMESE FOLK-HORROR INVESTIGATION • 1998–2026</span>
-        </div>
-      </footer>
+      {!fullBleed && (
+        <footer className="relative z-20 w-full bg-[#020504]/90 backdrop-blur-sm px-6 py-2.5 flex items-center justify-between text-[11px] font-mono text-[#447d60]">
+          <div className="flex items-center gap-2">
+            <span className="w-1.5 h-1.5 rounded-none bg-[#6ea889]/80 animate-pulse" />
+            <span>NAT REALM STRAND: ACTIVE</span>
+          </div>
+          <div>
+            <span>BURMESE FOLK-HORROR INVESTIGATION • 1998–2026</span>
+          </div>
+        </footer>
+      )}
     </div>
   );
 };
