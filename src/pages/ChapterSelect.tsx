@@ -392,8 +392,11 @@ export const ChapterSelect: React.FC<ChapterSelectProps> = ({ onClose }) => {
           >
             အခန်း ရွေးချယ်မှု
           </h2>
-          <p className="text-xs font-mono text-[#8fa89b]/80 mt-2 tracking-wider">
+          <p className="touch-hidden text-xs font-mono text-[#8fa89b]/80 mt-2 tracking-wider">
             [←/→] <span className="font-burmese">ရွေးရန်</span> &bull; [ENTER] <span className="font-burmese">စတင်ရန်</span>
+          </p>
+          <p className="touch-only text-[11px] font-burmese text-[#8fa89b]/80 mt-1.5">
+            အခန်းကို နှိပ်၍ စတင်ပါ
           </p>
         </div>
 

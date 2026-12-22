@@ -50,8 +50,8 @@ export const ChapterCard: React.FC<ChapterCardProps> = ({
         if (!isCompleted && !isLocked && onSelect) onSelect();
       }}
       whileHover={!isLocked && !isCompleted ? { y: -4 } : undefined}
-      className={`relative flex-1 max-w-[280px] sm:max-w-[250px] md:max-w-[280px] lg:max-w-[310px] h-[400px] sm:h-[430px] p-5 sm:p-7 flex flex-col justify-between transition-all duration-300 overflow-hidden ${
-        isSelected ? 'flex scale-105 z-20' : 'hidden sm:flex scale-95 hover:opacity-95'
+      className={`relative flex-1 max-w-[280px] sm:max-w-[250px] md:max-w-[280px] lg:max-w-[310px] min-h-[270px] sm:h-[380px] md:h-[430px] [@media(max-height:500px)]:min-h-[210px] [@media(max-height:500px)]:h-auto p-4 sm:p-7 [@media(max-height:500px)]:p-4 flex flex-col justify-between transition-all duration-300 overflow-hidden touch-manipulation ${
+        isSelected ? 'flex scale-100 sm:scale-105 z-20' : 'hidden sm:flex scale-95 hover:opacity-95'
       } ${cardClass}`}
     >
       {/* Subtle Background Watermark Roman Numeral */}

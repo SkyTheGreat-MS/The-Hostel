@@ -182,7 +182,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
   return (
     <div
       id="horror-main-menu-root"
-      className="relative w-full h-screen min-h-[640px] bg-black text-[#E5E5E5] overflow-hidden select-none font-sans flex flex-col justify-between"
+      className="relative w-full h-screen supports-[height:100dvh]:h-[100dvh] bg-black text-[#E5E5E5] overflow-y-auto overflow-x-hidden md:overflow-hidden select-none font-sans flex flex-col justify-between"
     >
       {/* 1. Base Layer: Simple JPG Background from Assets */}
       <div id="menu-background-container" className="absolute inset-0 z-0">
@@ -258,7 +258,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
       )}
 
       {/* 7. Foreground Content & Interactive UI (Z-10) */}
-      <div className="relative z-10 w-full h-full flex flex-col justify-between p-6 sm:p-10 lg:p-14 max-w-7xl mx-auto">
+      <div className="relative z-10 w-full min-h-full flex flex-col justify-between p-4 sm:p-10 lg:p-14 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] max-w-7xl mx-auto">
         {/* Top Header Bar: Sound Controls & Archival Metadata */}
         <div className="flex items-center justify-between w-full">
           <div className="ml-auto flex items-center gap-2 bg-[#020504]/60 backdrop-blur-md px-3 py-1.5 rounded-none">
@@ -275,9 +275,9 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         </div>
 
         {/* Main Menu Stack: Title Anchor (Top-Left) + Left Navigation Stack */}
-        <div className="flex-1 flex flex-col justify-center max-w-xl py-6">
+        <div className="flex-1 flex flex-col justify-center max-w-xl py-3 sm:py-6">
           {/* TITLE ANCHOR (Top-Left) */}
-          <div id="menu-title-anchor" className="mb-8 sm:mb-12">
+          <div id="menu-title-anchor" className="mb-5 sm:mb-12 [@media(max-height:500px)]:mb-3">
             {/* Archival Case Stamp */}
             <div className="flex items-center gap-2 mb-2.5">
               <span className="px-2 py-0.5 text-[10px] sm:text-[11px] font-mono tracking-widest bg-rose-950/80 text-rose-300 font-bold uppercase rounded-none">
@@ -291,7 +291,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
             {/* Game Title: Tall, heavy sans-serif in off-white (#E5E5E5) with distressed scored text-shadow */}
             <h1
               id="menu-game-title"
-              className="text-5xl sm:text-7xl lg:text-8xl font-black tracking-wider text-[#E5E5E5] leading-[0.9] uppercase select-none transition-all duration-300"
+              className="text-4xl sm:text-7xl lg:text-8xl [@media(max-height:500px)]:text-4xl font-black tracking-wider text-[#E5E5E5] leading-[0.9] uppercase select-none transition-all duration-300"
               style={{
                 fontFamily: "'Bebas Neue', 'Impact', sans-serif",
                 textShadow:
@@ -318,7 +318,7 @@ export const MainMenu: React.FC<MainMenuProps> = ({
           <nav
             id="menu-navigation-stack"
             aria-label="Main Game Menu"
-            className="flex flex-col items-start gap-3 sm:gap-4 pl-1"
+            className="flex flex-col items-start gap-2 sm:gap-4 [@media(max-height:500px)]:gap-1.5 pl-1"
           >
             {menuItems.map((item, idx) => {
               const isActive = selectedIndex === idx;
@@ -411,16 +411,19 @@ export const MainMenu: React.FC<MainMenuProps> = ({
         </div>
 
         {/* FOOTER ACTION (Bottom-Center): Low-opacity flickering text prompt */}
-        <div id="menu-footer-prompt" className="w-full flex flex-col items-center justify-center pb-2">
+        <div id="menu-footer-prompt" className="w-full flex flex-col items-center justify-center pb-1 sm:pb-2 pt-3">
           <p
-            className="font-mono text-xs sm:text-sm tracking-[0.25em] uppercase text-stone-400/80 animate-pulse transition-opacity select-none text-center"
+            className="touch-hidden font-mono text-xs sm:text-sm tracking-[0.25em] uppercase text-stone-400/80 animate-pulse transition-opacity select-none text-center"
             style={{
               textShadow: '0 0 10px rgba(0,0,0,0.9), 0 0 4px rgba(254, 240, 138, 0.3)',
             }}
           >
             {footerPrompt}
           </p>
-          <span className="text-[10px] text-stone-600 font-mono mt-1 tracking-wider">
+          <p className="touch-only font-mono text-[11px] tracking-[0.2em] uppercase text-stone-400/80 animate-pulse select-none text-center">
+            Tap PLAY to Begin
+          </p>
+          <span className="touch-hidden text-[10px] text-stone-600 font-mono mt-1 tracking-wider">
             [↑/↓] Navigate • [ENTER] Select • [ESC] Close
           </span>
         </div>

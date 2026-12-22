@@ -2982,7 +2982,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.6, ease: 'easeInOut' }}
-            className="absolute inset-0 z-40 bg-[#0a0f0d] flex flex-col"
+            className="absolute inset-0 z-40 bg-[#0a0f0d] flex flex-col min-h-0 overflow-hidden"
           >
             <CharacterSelectModal onSelectCharacter={handleCharacterSelected} />
           </motion.div>
@@ -2990,11 +2990,29 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
       </AnimatePresence>
 
       {/* 5. Top Header Status Bar */}
-      <div className="fixed top-0 inset-x-0 p-2 sm:p-5 pt-[max(0.5rem,env(safe-area-inset-top))] sm:pt-[max(1.25rem,env(safe-area-inset-top))] pl-[max(0.5rem,env(safe-area-inset-left))] sm:pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] sm:pr-[max(1.25rem,env(safe-area-inset-right))] flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-start justify-between gap-1.5 sm:gap-2 z-50 pointer-events-none bg-gradient-to-b from-stone-950/90 via-stone-950/60 to-transparent">
-        <div className="order-2 sm:order-1 w-full sm:w-auto min-w-0 flex flex-col items-start gap-1.5 sm:gap-2 pointer-events-none">
+      <div
+        className={`fixed top-0 inset-x-0 p-2 sm:p-5 pt-[max(0.5rem,env(safe-area-inset-top))] sm:pt-[max(1.25rem,env(safe-area-inset-top))] pl-[max(0.5rem,env(safe-area-inset-left))] sm:pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] sm:pr-[max(1.25rem,env(safe-area-inset-right))] flex ${
+          mode === 'phase1_2' || mode === 'character_select' || mode === 'shattering'
+            ? 'flex-row items-center justify-between gap-2'
+            : 'flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-start justify-between gap-1.5 sm:gap-2'
+        } z-50 pointer-events-none bg-gradient-to-b from-stone-950/90 via-stone-950/60 to-transparent`}
+      >
+        <div
+          className={`${
+            mode === 'phase1_2' || mode === 'character_select' || mode === 'shattering'
+              ? 'order-1 w-auto min-w-0 flex-1 sm:flex-none'
+              : 'order-2 sm:order-1 w-full sm:w-auto min-w-0'
+          } flex flex-col items-start gap-1.5 sm:gap-2 pointer-events-none`}
+        >
           <div className="w-full sm:w-auto flex flex-wrap items-center gap-1.5 sm:gap-3 pointer-events-none">
             {/* Phase Badge */}
-            <div className="px-2 py-1 sm:px-3 sm:py-1.5 bg-[#020504]/60 backdrop-blur-sm rounded-none text-[10px] sm:text-xs font-mono font-bold tracking-wider text-[#b1d4c2] flex items-center gap-1.5 sm:gap-2 pointer-events-none min-w-0 max-w-[190px] sm:max-w-none">
+            <div
+              className={`px-2 py-1 sm:px-3 sm:py-1.5 bg-[#020504]/60 backdrop-blur-sm rounded-none text-[10px] sm:text-xs font-mono font-bold tracking-wider text-[#b1d4c2] flex items-center gap-1.5 sm:gap-2 pointer-events-none min-w-0 ${
+                mode === 'phase1_2' || mode === 'character_select' || mode === 'shattering'
+                  ? 'max-w-[240px] sm:max-w-none'
+                  : 'max-w-[190px] sm:max-w-none'
+              }`}
+            >
               <span className="w-1.5 h-1.5 shrink-0 rounded-none bg-[#6ee7b7] animate-pulse" />
               <span className="uppercase truncate">
                 {getGlobalHudLocationLabel()}
@@ -3157,7 +3175,13 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
         </div>
 
         {/* Action Controls: Inventory Slots, Compass Dock, Notebook, Audio & Pause */}
-        <div className="order-1 sm:order-2 w-full sm:w-auto flex flex-wrap items-center justify-between sm:justify-end gap-1 sm:gap-2 z-50 pointer-events-auto max-w-full">
+        <div
+          className={`${
+            mode === 'phase1_2' || mode === 'character_select' || mode === 'shattering'
+              ? 'order-2 w-auto justify-end shrink-0'
+              : 'order-1 sm:order-2 w-full sm:w-auto justify-between sm:justify-end'
+          } flex flex-wrap items-center gap-1 sm:gap-2 z-50 pointer-events-auto max-w-full`}
+        >
           {/* HUD Inventory Bar (Top 3 quick-slots with expandable drawer) */}
           {mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select' && (
             <TopInventoryBar
@@ -4701,9 +4725,9 @@ onTuned={() => {
       {/* 7. MODE B: 2026 SEANCE INTRO DIALOGUE (PRE-CHARACTER-SELECT) */}
       {/* ======================================================== */}
       {mode === 'phase1_2' && (
-        <>
-          <div className="absolute bottom-[13.5rem] sm:bottom-[14rem] left-0 right-0 max-w-5xl mx-auto flex items-end justify-between px-4 sm:px-12 pointer-events-none z-10">
-            <div className="relative h-56 sm:h-64 md:h-72 flex items-end">
+        <div className="absolute inset-0 z-20 flex flex-col justify-end pt-[max(3.25rem,calc(env(safe-area-inset-top)+2.75rem))] sm:pb-4 pointer-events-none">
+          <div className="w-full max-w-5xl mx-auto flex-1 min-h-0 flex items-end justify-between px-3 sm:px-12 pointer-events-none overflow-hidden">
+            <div className="relative h-full max-h-[14rem] sm:max-h-[18rem] md:max-h-[20rem] flex items-end">
               {currentP12Line.pos === 'left' && (
                 <div className="transform scale-x-[-1] flex items-end h-full">
                   <InkPortrait
@@ -4712,11 +4736,12 @@ onTuned={() => {
                     isSpeaking={true}
                     position="left"
                     size="lg"
+                    className="!h-full !w-auto max-h-full aspect-[3/4]"
                   />
                 </div>
               )}
             </div>
-            <div className="relative h-56 sm:h-64 md:h-72 flex items-end">
+            <div className="relative h-full max-h-[14rem] sm:max-h-[18rem] md:max-h-[20rem] flex items-end">
               {currentP12Line.pos === 'right' && (
                 <InkPortrait
                   characterId={currentP12Line.characterId}
@@ -4724,12 +4749,14 @@ onTuned={() => {
                   isSpeaking={true}
                   position="right"
                   size="lg"
+                  className="!h-full !w-auto max-h-full aspect-[3/4]"
                 />
               )}
             </div>
           </div>
 
           <DialogueOverlay
+            inline
             variant="dialogue"
             text={displayedText}
             isTyping={isTyping}
@@ -4743,7 +4770,7 @@ onTuned={() => {
               currentP12Line.isClimax ? 'အထွတ်အထိပ် စတင်ရန်' : 'ဆက်လုပ်ရန်'
             }
           />
-        </>
+        </div>
       )}
 
       {/* Universal "ThoughtLine" Monologue Component for Object Examinations & Observations */}
