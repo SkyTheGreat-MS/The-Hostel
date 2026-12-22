@@ -292,39 +292,42 @@ export const InventoryDrawerModal: React.FC<InventoryDrawerProps> = ({
     <>
       <div
         onClick={handleClose}
-        className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 select-none cursor-default"
+        className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 select-none cursor-default"
       >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md bg-[#060b08]/96 rounded-none p-5 space-y-4"
+        className="w-full max-w-[min(28rem,100%)] max-h-[85dvh] overflow-y-auto bg-[#060b08]/96 rounded-none p-3 sm:p-5 space-y-3 sm:space-y-4"
         role="dialog"
         aria-modal="true"
       >
         {/* Header */}
-        <div className="flex items-center justify-between pb-2">
+        <div className="flex items-center justify-between pb-2 gap-2">
           <div>
             <span className="font-burmese text-xs tracking-wider text-[#78b394] font-semibold tabular-nums leading-[1.75] block">
               ပစ္စည်းအိတ် ({uniqueItems.length})
             </span>
-            <span className="font-mono text-[9px] tracking-widest text-[#447d60] uppercase block mt-0.5">
+            <span className="touch-hidden font-mono text-[9px] tracking-widest text-[#447d60] uppercase block mt-0.5">
               {is3DMode
                 ? '[Arrows / WASD] Select • [H] Hold • [I] Inspect • [TAB] Close'
                 : '[Arrows / WASD] Select • [I] Inspect • [ESC] Close'}
+            </span>
+            <span className="touch-only font-mono text-[10px] tracking-wider text-[#447d60] uppercase mt-0.5">
+              Tap item to select
             </span>
           </div>
           <button
             type="button"
             onClick={handleClose}
-            className="text-xs font-mono text-[#5a7a69] hover:text-[#a3c2b2] uppercase transition-colors cursor-pointer"
+            className="text-xs font-mono text-[#5a7a69] hover:text-[#a3c2b2] uppercase transition-colors cursor-pointer min-h-[36px] min-w-[44px] sm:min-h-0 sm:min-w-0 flex items-center justify-end shrink-0"
           >
             [Close]
           </button>
         </div>
 
-        {/* 3-Column Clean Grid */}
-        <div className="grid grid-cols-3 gap-2.5 max-h-[42vh] overflow-y-auto pr-1">
+        {/* Responsive Grid: 2 columns on mobile, 3 on sm+ */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 sm:gap-2.5 max-h-[42vh] overflow-y-auto pr-1">
           {uniqueItems.length === 0 ? (
-            <div className="col-span-3 py-8 text-center font-burmese text-xs text-[#447d60] leading-[1.75]">
+            <div className="col-span-2 sm:col-span-3 py-8 text-center font-burmese text-xs text-[#447d60] leading-[1.75]">
               ပစ္စည်းအိတ်ထဲတွင် ဘာမျှ မရှိသေးပါ။
             </div>
           ) : (
@@ -351,7 +354,7 @@ export const InventoryDrawerModal: React.FC<InventoryDrawerProps> = ({
                     setSelectedId(itemId);
                     onSelectItem?.(itemId);
                   }}
-                  className={`flex items-center gap-2 px-2.5 py-2 rounded-none select-none cursor-pointer transition-colors text-left ${
+                  className={`flex items-center gap-2 px-2.5 py-2 min-h-[44px] sm:min-h-0 rounded-none select-none cursor-pointer transition-colors text-left ${
                     isSelected
                       ? 'bg-[#122018] ring-1 ring-[#6ea889]/75 shadow-[inset_0_0_12px_rgba(110,168,137,0.12)]'
                       : 'bg-[#0b140f] hover:bg-[#101c15]'
@@ -410,10 +413,10 @@ export const InventoryDrawerModal: React.FC<InventoryDrawerProps> = ({
                       sound.playWoodTap();
                       onStowItem?.();
                     }}
-                    className="px-2.5 py-1 rounded-none bg-[#0b140f] hover:bg-[#193828] text-[#b1d4c2] font-mono text-[10px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer border border-[#6ea889]/30"
+                    className="min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1 rounded-none bg-[#0b140f] hover:bg-[#193828] text-[#b1d4c2] font-mono text-[10px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer border border-[#6ea889]/30"
                   >
                     <Archive className="w-3 h-3" />
-                    <span className="text-[#6ea889]">[H / P]</span>
+                    <span className="touch-hidden text-[#6ea889]">[H / P]</span>
                     <span>Put Back</span>
                   </button>
                 ) : (
@@ -424,10 +427,10 @@ export const InventoryDrawerModal: React.FC<InventoryDrawerProps> = ({
                       onEquipItem?.(inspectedId as Exclude<HeldItemId, null>);
                       handleClose();
                     }}
-                    className="px-2.5 py-1 rounded-none bg-[#241b0b]/80 hover:bg-[#4a3818] text-[#f7eed8] font-mono text-[10px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer border border-[#c7a458]/50"
+                    className="min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1 rounded-none bg-[#241b0b]/80 hover:bg-[#4a3818] text-[#f7eed8] font-mono text-[10px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer border border-[#c7a458]/50"
                   >
                     <Hand className="w-3 h-3 text-[#c7a458]" />
-                    <span className="text-[#c7a458]">[H]</span>
+                    <span className="touch-hidden text-[#c7a458]">[H]</span>
                     <span>Hold in Hand</span>
                   </button>
                 )
@@ -436,10 +439,10 @@ export const InventoryDrawerModal: React.FC<InventoryDrawerProps> = ({
               <button
                 type="button"
                 onClick={() => openInspectModal(inspectedId)}
-                className="px-2.5 py-1 rounded-none bg-[#060b08] hover:bg-[#101c15] text-[#6ea889] hover:text-[#e0f0e7] font-mono text-[10px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer border border-[#6ea889]/25"
+                className="min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-2 sm:py-1 rounded-none bg-[#060b08] hover:bg-[#101c15] text-[#6ea889] hover:text-[#e0f0e7] font-mono text-[10px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer border border-[#6ea889]/25"
               >
                 <Eye className="w-3 h-3" />
-                <span className="text-[#e0f0e7]">[I]</span>
+                <span className="touch-hidden text-[#e0f0e7]">[I]</span>
                 <span>Inspect</span>
               </button>
             </div>

@@ -19,6 +19,30 @@ import { sound } from '../engine/audioEngine';
 import { MONOLOGUE_LINES } from '../data/dialogues';
 import { ITEMS } from '../data/gameData';
 import { HeldItemId } from '../ui/InventoryDrawerModal';
+import {
+  MobileInputState,
+  consumeAction,
+  consumeLookDelta,
+  isMobileControlEventTarget,
+  resetMobileInputState,
+} from '../types/mobileInput';
+
+const MOBILE_EQUIPPABLE_PRIORITY: ReadonlyArray<Exclude<HeldItemId, null>> = [
+  'rusty_machete',
+  'wooden_bat',
+  'magnetic_compass',
+  'black_beeswax_candle',
+  'matchbox_three_stars',
+  'bronze_prayer_bell',
+  'battery_pair',
+  'key_14',
+  'key_stairway_gate',
+  'coiled_nylon_rope',
+  'nylon_rope',
+  'iron_pulley',
+  'letter_ko_zaw',
+  'clue_letter_4b',
+];
 
 export type InteractiveTargetId =
   | 'room4b_door'
@@ -157,6 +181,7 @@ export interface Room4BSceneProps {
   onOpenNatDialogue?: () => void;
   altarLitCandlesOverride?: number | null;
   onNatResummoned?: () => void;
+  mobileInputRef?: React.MutableRefObject<MobileInputState>;
 }
 
 const INTERACTIVE_NAMES = new Set<InteractiveTargetId>([
@@ -713,6 +738,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
   onOpenNatDialogue,
   altarLitCandlesOverride = null,
   onNatResummoned,
+  mobileInputRef,
 }) => {
   const gltf = useGLTF('/models/hostel_floor.glb', true, true, extendGltfLoader);
   const mayGltf = useGLTF('/models/may_enraged.glb', true, true, extendGltfLoader);
@@ -2226,7 +2252,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         if (isCompassRaised) {
           return {
             id: targetId,
-            label: '[E] Close & Push Box Back • [E] Place Compass Back',
+            label: '[E] Close & Push Box Back • [R] Place Compass Back',
             icon: 'compass',
           };
         }
@@ -4095,10 +4121,235 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     handleInspectRef.current = handleInspect;
   });
 
+  // Shared primary interaction handler invoked by both desktop KeyE and mobile Interact trigger
+  const performPrimaryInteract = () => {
+    if (isInteractionPaused) return;
+    if (!isHiding) {
+      const target = currentTargetRef.current;
+      if (
+        (target === 'locker_door_14' || target === 'locker_padlock_14') &&
+        activeHeldItem === 'key_14' &&
+        !locker14Unlocked
+      ) {
+        void (async () => {
+          sound.playKeyUnlock();
+          setTimeout(() => sound.playLockerDoorOpen(), 150);
+          await PrologBridge.queryOnce('unlock_locker_14.');
+          setLocker14Unlocked(true);
+          setLocker14Open(true);
+          addDiscoveredClue('clue_locker_14_found');
+          removeInventoryItem('key_14');
+          setHeldItem(null);
+          onThoughtSubtitle(MONOLOGUE_LINES.LOCKER_14_UNLATCH_SUCCESS);
+        })();
+        return;
+      }
+      if (
+        target === 'downstairs_steel_cage' &&
+        activeHeldItem === 'key_stairway_gate' &&
+        !stairwayGateUnlocked
+      ) {
+        void (async () => {
+          sound.playKeyUnlock();
+          setTimeout(() => sound.playMetalGateSlide(), 140);
+          await PrologBridge.queryOnce('unlock_stairway_gate.');
+          setStairwayGateUnlocked(true);
+          removeInventoryItem('key_stairway_gate');
+          setHeldItem(null);
+          onThoughtSubtitle(MONOLOGUE_LINES.STAIRWAY_GATE_UNLOCKED_SUCCESS);
+        })();
+        return;
+      }
+      if (
+        (target === 'courtyard_well_rope' || target === 'Well_Pulley_Rope') &&
+        inWellChamberRef.current
+      ) {
+        void (async () => {
+          sound.playGateRattle();
+          onWellDescentFade?.(true);
+          setTimeout(() => {
+            inWellChamberRef.current = false;
+            if (playerBodyRef.current) {
+              playerBodyRef.current.setTranslation({ x: -15.6, y: -1.65, z: -22.45 }, true);
+              playerBodyRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
+            }
+            onWellDescentFade?.(false);
+            onThoughtSubtitle('— ရေတွင်းကြိုးကို တွယ်တက်ပြီး အပြင်ဘက် ခြံဝင်းထဲသို့ ပြန်တက်လာခဲ့ပြီ။ —');
+          }, 680);
+        })();
+        return;
+      }
+      if (
+        (target === 'courtyard_stone_well' || target === 'Well_Pulley_Rope') &&
+        wellRopeRigged &&
+        !inWellChamberRef.current
+      ) {
+        void (async () => {
+          sound.playGateRattle();
+          setTimeout(() => sound.playWaterDrop(), 220);
+          onWellDescentFade?.(true);
+          await PrologBridge.queryOnce('descend_into_well.');
+          setTimeout(() => {
+            inWellChamberRef.current = true;
+            if (playerBodyRef.current) {
+              const sp = wellBottomSpawnRef.current;
+              playerBodyRef.current.setTranslation({ x: sp.x, y: sp.y, z: sp.z }, true);
+              playerBodyRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
+            }
+            onWellDescentFade?.(false);
+            onThoughtSubtitle(
+              '— ရေတွင်းနက်အောက်ခြေ အုတ်ခန်းကျဉ်းထဲသို့ ဆင်းသက်ရောက်ရှိလာပြီ... အလယ်ကျောက်ပြားပေါ်တွင် ကက်ဆက်ဟောင်းတစ်လုံး ရှိနေသည်။ —'
+            );
+          }, 680);
+        })();
+        return;
+      }
+      if (
+        target === 'well_cassette_recorder' &&
+        !wellCassettePlayingRef.current &&
+        !wellCassetteInsertedRef.current &&
+        inventory.includes('cassette_tape_may')
+      ) {
+        void (async () => {
+          sound.playKeyClick();
+          await PrologBridge.insertCassette();
+          removeInventoryItem('cassette_tape_may');
+          setHeldItem(null);
+          wellCassetteInsertedRef.current = true;
+          setWellCassetteInserted(true);
+          onThoughtSubtitle(
+            '— တိပ်ခွေကို ကက်ဆက်အိမ်ထဲသို့ ထည့်သွင်းပိတ်လိုက်ပြီ... Play ခလုတ်ကို နှိပ်ရန် [E] ကို ထပ်နှိပ်ပါ။ —'
+          );
+        })();
+        return;
+      }
+      if (
+        target === 'well_cassette_recorder' &&
+        wellCassetteInsertedRef.current &&
+        !wellCassettePlayingRef.current
+      ) {
+        void (async () => {
+          sound.playKeyClick();
+          if (parts.wellCassettePlayBtn) {
+            parts.wellCassettePlayBtn.position.y -= 0.008;
+          }
+          await PrologBridge.playCassette();
+          wellCassettePlayingRef.current = true;
+          wellFinaleElapsedRef.current = 0;
+          sound.stopRainAmbient();
+          sound.stopDistantRainAmbience();
+          sound.stopFluorescentHum();
+          sound.playMayCassetteSong();
+          if (wellMayGroupRef.current) {
+            wellMayGroupRef.current.visible = true;
+          }
+          onThoughtSubtitle(
+            '— Play ခလုတ်နှိပ်လိုက်သည်နှင့် ၁၉၉၈ ခုနှစ် သီချင်းသံလေး ရေတွင်းနံရံတစ်လျှောက် ပဲ့တင်ထပ်လာသည်... —'
+          );
+        })();
+        return;
+      }
+      if (
+        (target === 'courtyard_well_pillar' || target === 'courtyard_stone_well') &&
+        (activeHeldItem === 'coiled_nylon_rope' ||
+          activeHeldItem === 'nylon_rope' ||
+          activeHeldItem === 'iron_pulley') &&
+        wellRootsSevered &&
+        !(wellPulleyRigged && wellRopeRigged)
+      ) {
+        void (async () => {
+          sound.playGateRattle();
+          setTimeout(() => sound.playItemCollect(), 110);
+          await PrologBridge.mountWellPulley();
+          await PrologBridge.rigWellRope();
+          setWellPulleyRigged(true);
+          setWellRopeRigged(true);
+          removeInventoryItem('iron_pulley');
+          removeInventoryItem('coiled_nylon_rope');
+          removeInventoryItem('nylon_rope');
+          setHeldItem(null);
+          onThoughtSubtitle(MONOLOGUE_LINES.COURTYARD_WELL_ROPE_RIGGED);
+        })();
+        return;
+      }
+      if (target === 'balcony_radio' && activeHeldItem === 'battery_pair' && !radioHasBatteries) {
+        sound.playBatteryInsert();
+        void PrologBridge.queryOnce('insert_radio_batteries.');
+        onInsertRadioBatteries?.();
+        setHeldItem(null);
+        onThoughtSubtitle(MONOLOGUE_LINES.RADIO_BATTERIES_INSERTED);
+        return;
+      }
+      if (
+        target === 'balcony_may' &&
+        mayBalconyPhaseRef.current === 'enraged_waiting' &&
+        (activeHeldItem === 'letter_ko_zaw' || activeHeldItem === 'clue_letter_4b')
+      ) {
+        triggerBalconyLetterHandoverRef.current();
+        return;
+      }
+      if (
+        activeHeldItem === 'black_beeswax_candle' ||
+        activeHeldItem === 'matchbox_three_stars' ||
+        activeHeldItem === 'bronze_prayer_bell'
+      ) {
+        void handleRitualFRef.current();
+        return;
+      }
+      if (target === 'room4b_desk_stool' && !isSittingOnStool && deskStoolBodyRef.current) {
+        const p = playerBodyRef.current?.translation();
+        const s = deskStoolBodyRef.current.translation();
+        let dx = p ? s.x - p.x : -1;
+        let dz = p ? s.z - p.z : 0.4;
+        // If player is standing further East or directly toward desk, slide stool aside (-X / -Z) away from desk drawer
+        if (dx > 0.25) {
+          dx = -0.65;
+          dz = s.z >= 0 ? 0.75 : -0.75;
+        }
+        const mag = Math.hypot(dx, dz) || 1;
+        deskStoolBodyRef.current.wakeUp?.();
+        deskStoolBodyRef.current.setLinvel({ x: (dx / mag) * 2.6, y: 0, z: (dz / mag) * 2.6 }, true);
+        sound.playWoodScrape();
+        onThoughtSubtitle('— သစ်သားခုံပုလေးကို စားပွဲရှေ့မှ ဘေးသို့ တွန်းဖယ်လိုက်သည်။ —');
+        return;
+      }
+    }
+    void handleInteractRef.current();
+  };
+
+  const performPrimaryInteractRef = useRef(performPrimaryInteract);
+  useEffect(() => {
+    performPrimaryInteractRef.current = performPrimaryInteract;
+  });
+
+  // Mobile Equip toggle: stow currently held item (mirrors KeyP), or equip first available tool
+  const performEquipToggle = () => {
+    if (isInteractionPaused || isHiding) return;
+    if (activeHeldItem !== null) {
+      sound.playWoodTap();
+      setHeldItem(null);
+      onThoughtSubtitle('— လက်ထဲရှိ ပစ္စည်းကို ပစ္စည်းအိတ်ထဲသို့ ပြန်သိမ်းလိုက်သည်။ —');
+      return;
+    }
+    const nextItem = MOBILE_EQUIPPABLE_PRIORITY.find((itemId) => inventory.includes(itemId));
+    if (nextItem) {
+      sound.playKeyClick();
+      setHeldItem(nextItem);
+    }
+  };
+
+  const performEquipToggleRef = useRef(performEquipToggle);
+  useEffect(() => {
+    performEquipToggleRef.current = performEquipToggle;
+  });
+
   // Beat 1: On Caretaker Logbook close, cut hanging light, lock door shut, & flicker flashlight for 1.2s
   useEffect(() => {
     if (isInteractionPaused) {
       keysRef.current = {};
+      if (mobileInputRef?.current) {
+        resetMobileInputState(mobileInputRef.current);
+      }
     } else if (waitingForLedgerCloseRef.current && caretakerClimaxPhaseRef.current === 'idle') {
       waitingForLedgerCloseRef.current = false;
       caretakerClimaxPhaseRef.current = 'beat1_dark';
@@ -4118,7 +4369,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       setTimeout(() => sound.playDoorSlam(), 140);
       onThoughtSubtitle('— ရုတ်တရက် မီးပျက်သွားပြီး နောက်ဘက်က ရုံးခန်းတံခါးကြီး ဝုန်းခနဲ ပိတ်ကျသွားသည်... —');
     }
-  }, [isInteractionPaused, parts.caretakerBulb, onThoughtSubtitle]);
+  }, [isInteractionPaused, parts.caretakerBulb, onThoughtSubtitle, mobileInputRef]);
 
   // Keyboard & mouse listeners (WASD, Shift, C crouch, E interact, I inspect, P put back, Left-Click swing)
   useEffect(() => {
@@ -4177,196 +4428,13 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       }
 
       if (code === 'KeyE' && !e.repeat) {
-        if (!isHiding) {
+        performPrimaryInteractRef.current();
+      }
+
+      if (code === 'KeyR' && !e.repeat && !isHiding) {
         const target = currentTargetRef.current;
         if (
-          (target === 'locker_door_14' || target === 'locker_padlock_14') &&
-          activeHeldItem === 'key_14' &&
-          !locker14Unlocked
-        ) {
-          void (async () => {
-            sound.playKeyUnlock();
-            setTimeout(() => sound.playLockerDoorOpen(), 150);
-            await PrologBridge.queryOnce('unlock_locker_14.');
-            setLocker14Unlocked(true);
-            setLocker14Open(true);
-            addDiscoveredClue('clue_locker_14_found');
-            removeInventoryItem('key_14');
-            setHeldItem(null);
-            onThoughtSubtitle(MONOLOGUE_LINES.LOCKER_14_UNLATCH_SUCCESS);
-          })();
-          return;
-        }
-        if (
-          target === 'downstairs_steel_cage' &&
-          activeHeldItem === 'key_stairway_gate' &&
-          !stairwayGateUnlocked
-        ) {
-          void (async () => {
-            sound.playKeyUnlock();
-            setTimeout(() => sound.playMetalGateSlide(), 140);
-            await PrologBridge.queryOnce('unlock_stairway_gate.');
-            setStairwayGateUnlocked(true);
-            removeInventoryItem('key_stairway_gate');
-            setHeldItem(null);
-            onThoughtSubtitle(MONOLOGUE_LINES.STAIRWAY_GATE_UNLOCKED_SUCCESS);
-          })();
-          return;
-        }
-        if (
-          (target === 'courtyard_well_rope' || target === 'Well_Pulley_Rope') &&
-          inWellChamberRef.current
-        ) {
-          void (async () => {
-            sound.playGateRattle();
-            onWellDescentFade?.(true);
-            setTimeout(() => {
-              inWellChamberRef.current = false;
-              if (playerBodyRef.current) {
-                playerBodyRef.current.setTranslation({ x: -15.6, y: -1.65, z: -22.45 }, true);
-                playerBodyRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
-              }
-              onWellDescentFade?.(false);
-              onThoughtSubtitle('— ရေတွင်းကြိုးကို တွယ်တက်ပြီး အပြင်ဘက် ခြံဝင်းထဲသို့ ပြန်တက်လာခဲ့ပြီ။ —');
-            }, 680);
-          })();
-          return;
-        }
-        if (
-          (target === 'courtyard_stone_well' || target === 'Well_Pulley_Rope') &&
-          wellRopeRigged &&
-          !inWellChamberRef.current
-        ) {
-          void (async () => {
-            sound.playGateRattle();
-            setTimeout(() => sound.playWaterDrop(), 220);
-            onWellDescentFade?.(true);
-            await PrologBridge.queryOnce('descend_into_well.');
-            setTimeout(() => {
-              inWellChamberRef.current = true;
-              if (playerBodyRef.current) {
-                const sp = wellBottomSpawnRef.current;
-                playerBodyRef.current.setTranslation({ x: sp.x, y: sp.y, z: sp.z }, true);
-                playerBodyRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
-              }
-              onWellDescentFade?.(false);
-              onThoughtSubtitle(
-                '— ရေတွင်းနက်အောက်ခြေ အုတ်ခန်းကျဉ်းထဲသို့ ဆင်းသက်ရောက်ရှိလာပြီ... အလယ်ကျောက်ပြားပေါ်တွင် ကက်ဆက်ဟောင်းတစ်လုံး ရှိနေသည်။ —'
-              );
-            }, 680);
-          })();
-          return;
-        }
-        if (
-          target === 'well_cassette_recorder' &&
-          !wellCassettePlayingRef.current &&
-          !wellCassetteInsertedRef.current &&
-          inventory.includes('cassette_tape_may')
-        ) {
-          void (async () => {
-            sound.playKeyClick();
-            await PrologBridge.insertCassette();
-            removeInventoryItem('cassette_tape_may');
-            setHeldItem(null);
-            wellCassetteInsertedRef.current = true;
-            setWellCassetteInserted(true);
-            onThoughtSubtitle(
-              '— တိပ်ခွေကို ကက်ဆက်အိမ်ထဲသို့ ထည့်သွင်းပိတ်လိုက်ပြီ... Play ခလုတ်ကို နှိပ်ရန် [E] ကို ထပ်နှိပ်ပါ။ —'
-            );
-          })();
-          return;
-        }
-        if (
-          target === 'well_cassette_recorder' &&
-          wellCassetteInsertedRef.current &&
-          !wellCassettePlayingRef.current
-        ) {
-          void (async () => {
-            sound.playKeyClick();
-            if (parts.wellCassettePlayBtn) {
-              parts.wellCassettePlayBtn.position.y -= 0.008;
-            }
-            await PrologBridge.playCassette();
-            wellCassettePlayingRef.current = true;
-            wellFinaleElapsedRef.current = 0;
-            sound.stopRainAmbient();
-            sound.stopDistantRainAmbience();
-            sound.stopFluorescentHum();
-            sound.playMayCassetteSong();
-            if (wellMayGroupRef.current) {
-              wellMayGroupRef.current.visible = true;
-            }
-            onThoughtSubtitle(
-              '— Play ခလုတ်နှိပ်လိုက်သည်နှင့် ၁၉၉၈ ခုနှစ် သီချင်းသံလေး ရေတွင်းနံရံတစ်လျှောက် ပဲ့တင်ထပ်လာသည်... —'
-            );
-          })();
-          return;
-        }
-        if (
-          (target === 'courtyard_well_pillar' || target === 'courtyard_stone_well') &&
-          (activeHeldItem === 'coiled_nylon_rope' ||
-            activeHeldItem === 'nylon_rope' ||
-            activeHeldItem === 'iron_pulley') &&
-          wellRootsSevered &&
-          !(wellPulleyRigged && wellRopeRigged)
-        ) {
-          void (async () => {
-            sound.playGateRattle();
-            setTimeout(() => sound.playItemCollect(), 110);
-            await PrologBridge.mountWellPulley();
-            await PrologBridge.rigWellRope();
-            setWellPulleyRigged(true);
-            setWellRopeRigged(true);
-            removeInventoryItem('iron_pulley');
-            removeInventoryItem('coiled_nylon_rope');
-            removeInventoryItem('nylon_rope');
-            setHeldItem(null);
-            onThoughtSubtitle(MONOLOGUE_LINES.COURTYARD_WELL_ROPE_RIGGED);
-          })();
-          return;
-        }
-        if (target === 'balcony_radio' && activeHeldItem === 'battery_pair' && !radioHasBatteries) {
-          sound.playBatteryInsert();
-          void PrologBridge.queryOnce('insert_radio_batteries.');
-          onInsertRadioBatteries?.();
-          setHeldItem(null);
-          onThoughtSubtitle(MONOLOGUE_LINES.RADIO_BATTERIES_INSERTED);
-          return;
-        }
-        if (
-          target === 'balcony_may' &&
-          mayBalconyPhaseRef.current === 'enraged_waiting' &&
-          (activeHeldItem === 'letter_ko_zaw' || activeHeldItem === 'clue_letter_4b')
-        ) {
-          triggerBalconyLetterHandoverRef.current();
-          return;
-        }
-        if (
-          activeHeldItem === 'black_beeswax_candle' ||
-          activeHeldItem === 'matchbox_three_stars' ||
-          activeHeldItem === 'bronze_prayer_bell'
-        ) {
-          void handleRitualFRef.current();
-          return;
-        }
-        if (target === 'room4b_desk_stool' && !isSittingOnStool && deskStoolBodyRef.current) {
-          const p = playerBodyRef.current?.translation();
-          const s = deskStoolBodyRef.current.translation();
-          let dx = p ? s.x - p.x : -1;
-          let dz = p ? s.z - p.z : 0.4;
-          // If player is standing further East or directly toward desk, slide stool aside (-X / -Z) away from desk drawer
-          if (dx > 0.25) {
-            dx = -0.65;
-            dz = s.z >= 0 ? 0.75 : -0.75;
-          }
-          const mag = Math.hypot(dx, dz) || 1;
-          deskStoolBodyRef.current.wakeUp?.();
-          deskStoolBodyRef.current.setLinvel({ x: (dx / mag) * 2.6, y: 0, z: (dz / mag) * 2.6 }, true);
-          sound.playWoodScrape();
-          onThoughtSubtitle('— သစ်သားခုံပုလေးကို စားပွဲရှေ့မှ ဘေးသို့ တွန်းဖယ်လိုက်သည်။ —');
-          return;
-        }
-        if (
+          isCrouching &&
           isBoxOpened &&
           isCompassCollected &&
           isCompassRaised &&
@@ -4386,8 +4454,6 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           })();
           return;
         }
-        }
-        void handleInteractRef.current();
       }
 
       if (code === 'KeyP' && !e.repeat && !isHiding) {
@@ -4451,6 +4517,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     };
 
     const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === 'touch' || isMobileControlEventTarget(e.target)) return;
       if (e.button === 0) {
         void handleSwingRef.current();
       }
@@ -4458,6 +4525,9 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
 
     const onBlur = () => {
       keysRef.current = {};
+      if (mobileInputRef?.current) {
+        resetMobileInputState(mobileInputRef.current);
+      }
     };
 
     window.addEventListener('keydown', onKeyDown);
@@ -4469,10 +4539,14 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('blur', onBlur);
+      if (mobileInputRef?.current) {
+        resetMobileInputState(mobileInputRef.current);
+      }
     };
   }, [
     isInteractionPaused,
     isHiding,
+    isCrouching,
     isSittingOnStool,
     isBoxOpened,
     isCompassCollected,
@@ -4488,6 +4562,7 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     wellRopeRigged,
     garageDrained,
     onThoughtSubtitle,
+    mobileInputRef,
   ]);
 
   // Refresh prompt label if underlying state changes while looking at target
@@ -4547,6 +4622,40 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
     camera.up.set(0, 1, 0);
     let hasActiveScriptedRoll = false;
     let desiredRoll = 0;
+
+    // 0. Consume mobile touch look deltas & discrete action triggers without React re-renders
+    const mobileState = mobileInputRef?.current;
+    if (mobileState) {
+      if (isInteractionPaused) {
+        resetMobileInputState(mobileState);
+      } else if (!isHiding) {
+        const { dx, dy } = consumeLookDelta(mobileState);
+        if (dx !== 0 || dy !== 0) {
+          camera.rotation.order = 'YXZ';
+          camera.rotation.y -= dx * 0.0042;
+          camera.rotation.x = THREE.MathUtils.clamp(
+            camera.rotation.x - dy * 0.0036,
+            -Math.PI / 2 + 0.05,
+            Math.PI / 2 - 0.05
+          );
+        }
+        if (consumeAction(mobileState, 'interact')) {
+          performPrimaryInteractRef.current();
+        }
+        if (consumeAction(mobileState, 'equip')) {
+          performEquipToggleRef.current();
+        }
+      } else {
+        consumeLookDelta(mobileState);
+        mobileState.move.x = 0;
+        mobileState.move.y = 0;
+        mobileState.sprint = false;
+        mobileState.actions.equip = false;
+        if (consumeAction(mobileState, 'interact')) {
+          performPrimaryInteractRef.current();
+        }
+      }
+    }
 
     // 1. Animate Room 4B Exit Door around its left hinge
     const targetDoorAngle = isDoorOpen ? -Math.PI / 2 : 0;
@@ -4788,6 +4897,9 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           camera.lookAt(tempVec);
         }
       } else if (isSittingOnStool) {
+        if (!isInteractionPaused && mobileState && Math.hypot(mobileState.move.x, mobileState.move.y) > 0.25) {
+          standUpFromStool();
+        }
         hideBlendRef.current = 0;
         const stoolPos = deskStoolBodyRef.current
           ? deskStoolBodyRef.current.translation()
@@ -4821,17 +4933,29 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
           }
         }
         const keys = keysRef.current;
-        const moveForward =
+        const kbForward =
           (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
-        const moveRight =
+        const kbRight =
           (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) -
           (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
-        const isMoving = !isInteractionPaused && (moveForward !== 0 || moveRight !== 0);
+        const mobileMoveX = mobileState && !isInteractionPaused && !isHiding ? mobileState.move.x : 0;
+        const mobileMoveY = mobileState && !isInteractionPaused && !isHiding ? mobileState.move.y : 0;
+        let moveForward = kbForward + mobileMoveY;
+        let moveRight = kbRight + mobileMoveX;
+        const moveMag = Math.hypot(moveForward, moveRight);
+        if (moveMag > 1) {
+          moveForward /= moveMag;
+          moveRight /= moveMag;
+        }
+        const isMoving = !isInteractionPaused && moveMag > 0.001;
 
         const profile = getCharacterProfile(selectedMC);
         const minExhaustionHp = Math.max(1, maxHp * 0.15);
         const wantsSprint =
-          Boolean(keys['ShiftLeft'] || keys['ShiftRight']) && !isCrouching && isMoving;
+          (Boolean(keys['ShiftLeft'] || keys['ShiftRight']) ||
+            Boolean(mobileState?.sprint)) &&
+          !isCrouching &&
+          isMoving;
         const canSprint = wantsSprint && hpAccumulatorRef.current > minExhaustionHp;
 
         const baseSpeed = isCrouching ? CROUCH_SPEED : canSprint ? SPRINT_SPEED : WALK_SPEED;
@@ -4854,8 +4978,11 @@ export const Room4BScene: React.FC<Room4BSceneProps> = ({
         if (!isInteractionPaused) {
           moveVec.addScaledVector(forwardVec, moveForward);
           moveVec.addScaledVector(rightVec, moveRight);
-          if (moveVec.lengthSq() > 1e-6) {
-            moveVec.normalize().multiplyScalar(speed);
+          const vecLen = moveVec.length();
+          if (vecLen > 1) {
+            moveVec.multiplyScalar(speed / vecLen);
+          } else if (vecLen > 1e-6) {
+            moveVec.multiplyScalar(speed);
           }
         }
 

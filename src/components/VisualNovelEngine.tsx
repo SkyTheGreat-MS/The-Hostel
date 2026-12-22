@@ -215,7 +215,6 @@ const PHASE1_2_SCRIPT: InitialDialogueStep[] = [
     characterId: 'moe_stheinkha',
     pos: 'left',
     text: 'ဟေ့... ဖယောင်းတိုင်မီး အပြာရောင်ပြောင်းသွားပြီ! ဘယ်သူမှ လက်မခွာနဲ့နော်။',
-    soundCue: 'drone',
     bgImage: ROOM_4B_ASSETS.seance2026,
   },
   {
@@ -2785,12 +2784,12 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
 
   return (
     <div
-      className={`fixed inset-0 h-screen w-screen overflow-hidden select-none bg-black flex items-center justify-center z-30 ${
+      className={`fixed inset-0 h-screen supports-[height:100dvh]:h-[100dvh] w-screen overflow-hidden select-none bg-black flex items-center justify-center z-30 ${
         isScreenShaking ? 'animate-screen-shake-fast' : ''
       }`}
     >
-      {/* 16:9 Strict Aspect Ratio Letterbox Stage (Containment Wrapper) */}
-      <div className="relative w-full h-full max-w-[177.78vh] max-h-[56.25vw] aspect-video overflow-hidden shadow-2xl flex flex-col justify-between">
+      {/* 16:9 Strict Aspect Ratio Letterbox Stage on desktop; full viewport on mobile / touch */}
+      <div className="relative w-full h-screen supports-[height:100dvh]:h-[100dvh] md:h-full md:max-w-[177.78vh] md:max-h-[56.25vw] md:aspect-video touch-fullscreen-stage overflow-hidden shadow-2xl flex flex-col justify-between">
         {/* 1. 3D Room 4B / Hostel View or 2D Scene Background Image */}
         {is3DViewActive ? (
           <Hostel3DViewport
@@ -2991,29 +2990,29 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
       </AnimatePresence>
 
       {/* 5. Top Header Status Bar */}
-      <div className="fixed top-0 inset-x-0 p-3 sm:p-5 flex flex-wrap items-start justify-between gap-2 z-50 pointer-events-none bg-gradient-to-b from-stone-950/90 via-stone-950/60 to-transparent">
-        <div className="flex flex-col items-start gap-2 pointer-events-none">
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3 pointer-events-none">
+      <div className="fixed top-0 inset-x-0 p-2 sm:p-5 pt-[max(0.5rem,env(safe-area-inset-top))] sm:pt-[max(1.25rem,env(safe-area-inset-top))] pl-[max(0.5rem,env(safe-area-inset-left))] sm:pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] sm:pr-[max(1.25rem,env(safe-area-inset-right))] flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-start justify-between gap-1.5 sm:gap-2 z-50 pointer-events-none bg-gradient-to-b from-stone-950/90 via-stone-950/60 to-transparent">
+        <div className="order-2 sm:order-1 w-full sm:w-auto min-w-0 flex flex-col items-start gap-1.5 sm:gap-2 pointer-events-none">
+          <div className="w-full sm:w-auto flex flex-wrap items-center gap-1.5 sm:gap-3 pointer-events-none">
             {/* Phase Badge */}
-            <div className="px-3 py-1.5 bg-[#020504]/60 backdrop-blur-sm rounded-none text-xs font-mono font-bold tracking-wider text-[#b1d4c2] flex items-center gap-2 pointer-events-none">
-              <span className="w-1.5 h-1.5 rounded-none bg-[#6ee7b7] animate-pulse" />
-              <span className="uppercase">
+            <div className="px-2 py-1 sm:px-3 sm:py-1.5 bg-[#020504]/60 backdrop-blur-sm rounded-none text-[10px] sm:text-xs font-mono font-bold tracking-wider text-[#b1d4c2] flex items-center gap-1.5 sm:gap-2 pointer-events-none min-w-0 max-w-[190px] sm:max-w-none">
+              <span className="w-1.5 h-1.5 shrink-0 rounded-none bg-[#6ee7b7] animate-pulse" />
+              <span className="uppercase truncate">
                 {getGlobalHudLocationLabel()}
               </span>
             </div>
 
             {/* 10-Minute Timer Badge & Stacked HP/MP Bars */}
             {mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select' && (
-              <div className="flex items-center gap-2 pointer-events-none">
-                <div className="px-2.5 py-1.5 bg-[#020504]/60 backdrop-blur-sm rounded-none text-xs font-mono tabular-nums font-bold text-[#c2d6cc] flex items-center gap-1.5 pointer-events-none">
-                  <Clock className="w-3.5 h-3.5 text-[#82a996]" />
+              <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-none">
+                <div className="px-2 py-1 sm:px-2.5 sm:py-1.5 bg-[#020504]/60 backdrop-blur-sm rounded-none text-[10px] sm:text-xs font-mono tabular-nums font-bold text-[#c2d6cc] flex items-center gap-1 sm:gap-1.5 pointer-events-none shrink-0">
+                  <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#82a996]" />
                   <span>{timeFormatted}</span>
                 </div>
 
                 {/* 3D Mode: Stacked HP (top, thicker muted dark red) & MP (bottom, thinner muted teal/blue) | 2D Mode: Original Dual Vitals */}
                 {is3DViewActive ? (
                   <div className="relative pointer-events-none">
-                    <div className="px-2.5 py-1.5 bg-[#020504]/65 backdrop-blur-sm rounded-none flex flex-col justify-center gap-1 w-24 sm:w-28 pointer-events-auto">
+                    <div className="px-2 py-1 sm:px-2.5 sm:py-1.5 bg-[#020504]/65 backdrop-blur-sm rounded-none flex flex-col justify-center gap-1 w-20 sm:w-28 pointer-events-auto">
                       {/* Top Bar: HP */}
                       <div
                         title={`သွေးသားကြံ့ခိုင်မှု: ${hp}/${maxHp} HP`}
@@ -3065,22 +3064,22 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
                     )}
                   </div>
                 ) : (
-                  <div className="relative flex items-center gap-2 pointer-events-none">
+                  <div className="relative flex items-center gap-1.5 sm:gap-2 pointer-events-none">
                     {/* Physical Vitality (HP) Virtual Gauge Bar */}
                     <div
                       title={`သွေးသားကြံ့ခိုင်မှု: ${hp}/${maxHp} HP`}
-                      className={`px-2 py-1.5 rounded-none flex items-center gap-1.5 backdrop-blur-sm transition-all pointer-events-auto cursor-help ${
+                      className={`px-1.5 py-1 sm:px-2 sm:py-1.5 rounded-none flex items-center gap-1 sm:gap-1.5 backdrop-blur-sm transition-all pointer-events-auto cursor-help ${
                         hp <= maxHp * 0.3
                           ? 'bg-[#330808]/90 animate-pulse'
                           : 'bg-[#020504]/70'
                       }`}
                     >
                       <Heart
-                        className={`w-3.5 h-3.5 shrink-0 transition-colors ${
+                        className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 transition-colors ${
                           hp <= maxHp * 0.3 ? 'text-[#e53e3e]' : 'text-[#6ea889]'
                         }`}
                       />
-                      <div className="w-14 sm:w-18 h-2 bg-[#101713] rounded-none overflow-hidden relative">
+                      <div className="w-11 sm:w-18 h-2 bg-[#101713] rounded-none overflow-hidden relative">
                         <div
                           className={`h-full transition-all duration-500 rounded-none ${
                             hp <= maxHp * 0.3
@@ -3095,18 +3094,18 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
                     {/* Psychological Composure (MP) Virtual Gauge Bar */}
                     <div
                       title={`စိတ်တည်ငြိမ်မှု: ${mind}/${maxMind} MP`}
-                      className={`px-2 py-1.5 rounded-none flex items-center gap-1.5 backdrop-blur-sm transition-all pointer-events-auto cursor-help ${
+                      className={`px-1.5 py-1 sm:px-2 sm:py-1.5 rounded-none flex items-center gap-1 sm:gap-1.5 backdrop-blur-sm transition-all pointer-events-auto cursor-help ${
                         mind <= maxMind * 0.25
                           ? 'bg-[#0369a1]/50 animate-pulse'
                           : 'bg-[#020504]/70'
                       }`}
                     >
                       <Brain
-                        className={`w-3.5 h-3.5 shrink-0 transition-colors ${
+                        className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 transition-colors ${
                           mind <= maxMind * 0.25 ? 'text-[#7dd3fc]' : 'text-[#38bdf8]'
                         }`}
                       />
-                      <div className="w-14 sm:w-18 h-2 bg-[#101713] rounded-none overflow-hidden relative">
+                      <div className="w-11 sm:w-18 h-2 bg-[#101713] rounded-none overflow-hidden relative">
                         <div
                           className={`h-full transition-all duration-500 rounded-none ${
                             mind <= maxMind * 0.25
@@ -3140,7 +3139,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
 
           {/* Minimalist Survival-Game Objective Tracker */}
           {!isObjectiveTrackerHidden && (
-            <div className="pointer-events-none max-w-xs sm:max-w-sm pl-2.5 pr-4 py-1 bg-gradient-to-r from-[#020504]/75 via-[#020504]/40 to-transparent border-l-2 border-[#5b8770]/75">
+            <div className="pointer-events-none max-w-[min(320px,92vw)] sm:max-w-sm pl-2 pr-2.5 sm:pl-2.5 sm:pr-4 py-0.5 sm:py-1 bg-gradient-to-r from-[#020504]/75 via-[#020504]/40 to-transparent border-l-2 border-[#5b8770]/75">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={currentObjectiveText}
@@ -3148,7 +3147,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: 4 }}
                   transition={{ duration: 0.35, ease: 'easeOut' }}
-                  className="text-[11px] sm:text-xs font-burmese text-[#c4d8ce]/90 leading-[1.7] tracking-wide drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
+                  className="text-[10px] sm:text-xs font-burmese text-[#c4d8ce]/90 leading-[1.6] sm:leading-[1.7] tracking-wide drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]"
                 >
                   {currentObjectiveText}
                 </motion.div>
@@ -3158,7 +3157,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
         </div>
 
         {/* Action Controls: Inventory Slots, Compass Dock, Notebook, Audio & Pause */}
-        <div className="flex items-center gap-2 z-50 pointer-events-auto">
+        <div className="order-1 sm:order-2 w-full sm:w-auto flex flex-wrap items-center justify-between sm:justify-end gap-1 sm:gap-2 z-50 pointer-events-auto max-w-full">
           {/* HUD Inventory Bar (Top 3 quick-slots with expandable drawer) */}
           {mode !== 'phase1_2' && mode !== 'shattering' && mode !== 'character_select' && (
             <TopInventoryBar
@@ -3200,7 +3199,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
                 setIsCompassModalOpen(true);
               }}
               onMouseEnter={() => sound.playMenuHover()}
-              className={`relative group p-1.5 rounded-none bg-[#020504]/60 backdrop-blur-sm hover:bg-[#060b08]/90 text-[#82a996] flex items-center gap-1.5 cursor-pointer transition-colors ${
+              className={`relative group p-1 sm:p-1.5 min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 justify-center rounded-none bg-[#020504]/60 backdrop-blur-sm hover:bg-[#060b08]/90 text-[#82a996] flex items-center gap-1.5 cursor-pointer transition-colors ${
                 isCompassVibrating ? 'animate-bounce' : ''
               }`}
               title="သဘာဝလွန် သံလိုက်အိမ်မြှောင် (ချဲ့ကြည့်ရန် နှိပ်ပါ)"
@@ -3251,7 +3250,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
                 sound.playPaperRustle();
                 setIsNotesOpen(true);
               }}
-              className="px-3 py-1.5 rounded-none bg-[#020504]/60 backdrop-blur-sm text-[#c2d6cc] hover:bg-[#060b08]/90 text-xs font-burmese font-bold flex items-center gap-1.5 cursor-pointer transition-colors leading-[1.75]"
+              className="px-2 sm:px-3 py-1.5 min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 justify-center rounded-none bg-[#020504]/60 backdrop-blur-sm text-[#c2d6cc] hover:bg-[#060b08]/90 text-xs font-burmese font-bold flex items-center gap-1 sm:gap-1.5 cursor-pointer transition-colors leading-[1.75]"
               title="အမှုမှတ်တမ်းဖွင့်ရန် [N]"
             >
               <BookOpen className="w-3.5 h-3.5 text-[#82a996]" />
@@ -3266,7 +3265,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
 
           <button
             onClick={toggleMute}
-            className="p-2 rounded-none bg-[#020504]/60 backdrop-blur-sm text-[#82a996] hover:text-[#c2d6cc] hover:bg-[#060b08]/90 transition-colors cursor-pointer pointer-events-auto"
+            className="p-1.5 sm:p-2 min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 flex items-center justify-center rounded-none bg-[#020504]/60 backdrop-blur-sm text-[#82a996] hover:text-[#c2d6cc] hover:bg-[#060b08]/90 transition-colors cursor-pointer pointer-events-auto"
             title={isMuted ? 'အသံဖွင့်ရန်' : 'အသံပိတ်ရန်'}
           >
             {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
@@ -3277,7 +3276,7 @@ export const VisualNovelEngine: React.FC<VisualNovelEngineProps> = ({ initialCha
               setIsPauseOpen(true);
               sound.playPaperRustle();
             }}
-            className="p-2 rounded-none bg-[#020504]/60 backdrop-blur-sm text-[#82a996] hover:text-[#c2d6cc] hover:bg-[#060b08]/90 transition-colors cursor-pointer pointer-events-auto z-50"
+            className="p-1.5 sm:p-2 min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 flex items-center justify-center rounded-none bg-[#020504]/60 backdrop-blur-sm text-[#82a996] hover:text-[#c2d6cc] hover:bg-[#060b08]/90 transition-colors cursor-pointer pointer-events-auto z-50"
             title="ခေတ္တရပ်နားခန်း [ESC]"
           >
             <Pause className="w-4 h-4" />

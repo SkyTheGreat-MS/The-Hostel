@@ -1,4 +1,4 @@
-import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas } from '@react-three/fiber';
 import { Backpack, Compass, DoorOpen, Eye, FileText, Hammer, Lock, Volume2 } from 'lucide-react';
@@ -6,6 +6,12 @@ import { useGameProgress } from '../store/GameProgressContext';
 import { HeldItemId } from '../ui/InventoryDrawerModal';
 import { CompassMinimap } from '../components/CompassMinimap';
 import { CompassMapModal } from '../components/CompassMapModal';
+import { MobileControls, useTouchDevice } from '../components/MobileControls';
+import {
+  MobileActionTrigger,
+  MobileInputState,
+  createInitialMobileInputState,
+} from '../types/mobileInput';
 import { resolveRoomFromWorldPos } from '../data/mapData';
 import {
   CrosshairTargetInfo,
@@ -35,6 +41,8 @@ export interface Hostel3DViewportProps {
   onOpenNatDialogue?: () => void;
   altarLitCandlesOverride?: number | null;
   onNatResummoned?: () => void;
+  mobileInputRef?: React.MutableRefObject<MobileInputState>;
+  onToggleInventory?: () => void;
 }
 
 const renderPromptIcon = (icon: PromptIconType) => {
@@ -83,7 +91,12 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
   onOpenNatDialogue,
   altarLitCandlesOverride = null,
   onNatResummoned,
+  mobileInputRef,
+  onToggleInventory,
 }) => {
+  const isTouchDevice = useTouchDevice();
+  const internalMobileInputRef = useRef<MobileInputState>(createInitialMobileInputState());
+  const effectiveMobileInputRef = mobileInputRef ?? internalMobileInputRef;
   const {
     mind,
     maxMind,
@@ -195,6 +208,34 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
     ? { id: 'wooden_wardrobe', label: '[E] Exit Wardrobe', icon: 'door_open' }
     : target;
 
+  const displayPromptLabel = activePrompt
+    ? isTouchDevice
+      ? activePrompt.label.replace(/^\[E\]\s*/i, '')
+      : activePrompt.label
+    : '';
+
+  const handleMobileAction = useCallback(
+    (action: MobileActionTrigger) => {
+      if (action === 'inventory') {
+        if (onToggleInventory) {
+          onToggleInventory();
+        } else {
+          window.dispatchEvent(
+            new KeyboardEvent('keydown', {
+              code: 'Tab',
+              key: 'Tab',
+              bubbles: true,
+              cancelable: true,
+            })
+          );
+        }
+        return;
+      }
+      effectiveMobileInputRef.current.actions[action] = true;
+    },
+    [onToggleInventory, effectiveMobileInputRef]
+  );
+
   // Subtle MP-scaled dynamic eyesight vignette (keeps surroundings clearly navigable)
   const mpRatio = Math.max(0, Math.min(1, mind / (maxMind || 100)));
   const clearRadiusPct = Math.round(62 + mpRatio * 18);
@@ -259,6 +300,7 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
             onOpenNatDialogue={onOpenNatDialogue}
             altarLitCandlesOverride={altarLitCandlesOverride}
             onNatResummoned={onNatResummoned}
+            mobileInputRef={effectiveMobileInputRef}
           />
         </Canvas>
       </Suspense>
@@ -340,7 +382,7 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
       />
 
       {/* Center Reticle & Verdigris Interaction Prompt */}
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-20">
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center z-[25]">
         <div className="relative flex flex-col items-center">
           <div
             className={`transition-all duration-150 rounded-none ${
@@ -354,15 +396,27 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
             <div className="mt-4 px-3 py-1.5 rounded-none bg-[#020504]/70 backdrop-blur-sm flex items-center gap-2">
               {renderPromptIcon(activePrompt.icon)}
               <span className="font-mono text-xs tracking-wider text-[#6ea889] whitespace-nowrap">
-                {activePrompt.label}
+                {displayPromptLabel}
               </span>
             </div>
           )}
         </div>
       </div>
 
-      {/* Click-to-Look Atmospheric Prompt when Pointer Lock is released */}
-      {!isPointerLocked && !isInteractionPaused && (
+      {/* Mobile Touch Controls (auto-hidden on desktop/fine-pointer devices) */}
+      <MobileControls
+        inputRef={effectiveMobileInputRef}
+        disabled={isInteractionPaused || isMapModalOpen}
+        hasInteractTarget={Boolean(activePrompt)}
+        interactLabel={displayPromptLabel}
+        inventoryCount={inventory.length}
+        hasEquippedItem={Boolean(activeHeldItem)}
+        canEquip={inventory.length > 0}
+        onAction={handleMobileAction}
+      />
+
+      {/* Click-to-Look Atmospheric Prompt when Pointer Lock is released (Desktop only) */}
+      {!isTouchDevice && !isPointerLocked && !isInteractionPaused && (
         <div className="pointer-events-none absolute inset-x-0 top-20 flex justify-center z-20">
           <div className="px-3.5 py-1.5 rounded-none bg-[#020504]/70 backdrop-blur-sm font-mono text-[11px] tracking-widest uppercase text-[#b1d4c2]">
             Click Viewport or Drag to Look • Arrows Turn • ESC Release
@@ -370,30 +424,32 @@ export const Hostel3DViewport: React.FC<Hostel3DViewportProps> = ({
         </div>
       )}
 
-      {/* Subtle Bottom-Left Controls Telemetry */}
-      <div className="pointer-events-none absolute bottom-4 left-4 z-20 px-3 py-1.5 rounded-none bg-[#020504]/60 backdrop-blur-sm flex items-center gap-3 font-mono text-[10px] tracking-wider uppercase text-[#6ea889]/85 flex-wrap">
-        <span>WASD Move</span>
-        <span>SHIFT Sprint</span>
-        <span>SPACE Jump</span>
-        <span className={isCrouching ? 'text-[#e0f0e7]' : ''}>
-          C {isCrouching ? 'Crouching' : 'Crouch'}
-        </span>
-        <span>E Interact</span>
-        <span>F Flashlight</span>
-        <span className="flex items-center gap-1 text-[#b1d4c2]">
-          <Backpack className="w-3 h-3 text-[#6ea889]" />
-          TAB Bag ({inventory.length})
-        </span>
-        <span>I Inspect</span>
-        {activeHeldItem && <span className="text-[#c7a458]">E Use</span>}
-        {activeHeldItem && <span className="text-[#c7a458]">P Put Back</span>}
-        {equippedItem === 'wooden_stick' && (
-          <span className="text-[#c7a458]">LMB Swing Plank</span>
-        )}
-        {activeHeldItem === 'rusty_machete' && (
-          <span className="text-[#c7a458]">LMB Slash Dhama</span>
-        )}
-      </div>
+      {/* Subtle Bottom-Left Controls Telemetry (Desktop only) */}
+      {!isTouchDevice && (
+        <div className="pointer-events-none absolute bottom-4 left-4 z-20 px-3 py-1.5 rounded-none bg-[#020504]/60 backdrop-blur-sm flex items-center gap-3 font-mono text-[10px] tracking-wider uppercase text-[#6ea889]/85 flex-wrap">
+          <span>WASD Move</span>
+          <span>SHIFT Sprint</span>
+          <span>SPACE Jump</span>
+          <span className={isCrouching ? 'text-[#e0f0e7]' : ''}>
+            C {isCrouching ? 'Crouching' : 'Crouch'}
+          </span>
+          <span>E Interact</span>
+          <span>F Flashlight</span>
+          <span className="flex items-center gap-1 text-[#b1d4c2]">
+            <Backpack className="w-3 h-3 text-[#6ea889]" />
+            TAB Bag ({inventory.length})
+          </span>
+          <span>I Inspect</span>
+          {activeHeldItem && <span className="text-[#c7a458]">E Use</span>}
+          {activeHeldItem && <span className="text-[#c7a458]">P Put Back</span>}
+          {equippedItem === 'wooden_stick' && (
+            <span className="text-[#c7a458]">LMB Swing Plank</span>
+          )}
+          {activeHeldItem === 'rusty_machete' && (
+            <span className="text-[#c7a458]">LMB Slash Dhama</span>
+          )}
+        </div>
+      )}
     </div>
   );
 };

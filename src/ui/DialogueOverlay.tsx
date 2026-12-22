@@ -91,11 +91,11 @@ export const ThoughtMonologueOverlay: React.FC<{
             exit={{ opacity: 0, y: -4, filter: 'blur(2px)' }}
             transition={{ duration: 0.45, ease: ANIMATIONS.easeCinematic }}
             onClick={onDismiss}
-            className="absolute bottom-8 left-1/2 -translate-x-1/2 w-full max-w-2xl px-6 z-40 cursor-pointer select-none pointer-events-auto"
+            className="absolute bottom-28 sm:bottom-8 touch-bottom-lift left-1/2 -translate-x-1/2 w-full max-w-xl sm:max-w-2xl px-4 sm:px-6 z-40 cursor-pointer select-none pointer-events-auto"
             role="status"
             aria-live="polite"
           >
-            <div className="relative thought-feather-wash py-3 px-6 rounded-none flex items-center justify-center">
+            <div className="relative thought-feather-wash py-2.5 px-4 sm:py-3 sm:px-6 rounded-none flex items-center justify-center">
               <p className="font-burmese text-sm sm:text-base text-[#d8eae2] text-center thought-subtitle-shadow leading-[1.75] tracking-wide">
                 {cleanText}
               </p>
@@ -132,17 +132,17 @@ export const DialogueOverlay: React.FC<DialogueOverlayProps> = ({
   }
 
   return (
-    <div className="absolute bottom-2 sm:bottom-4 left-0 right-0 max-w-4xl mx-auto px-4 z-20 pointer-events-none">
+    <div className="absolute bottom-0 sm:bottom-4 left-0 right-0 max-w-4xl mx-auto px-3 sm:px-4 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:pb-0 z-20 pointer-events-none">
       {/* Character Name Tab (attached to top edge, follows speaker position with soft dissolve) */}
       {speakerName && (
         <div
-          className="absolute top-0 z-30 px-5 py-2 speaker-feather-wash pointer-events-none select-none"
-          style={{
-            transform: 'translateY(-100%)',
-            ...(speakerAlign === 'left' && { left: '2rem' }),
-            ...(speakerAlign === 'center' && { left: '50%', transform: 'translate(-50%, -100%)' }),
-            ...(speakerAlign === 'right' && { right: '2rem' }),
-          }}
+          className={`absolute top-0 z-30 px-3.5 py-1.5 sm:px-5 sm:py-2 speaker-feather-wash pointer-events-none select-none ${
+            speakerAlign === 'left'
+              ? 'left-3 sm:left-8 -translate-y-full'
+              : speakerAlign === 'center'
+                ? 'left-1/2 -translate-x-1/2 -translate-y-full'
+                : 'right-3 sm:right-8 -translate-y-full'
+          }`}
         >
           <span className="font-burmese text-xs sm:text-sm font-bold tracking-wider text-[#b1d4c2] whitespace-nowrap leading-[1.75] thought-subtitle-shadow">
             {speakerName}
@@ -153,7 +153,7 @@ export const DialogueOverlay: React.FC<DialogueOverlayProps> = ({
       {/* Main Dialogue Box: Organic Feathered Elliptical Wash (100% Borderless, Dissolves on all sides) */}
       <div
         onClick={onAdvance}
-        className="w-full relative dialogue-feather-wash backdrop-blur-sm px-6 py-5 sm:px-10 sm:py-7 transition-colors duration-150 cursor-pointer pointer-events-auto group select-none"
+        className="w-full relative dialogue-feather-wash backdrop-blur-sm px-4 py-3.5 sm:px-10 sm:py-7 transition-colors duration-150 cursor-pointer pointer-events-auto group select-none"
       >
         {/* Location Tag & Rewind Bar */}
         <div className="flex items-center justify-between mb-2 sm:mb-3 pb-1">
@@ -172,7 +172,7 @@ export const DialogueOverlay: React.FC<DialogueOverlayProps> = ({
                   e.stopPropagation();
                   onRewind();
                 }}
-                className="px-2.5 py-1 bg-black/40 hover:bg-black/70 text-[#b1d4c2] hover:text-[#e0f0e7] text-xs font-burmese flex items-center gap-1 cursor-pointer transition-colors leading-[1.75]"
+                className="px-2.5 py-1 min-h-[34px] sm:min-h-0 bg-black/40 hover:bg-black/70 text-[#b1d4c2] hover:text-[#e0f0e7] text-xs font-burmese flex items-center gap-1 cursor-pointer transition-colors leading-[1.75]"
                 title="ယခင်စာကြောင်းသို့ ပြန်သွားမည် [↑] သို့မဟုတ် [Backspace]"
               >
                 <RotateCcw className="w-3 h-3" />
@@ -187,16 +187,19 @@ export const DialogueOverlay: React.FC<DialogueOverlayProps> = ({
         </div>
 
         {/* Dialogue Text Body */}
-        <p className="text-[#d8eae2] font-burmese text-sm sm:text-base md:text-lg leading-[1.75] min-h-[56px] sm:min-h-[64px] tracking-wide select-text thought-subtitle-shadow">
+        <p className="text-[#d8eae2] font-burmese text-[13px] sm:text-base md:text-lg leading-[1.75] min-h-[44px] sm:min-h-[64px] tracking-wide select-text thought-subtitle-shadow">
           {text}
           {isTyping && <span className="inline-block w-2 h-4 bg-[#6ea889] ml-1 animate-pulse" />}
         </p>
 
         {/* Advance Hint / Actions */}
-        <div className="mt-4 flex items-center justify-between text-xs font-burmese text-[#447d60] pt-1 leading-[1.75]">
-          <span className="text-[11px] text-[#6ea889] thought-subtitle-shadow">
+        <div className="mt-2.5 sm:mt-4 flex items-center justify-between text-xs font-burmese text-[#447d60] pt-1 leading-[1.75]">
+          <span className="touch-hidden text-[11px] text-[#6ea889] thought-subtitle-shadow">
             ဆက်သွားရန် <span className="text-[#e0f0e7] font-bold font-mono">[ENTER]</span> • နောက်ပြန်ဆုတ်ရန်{' '}
             <span className="text-[#e0f0e7] font-bold font-mono">[↑]</span>
+          </span>
+          <span className="touch-only text-[11px] text-[#6ea889] thought-subtitle-shadow">
+            ဆက်သွားရန် နှိပ်ပါ
           </span>
 
           <div className="flex items-center gap-1 text-[#6ea889] group-hover:text-[#e0f0e7] group-hover:translate-x-1 transition-all thought-subtitle-shadow">

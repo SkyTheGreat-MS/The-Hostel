@@ -78,7 +78,7 @@ export const CompassMinimap: React.FC<CompassMinimapProps> = ({
       <button
         type="button"
         onClick={onOpenFullMap}
-        className="relative group px-2.5 py-1.5 rounded-none bg-[#020504]/60 backdrop-blur-sm hover:bg-[#060b08]/90 text-[#82a996] flex items-center gap-1.5 cursor-pointer transition-colors"
+        className="relative group px-2.5 py-1.5 min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 justify-center rounded-none bg-[#020504]/60 backdrop-blur-sm hover:bg-[#060b08]/90 text-[#82a996] flex items-center gap-1.5 cursor-pointer transition-colors"
         title="သံလိုက်အိမ်မြှောင် မြေပုံ ဖွင့်ရန် [M]"
       >
         <MapIcon className="w-3.5 h-3.5 text-[#c7a458]" />
@@ -102,7 +102,7 @@ export const CompassMinimap: React.FC<CompassMinimapProps> = ({
     <button
       type="button"
       onClick={onOpenFullMap}
-      className="group relative w-36 h-36 sm:w-40 sm:h-40 rounded-none bg-[#0b140f]/88 backdrop-blur-md overflow-hidden cursor-pointer transition-colors text-left ring-1 ring-[#6ea889]/20 hover:ring-[#c7a458]/45 shadow-[0_8px_28px_rgba(2,5,4,0.8)]"
+      className="group relative w-24 h-24 sm:w-36 sm:h-36 md:w-40 md:h-40 rounded-none bg-[#0b140f]/88 backdrop-blur-md overflow-hidden cursor-pointer transition-colors text-left ring-1 ring-[#6ea889]/20 hover:ring-[#c7a458]/45 shadow-[0_8px_28px_rgba(2,5,4,0.8)]"
       title="မြေပုံချဲ့ကြည့်ရန် [M]"
     >
       {/* Brass corner registration ticks */}
@@ -199,12 +199,12 @@ export const CompassMinimap: React.FC<CompassMinimapProps> = ({
       )}
 
       {/* Top corner bearing + quiet map key */}
-      <div className="pointer-events-none absolute top-1.5 left-2 right-2 flex items-center justify-between text-[10px] text-[#c7a458]">
-        <span className="flex items-center gap-1 font-mono tabular-nums drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
-          <Compass className={`w-3 h-3 ${mapBlurPx > 0.5 ? 'animate-compass-jitter' : ''}`} />
+      <div className="pointer-events-none absolute top-1 left-1.5 right-1.5 sm:top-1.5 sm:left-2 sm:right-2 flex items-center justify-between text-[9px] sm:text-[10px] text-[#c7a458]">
+        <span className="flex items-center gap-0.5 sm:gap-1 font-mono tabular-nums drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
+          <Compass className={`w-2.5 h-2.5 sm:w-3 sm:h-3 ${mapBlurPx > 0.5 ? 'animate-compass-jitter' : ''}`} />
           {normalizedBearing.toString().padStart(3, '0')}°
         </span>
-        <span className="font-cinzel text-[9px] tracking-widest text-[#6ea889]/80 group-hover:text-[#e0f0e7] transition-colors drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
+        <span className="touch-hidden font-cinzel text-[9px] tracking-widest text-[#6ea889]/80 group-hover:text-[#e0f0e7] transition-colors drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
           [M]
         </span>
       </div>

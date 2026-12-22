@@ -84,6 +84,7 @@ html, body {
   background-color: #020504;
   color: #b1d4c2;
   line-height: 1.75;
+  overscroll-behavior: none;
 }
 
 @layer utilities {
@@ -212,5 +213,52 @@ html, body {
 
   .animate-nat-hover {
     animation: natHover 4s ease-in-out infinite alternate;
+  }
+}
+
+/* Safe-area inset padding helpers for notched mobile devices */
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.pl-safe {
+  padding-left: env(safe-area-inset-left);
+}
+.pr-safe {
+  padding-right: env(safe-area-inset-right);
+}
+
+/* Touch vs desktop pointer visibility helpers */
+.touch-only {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .touch-hidden {
+    display: none !important;
+  }
+
+  .touch-only {
+    display: inline;
+  }
+
+  /* Keep full-viewport canvas on both portrait and landscape touch phones */
+  .touch-fullscreen-stage {
+    max-width: none !important;
+    max-height: none !important;
+    aspect-ratio: auto !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+  }
+
+  /* Lift floating subtitles clear of bottom-left joystick & bottom-right buttons */
+  .touch-bottom-lift {
+    bottom: max(6.5rem, calc(env(safe-area-inset-bottom) + 5.75rem)) !important;
+  }
+
+  .touch-center-bottom-lift {
+    bottom: max(26%, calc(env(safe-area-inset-bottom) + 6.5rem)) !important;
   }
 }

@@ -76,8 +76,8 @@ export const ThoughtLine: React.FC<ThoughtLineProps> = ({
 
   const positionClass =
     position === 'center-bottom'
-      ? 'bottom-[20%] left-1/2 -translate-x-1/2 w-full max-w-2xl px-6'
-      : 'bottom-8 left-1/2 -translate-x-1/2 w-full max-w-2xl px-6';
+      ? 'bottom-[26%] sm:bottom-[20%] touch-center-bottom-lift left-1/2 -translate-x-1/2 w-full max-w-xl sm:max-w-2xl px-4 sm:px-6'
+      : 'bottom-28 sm:bottom-8 touch-bottom-lift left-1/2 -translate-x-1/2 w-full max-w-xl sm:max-w-2xl px-4 sm:px-6';
 
   return (
     <AnimatePresence mode="wait">
@@ -100,7 +100,7 @@ export const ThoughtLine: React.FC<ThoughtLineProps> = ({
           aria-live="polite"
         >
           {/* Borderless Organic Feathered Ambient Wash */}
-          <div className="relative thought-feather-wash py-3 px-6 rounded-none flex items-center justify-center">
+          <div className="relative thought-feather-wash py-2.5 px-4 sm:py-3 sm:px-6 rounded-none flex items-center justify-center">
             <p className="font-burmese text-sm sm:text-base text-[#d8eae2] text-center thought-subtitle-shadow leading-[1.75] tracking-wide">
               {message}
             </p>
